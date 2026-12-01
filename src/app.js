@@ -1,0 +1,610 @@
+import '@fontsource-variable/manrope';
+import '@fontsource-variable/space-grotesk';
+import './style.css';
+import { icon } from './icons.js';
+import {
+  CARGOS, CONDITIONS, DAY_MS, LANES, NODES, acceptContract, advanceDay, assignTrucks,
+  buyTruck, catchUp, forecastDay, idleTrucks, newGame, setPriority, truckPrice,
+} from './sim.js';
+
+const SAVE_KEY = 'trucks-and-stuff-v1';
+const DEFAULT_LANE = 'crossroads-northmarket-food';
+const TABS = [
+  ['network', 'Network', 'network'],
+  ['fleet', 'Fleet', 'truck'],
+  ['contracts', 'Contracts', 'clipboard-list'],
+  ['logbook', 'Logbook', 'notebook-pen'],
+];
+const EVENT_ICONS = {
+  weather: 'cloud-rain', delivery: 'truck', shipment: 'truck', shortage: 'circle-alert',
+  contract: 'clipboard-list', service: 'wrench', fleet: 'truck', finance: 'coins',
+  profit: 'coins', operations: 'route', purchase: 'truck',
+};
+const TITLES = {
+  network: ['Freight network', 'Allocate trucks across the region’s suppliers and markets.'],
+  fleet: ['Your fleet', 'Assign trucks to routes and expand your hauling capacity.'],
+  contracts: ['Customer contracts', 'Take delivery commitments with a deadline and a financial stake.'],
+  logbook: ['Operating log', 'Follow deliveries, shortages, and profit day by day.'],
+};
+const NODE_NAMES = Object.fromEntries(NODES.map((node) => [node.id, node]));
+const LANE_NAMES = Object.fromEntries(LANES.map((lane) => [lane.id, lane]));
+const QUANTITY = new Intl.NumberFormat('en-US');
+const CASH = new Intl.NumberFormat('en-US', {
+  style: 'currency', currency: 'USD', maximumFractionDigits: 0,
+});
+
+const app = document.querySelector('#app');
+const announcement = document.querySelector('#announcement');
+const fresh = newGame();
+let state = fresh;
+let returnReport;
+let tab = 'network';
+let laneId = DEFAULT_LANE;
+let mapView = 'map';
+let watching = false;
+let saveAvailable = true;
+let lastFrame = Date.now();
+let lastSaved = lastFrame;
+
+const escape = (value) => String(value).replace(/[&<>"']/g, (match) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[match]));
+
+const count = (value) => QUANTITY.format(value);
+const dollars = (value) => CASH.format(value);
+const deltaCash = (value) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${dollars(Math.abs(value))}`;
+const plural = (value, unit) => `${count(value)} ${unit}${value === 1 ? '' : 's'}`;
+const assigned = () => state.trucks - spare();
+const spare = () => idleTrucks(state);
+
+function control(action, description, content, className = '', attrs = '') {
+  return `<button type="button" data-action="${action}" class="${className}" ${description ? `aria-label="${escape(description)}" title="${escape(description)}"` : ''} ${attrs}>${content}</button>`;
+}
+
+function save(now = Date.now()) {
+  state.savedAt = now;
+  lastSaved = now;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  } catch {
+    saveAvailable = false;
+  }
+}
+
+function header() {
+  return `<header class="site-header">
+    <div class="header-inner">
+      ${control('tab', 'Trucks & Stuff home', `<span class="wordmark-icon">${icon('truck')}</span><span class="wordmark-copy">Trucks <i>&amp;</i> Stuff</span>`, 'wordmark', 'data-value="network"')}
+      <nav class="main-nav" aria-label="Game views">
+        ${TABS.map(([id, name, glyph]) => control('tab', name, `${icon(glyph)}<span>${name}</span>`,
+          `nav-button${tab === id ? ' active' : ''}`, `data-value="${id}" ${tab === id ? 'aria-current="page"' : ''}`)).join('')}
+      </nav>
+      <div class="clock">
+        <div class="clock-label">${icon('calendar-days')}<strong>Day ${count(state.day)}</strong></div>
+        <div class="clock-controls" aria-label="Operating day controls">
+          ${control('pause', state.speed ? 'Pause operations' : 'Resume operations', icon(state.speed ? 'pause' : 'play'), 'clock-button')}
+          ${control('speed', 'Change clock speed', `${state.speed || '–'}×`, 'clock-button speed')}
+          ${control('advance', 'Advance one day', icon('skip-forward'), 'clock-button')}
+        </div>
+        <div class="clock-progress" aria-hidden="true"><div></div></div>
+      </div>
+    </div>
+  </header>`;
+}
+
+function metrics() {
+  const report = state.report;
+  const shortages = report?.shortage.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+  const values = [
+    ['Cash balance', 'coins', 'amber', dollars(state.cash), `${dollars(truckPrice(state))} for a new truck`],
+    ['Fleet', 'truck', 'teal', count(state.trucks), `${spare()} available to assign`],
+    ['Service level', 'gauge', 'blue', report ? `${report.fillRate}%` : '—', shortages ? `${plural(shortages, 'pallet')} unfilled` : 'All orders filled'],
+    ['Daily profit', 'chart-no-axes-combined', 'green', report ? deltaCash(report.profit) : '—', report ? `${dollars(report.fuel)} fuel cost` : ''],
+  ];
+  return `<section class="resources" aria-label="Operating metrics">
+    ${values.map(([label, glyph, tint, value, detail]) => `<article class="resource">
+      <span class="resource-icon tint-${tint}">${icon(glyph)}</span>
+      <div class="resource-copy"><h2 class="resource-label">${label}</h2><strong class="resource-value">${value}</strong>
+      ${detail ? `<div class="resource-detail">${detail}</div>` : ''}</div>
+    </article>`).join('')}
+  </section>`;
+}
+
+function laneDescription(lane) {
+  return `${NODE_NAMES[lane.from].name} to ${NODE_NAMES[lane.to].name}, ${CARGOS[lane.cargo].name}`;
+}
+
+function laneOffset(lane) {
+  const parallels = LANES.filter(({ from, to }) => lane.from === from && lane.to === to);
+  return parallels.length > 1 ? (parallels.indexOf(lane) ? 4 : -4) : 0;
+}
+
+function routeStyle(lane) {
+  const from = NODE_NAMES[lane.from];
+  const to = NODE_NAMES[lane.to];
+  return `--sx:${from.x};--sy:${from.y};--dx:${to.x - from.x};--dy:${to.y - from.y};--ex:${to.x};--ey:${to.y};--lane-offset:${laneOffset(lane)}px`;
+}
+
+function shortageAt(report, nodeId, cargo) {
+  return report?.shortage.filter((item) => item.nodeId === nodeId && (!cargo || item.cargo === cargo))
+    .reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+}
+
+function laneReport(report, id) {
+  return report?.lanes[id];
+}
+
+function selectForNode(id, forecast) {
+  const candidates = LANES.filter(({ from, to }) => from === id || to === id);
+  return candidates.sort((a, b) => {
+    const score = (lane) => (lane.to === id ? 40 : 0)
+      + shortageAt(forecast, lane.to, lane.cargo) + (lane.id === laneId ? 1 : 0);
+    return score(b) - score(a);
+  })[0].id;
+}
+
+function freightBoard(lane, forecast) {
+  const shipments = state.report?.shipments ?? [];
+  const selected = [lane.from, lane.to];
+  const weather = CONDITIONS[state.weather];
+  const showMap = watching || mapView === 'map';
+  return `<section class="panel board-panel" aria-labelledby="board-title">
+    <div class="panel-header">
+      <div class="panel-heading"><span class="heading-icon">${icon('network')}</span><h2 id="board-title">Regional network</h2></div>
+      <div class="panel-tools">
+        ${watching ? control('watch-speed', 'Watch at 4×', `${icon('play')} 4×`, 'text-button watch-pace', `aria-pressed="${state.speed === 4}"`)
+          : `<div class="view-switch" aria-label="Network display">
+            ${control('view', 'Map view', 'Map', showMap ? 'chosen' : '', `data-value="map" aria-pressed="${showMap}"`)}
+            ${control('view', 'Lane ledger view', 'Ledger', showMap ? '' : 'chosen', `data-value="ledger" aria-pressed="${!showMap}"`)}
+          </div>`}
+      </div>
+    </div>
+    ${showMap ? `<div class="network-map condition-${state.weather}${state.speed ? '' : ' clock-paused'}" role="group" aria-label="Freight network map">
+      <div class="map-environment">
+        ${LANES.map((item) => {
+          const selected = lane.id === item.id;
+          const shortage = shortageAt(forecast, item.to, item.cargo);
+          return control('lane', laneDescription(item), '',
+            `map-lane cargo-${item.cargo}${laneReport(state.report, item.id)?.quantity ? ' active' : ''}${selected ? ' selected' : ''}${shortage ? ' urgent' : ''}`,
+            `data-value="${item.id}" style="${routeStyle(item)}" aria-pressed="${selected}"`);
+        }).join('')}
+        ${shipments.map((shipment, index) => {
+          const route = LANE_NAMES[shipment.laneId];
+          return `<span class="shipment cargo-${route.cargo}" aria-hidden="true" style="${routeStyle(route)};--stagger:${index % 7}">${icon('truck')} ${count(shipment.quantity)}</span>`;
+        }).join('')}
+      </div>
+      <span class="map-tag" title="${escape(weather.detail)}">${icon(weather.icon)} ${weather.name}</span>
+      <span class="map-day"><i></i>${state.speed ? 'Live network' : 'Paused'}</span>
+      ${NODES.map((node) => {
+        const urgent = shortageAt(forecast, node.id);
+        return control('node', `${node.name}${urgent ? `, ${plural(urgent, 'pallet')} at risk` : ''}`,
+          `<span class="pin-symbol">${icon(node.icon)}${urgent ? '<i class="pin-alert">!</i>' : ''}</span><span class="pin-label">${node.name}</span>`,
+          `map-pin kind-${node.kind}${selected.includes(node.id) ? ' selected' : ''}`,
+          `data-value="${node.id}" style="--x:${node.x}%;--y:${node.y}%"`);
+      }).join('')}
+    </div>
+    <div class="map-legend"><span><i class="legend-lane"></i> Selected lane</span><span><i class="legend-shipment"></i> Freight moved today</span><span><i class="legend-shortage"></i> Demand at risk</span></div>`
+    : `<div class="lane-ledger">${LANES.map((item) => {
+      const latest = laneReport(state.report, item.id);
+      return control('lane', laneDescription(item),
+        `<span class="lane-row-icon">${icon(CARGOS[item.cargo].icon)}</span><span class="lane-row-route"><strong>${NODE_NAMES[item.from].name} ${icon('arrow-right')} ${NODE_NAMES[item.to].name}</strong><small>${CARGOS[item.cargo].name} · ${item.km} km</small></span><span>${plural(latest?.quantity ?? 0, 'pallet')}</span><span>${plural(state.lanes[item.id].trucks, 'truck')}</span>`,
+        `lane-row${lane.id === item.id ? ' selected' : ''}`, `data-value="${item.id}" aria-pressed="${lane.id === item.id}"`);
+    }).join('')}</div>`}
+    <div class="selected-lane">
+      <div class="lane-direction">${icon('route')} <strong>${NODE_NAMES[lane.from].name}</strong> ${icon('arrow-right')} <strong>${NODE_NAMES[lane.to].name}</strong></div>
+      <div class="selected-lane-meta">${icon(CARGOS[lane.cargo].icon)} ${CARGOS[lane.cargo].name} <span>·</span> ${lane.km} km</div>
+    </div>
+    <div class="depot-stock" aria-label="Crossroads Depot inventory">
+      <strong>Crossroads stock</strong>
+      ${Object.entries(CARGOS).map(([id, cargo]) => `<span>${icon(cargo.icon)} <b>${count(state.nodes.crossroads.stock[id])}</b> ${cargo.name.toLowerCase()}</span>`).join('')}
+    </div>
+  </section>`;
+}
+
+function stepper(lane) {
+  const trucks = state.lanes[lane.id].trucks;
+  return `<div class="stepper" role="group" aria-label="Trucks assigned to ${escape(laneDescription(lane))}">
+    ${control('assign', 'Remove one truck', icon('minus'), '', `data-value="${lane.id}" data-delta="-1" ${trucks === 0 ? 'disabled' : ''}`)}
+    <strong>${trucks}</strong>
+    ${control('assign', 'Assign one truck', icon('plus'), '', `data-value="${lane.id}" data-delta="1" ${spare() === 0 ? 'disabled' : ''}`)}
+  </div>`;
+}
+
+function dispatchPanel(lane, forecast) {
+  const origin = NODE_NAMES[lane.from];
+  const destination = NODE_NAMES[lane.to];
+  const cargo = CARGOS[lane.cargo];
+  const priorLane = laneReport(state.report, lane.id);
+  const nextLane = laneReport(forecast, lane.id);
+  const allocated = state.lanes[lane.id].trucks;
+  const risk = shortageAt(forecast, lane.to, lane.cargo);
+  const priority = state.priority === lane.id;
+  const market = destination.kind === 'market';
+  const requested = (forecast.demand ?? {})[lane.to]?.[lane.cargo] ?? state.nodes[lane.to].demand[lane.cargo];
+  const whatIf = spare() ? forecastDay(assignTrucks(state, lane.id, 1)) : null;
+  const nextQuantity = nextLane?.quantity ?? 0;
+  const addedQuantity = Math.max(0, (laneReport(whatIf, lane.id)?.quantity ?? 0) - nextQuantity);
+  const profitImpact = (whatIf?.profit ?? forecast.profit) - forecast.profit;
+  const stoppedBy = {
+    unassigned: 'No trucks are booked for this lane.',
+    maintenance: 'Maintenance leaves no trucks available for this departure.',
+    stock: `There is no freight left to load at ${origin.name}.`,
+    demand: market ? `${destination.name} has already filled these orders from another lane.` : `${destination.name} has no room for more pallets.`,
+  }[nextLane?.blocked];
+  const idleText = !allocated ? 'No trucks assigned to this lane.'
+    : state.serviceDue ? `${plural(state.serviceDue, 'truck')} due for service tomorrow.`
+    : spare() ? `${plural(spare(), 'truck')} available in the fleet.` : 'All trucks are assigned.';
+  const routes = LANES.filter((item) => item.id !== lane.id && item.to === lane.to)
+    .sort((a, b) => shortageAt(forecast, b.to, b.cargo) - shortageAt(forecast, a.to, a.cargo));
+  return `<section class="panel dispatch-panel" aria-labelledby="dispatch-title">
+    <div class="panel-header">
+      <div class="panel-heading"><span class="heading-icon">${icon('route')}</span><h2 id="dispatch-title">Dispatch</h2></div>
+      <span class="chip ${risk ? 'urgent' : 'steady'}">${icon(risk ? 'circle-alert' : 'check')} ${risk ? 'Demand at risk' : market ? 'Demand covered' : 'Supply lane'}</span>
+    </div>
+    <div class="dispatch-body">
+      <div class="dispatch-label">${icon(cargo.icon)} ${cargo.name} <span>·</span> ${lane.km} km</div>
+      <div class="dispatch-route"><strong>${origin.name}</strong> ${icon('arrow-right')} <strong>${destination.name}</strong></div>
+      <dl class="dispatch-kpis">
+        <div><dt>${market ? 'Demand tomorrow' : 'Stock at origin'}</dt><dd>${count(market ? requested : state.nodes[lane.from].stock[lane.cargo])} <small>pallets</small></dd></div>
+        <div><dt>Capacity tomorrow</dt><dd>${count(nextLane?.capacity ?? 0)} <small>pallets</small></dd></div>
+        <div><dt>Delivered today</dt><dd>${count(priorLane?.quantity ?? 0)} <small>pallets</small></dd></div>
+      </dl>
+      ${market ? `<p class="customer-confidence" title="Reliable service grows demand and the rate this customer pays.">Customer confidence <strong>${count(state.nodes[lane.to].reputation)}/100</strong></p>` : ''}
+      <div class="assignment"><div><h3>Trucks assigned</h3><p>${idleText}</p></div>${stepper(lane)}</div>
+      <section class="dispatch-forecast" aria-label="Next day forecast">
+        <div class="forecast-heading">${icon('chart-no-axes-combined')} <h3>Next day forecast</h3></div>
+        <p><strong>${plural(nextQuantity, 'pallet')}</strong> expected on this lane.${stoppedBy ? ` ${stoppedBy}` : ''}${risk ? ` ${destination.name} could still be ${plural(risk, 'pallet')} short.` : ''}</p>
+        ${addedQuantity ? `<p>Assigning another truck would move ${plural(addedQuantity, 'additional pallet')}${profitImpact ? ` and change projected profit by ${deltaCash(profitImpact)}` : ''}.</p>`
+          : whatIf ? '<p>Another truck would not increase shipments on this lane tomorrow.</p>' : ''}
+      </section>
+      <div class="dispatch-actions">${control('priority', priority ? 'Clear lane priority' : 'Prioritize lane',
+        `${icon(priority ? 'check' : 'route')} ${priority ? 'Lane prioritized' : 'Prioritize this lane'}`,
+        priority ? 'primary-button chosen' : 'primary-button', `data-value="${lane.id}" aria-pressed="${priority}"`)}</div>
+      ${routes.length ? `<div class="dispatch-lanes"><h3>Other lanes to ${destination.name}</h3>${routes.map((item) =>
+        control('lane', laneDescription(item),
+          `${icon(CARGOS[item.cargo].icon)} <span>${NODE_NAMES[item.from].name} <small>${CARGOS[item.cargo].name}</small></span> <span class="lane-count">${state.lanes[item.id].trucks} ${icon('truck')}</span> ${icon('chevron-right')}`,
+          'dispatch-lane', `data-value="${item.id}"`)).join('')}</div>` : ''}
+    </div>
+  </section>`;
+}
+
+function watchPanel() {
+  const shipments = state.report?.shipments ?? [];
+  const shortages = state.report?.shortage ?? [];
+  return `<section class="panel watch-panel" aria-labelledby="watch-title">
+    <div class="panel-header"><div class="panel-heading"><span class="heading-icon">${icon('eye')}</span><h2 id="watch-title">Live dispatch</h2></div></div>
+    <div class="watch-body">
+      <div class="watch-summary"><strong>Day ${state.day}</strong> <span>${plural(shipments.length, 'lane')} dispatched</span></div>
+      ${shipments.length ? `<ul class="watch-shipments">${shipments.map(({ from, to, cargo, quantity }) =>
+        `<li>${icon(CARGOS[cargo].icon)} <span>${NODE_NAMES[from].name} ${icon('arrow-right')} ${NODE_NAMES[to].name}</span><strong>${plural(quantity, 'pallet')}</strong></li>`).join('')}</ul>`
+        : '<p>No freight moved today.</p>'}
+      ${shortages.length ? `<div class="watch-shortage"><h3>Unfilled orders</h3><ul>${shortages.map(({ nodeId, cargo, quantity }) => `<li>${NODE_NAMES[nodeId].name} · ${plural(quantity, 'pallet')} of ${CARGOS[cargo].name.toLowerCase()}</li>`).join('')}</ul></div>` : ''}
+    </div>
+  </section>`;
+}
+
+function logEntries(rows) {
+  return `<div class="log-entries">
+    ${rows.map((event) => `<article class="log-entry">
+      <span class="log-icon ${escape(event.type)}">${icon(EVENT_ICONS[event.type] ?? 'route')}</span>
+      <div class="log-copy"><h3>${escape(event.title)}</h3><p>${escape(event.detail)}</p></div>
+      <time>Day ${count(event.day)}</time>
+      ${event.laneId && LANE_NAMES[event.laneId] ? control('review-lane', 'Open affected lane', icon('arrow-up-right'), 'text-button log-link', `data-value="${escape(event.laneId)}"`) : ''}
+    </article>`).join('')}
+    ${!rows.length ? '<p class="empty-state">Dispatch events appear here as days pass.</p>' : ''}
+  </div>`;
+}
+
+function logPanel(full = false) {
+  const rows = state.history ?? [];
+  return `<section class="panel log-panel" aria-labelledby="log-title">
+    <div class="panel-header">
+      <div class="panel-heading"><span class="heading-icon">${icon('notebook-pen')}</span><h2 id="log-title">${full ? 'Dispatch history' : 'Latest operations'}</h2></div>
+      ${full ? '' : control('tab', '', `Open logbook ${icon('arrow-right')}`, 'text-button', 'data-value="logbook"')}
+    </div>
+    ${logEntries(full ? rows : rows.slice(0, 3))}
+  </section>`;
+}
+
+function dailyAccounts() {
+  const report = state.report;
+  const entries = [
+    ['Delivery revenue', report.revenue], ['Fuel', -report.fuel], ['Depot and maintenance', -report.service],
+    ['Contract adjustments', report.contracts], ['Daily profit', report.profit],
+  ];
+  return `<section class="panel accounts-panel" aria-labelledby="accounts-title">
+    <div class="panel-header"><div class="panel-heading"><span class="heading-icon">${icon('coins')}</span><h2 id="accounts-title">Daily accounts</h2></div><span class="chip">Day ${count(report.day)}</span></div>
+    <dl class="account-kpis">${entries.map(([label, value]) => `<div><dt>${label}</dt><dd class="${value < 0 ? 'cost' : ''}">${deltaCash(value)}</dd></div>`).join('')}</dl>
+  </section>`;
+}
+
+function fleetPanel() {
+  const price = truckPrice(state);
+  const details = [
+    ['Total trucks', state.trucks], ['Assigned to lanes', assigned()], ['Available to assign', spare()], ['Due for service', state.serviceDue ?? 0],
+  ];
+  return `<div class="detail-grid fleet-grid">
+    <section class="panel fleet-panel" aria-labelledby="fleet-title">
+      <div class="panel-header"><div class="panel-heading"><span class="heading-icon">${icon('truck')}</span><h2 id="fleet-title">Fleet capacity</h2></div></div>
+      <div class="fleet-body">
+        <dl class="fleet-stats">${details.map(([label, value]) => `<div><dt>${label}</dt><dd>${count(value)}</dd></div>`).join('')}</dl>
+        <p>Available trucks can be assigned to any lane before tomorrow’s dispatch.</p>
+        ${control('buy', '', `${icon('plus')} Buy a truck for ${dollars(price)}`, 'primary-button', state.cash < price ? 'disabled' : '')}
+        ${state.cash < price ? '<p class="form-note">Available cash is below the purchase price.</p>' : ''}
+      </div>
+    </section>
+    <section class="panel fleet-panel" aria-labelledby="fleet-assignment-title">
+      <div class="panel-header"><div class="panel-heading"><span class="heading-icon">${icon('route')}</span><h2 id="fleet-assignment-title">Lane assignments</h2></div></div>
+      <div class="fleet-lanes">${LANES.map((lane) => `<div class="fleet-lane">
+        ${control('review-lane', '', `${icon(CARGOS[lane.cargo].icon)}<span><strong>${NODE_NAMES[lane.from].name} ${icon('arrow-right')} ${NODE_NAMES[lane.to].name}</strong><small>${CARGOS[lane.cargo].name} · ${lane.km} km</small></span>`, 'fleet-lane-name', `data-value="${lane.id}"`)}
+        ${stepper(lane)}
+      </div>`).join('')}</div>
+    </section>
+  </div>`;
+}
+
+function contractCard(contract, forecast) {
+  const market = NODE_NAMES[contract.nodeId];
+  const cargo = CARGOS[contract.cargo];
+  const open = contract.status === 'open';
+  const active = contract.status === 'active';
+  const fulfilled = contract.delivered ?? 0;
+  const progress = Math.min(100, Math.max(0, fulfilled / contract.quantity * 100));
+  const statusLabel = { open: 'Open offer', active: 'In progress', completed: 'Completed', failed: 'Missed deadline' }[contract.status];
+  const related = LANES.find(({ to, cargo: kind }) => to === contract.nodeId && kind === contract.cargo);
+  const remaining = Math.max(0, contract.quantity - fulfilled);
+  const days = Math.max(1, contract.dueDay - state.day);
+  const dailyTarget = Math.ceil(remaining / days);
+  const tomorrow = forecast.marketDeliveries[contract.nodeId][contract.cargo];
+  return `<article class="contract-card">
+    <div class="contract-top"><span class="heading-icon">${icon(cargo.icon)}</span><div><h3>${market.name}</h3><p>${cargo.name}</p></div>
+      <span class="chip ${contract.status === 'failed' ? 'urgent' : 'steady'}">${statusLabel}</span></div>
+    <dl class="contract-kpis"><div><dt>Order</dt><dd>${plural(contract.quantity, 'pallet')}</dd></div>
+      <div><dt>Due day</dt><dd>Day ${count(contract.dueDay)}</dd></div>
+      <div><dt>Bonus</dt><dd>${dollars(contract.reward)}</dd></div>
+      <div><dt>Missed delivery fee</dt><dd>${dollars(contract.penalty)}</dd></div></dl>
+    ${active || !open ? `<div class="contract-progress" role="progressbar" aria-label="Contract delivery progress" aria-valuenow="${Math.min(fulfilled, contract.quantity)}" aria-valuemin="0" aria-valuemax="${contract.quantity}"><div style="width:${progress}%"></div></div>
+        <p class="contract-note">${count(fulfilled)} of ${plural(contract.quantity, 'pallet')} delivered</p>`
+      : `<p class="contract-note">Offer expires Day ${count(contract.expiresDay)}</p>`}
+    ${(open || active) && tomorrow < dailyTarget ? `<p class="contract-note">Needs about ${dailyTarget} pallets per day. Tomorrow’s forecast is ${tomorrow}.</p>` : ''}
+    <div class="contract-actions">
+      ${open ? control('accept', `Accept ${market.name} contract for ${cargo.name.toLowerCase()}`, `${icon('check')} Accept contract`, 'primary-button', `data-value="${escape(contract.id)}"`) : ''}
+      ${related && (open || active) ? control('review-lane', '', `Review route ${icon('arrow-right')}`, 'text-button', `data-value="${related.id}"`) : ''}
+    </div>
+  </article>`;
+}
+
+function contractsPanel() {
+  const offers = state.offers;
+  const forecast = forecastDay(state);
+  const contracts = [...state.contracts].sort((a, b) => {
+    const direction = Number(b.status === 'active') - Number(a.status === 'active');
+    return direction || b.dueDay - a.dueDay;
+  });
+  const contractBlock = (id, title, items, empty) =>
+    `<section class="panel contract-panel" aria-labelledby="${id}">
+      <div class="panel-header"><div class="panel-heading"><span class="heading-icon">${icon('clipboard-list')}</span><h2 id="${id}">${title}</h2></div></div>
+      <div class="contract-list">${items.length ? items.map((contract) => contractCard(contract, forecast)).join('') : `<p class="empty-state">${empty}</p>`}</div>
+    </section>`;
+  return `<div class="detail-grid contracts-grid">
+    ${contractBlock('contract-offers-title', 'Available offers', offers, 'New customer offers appear as the network runs.')}
+    ${contractBlock('accepted-contracts-title', 'Accepted contracts', contracts, 'Accepted commitments and their progress appear here.')}
+  </div>`;
+}
+
+function summarizeReturn(before, after, days) {
+  const report = after.report;
+  const biggestShortage = [...(report?.shortage ?? [])].sort((a, b) => b.quantity - a.quantity)[0];
+  const related = biggestShortage && LANES.find(({ to, cargo }) => to === biggestShortage.nodeId && cargo === biggestShortage.cargo);
+  const result = after.cash - before.cash;
+  const details = [
+    `${formatPallets(report)} on Day ${after.day}.`,
+    biggestShortage ? `${NODE_NAMES[biggestShortage.nodeId].name} had ${plural(biggestShortage.quantity, 'pallet')} of ${CARGOS[biggestShortage.cargo].name.toLowerCase()} unfilled.` : '',
+    result ? `Cash ${result >= 0 ? 'rose' : 'fell'} by ${dollars(Math.abs(result))}.` : '',
+  ];
+  return { days, details: details.filter(Boolean), lane: related?.id };
+}
+
+function formatPallets(report) {
+  return `${plural((report?.shipments ?? []).reduce((sum, shipment) => sum + shipment.quantity, 0), 'pallet')} moved`;
+}
+
+function returnNotice() {
+  if (!returnReport) return '';
+  return `<section class="return-report" aria-label="While you were away">
+    <span class="heading-icon">${icon('clock-3')}</span>
+    <div><h2>${plural(returnReport.days, 'day')} passed while you were away</h2><p>${returnReport.details.map(escape).join(' ')}</p>
+      ${returnReport.lane ? control('review-lane', '', `Review the shortage ${icon('arrow-right')}`, 'text-button', `data-value="${returnReport.lane}"`) : ''}</div>
+    ${control('dismiss-return', 'Dismiss return report', icon('x'), 'text-button')}
+  </section>`;
+}
+
+function activeView() {
+  if (tab === 'fleet') return fleetPanel();
+  if (tab === 'contracts') return contractsPanel();
+  if (tab === 'logbook') return `${dailyAccounts()}${logPanel(true)}`;
+  const lane = LANE_NAMES[laneId];
+  const forecast = forecastDay(state);
+  return `<div class="network-grid${watching ? ' watch-grid' : ''}">
+    ${freightBoard(lane, forecast)}
+    ${watching ? watchPanel() : dispatchPanel(lane, forecast)}
+  </div>${logPanel()}`;
+}
+
+function render() {
+  const focused = document.activeElement?.closest('button[data-action]');
+  const focusKey = focused ? [focused.dataset.action, focused.dataset.value, focused.dataset.delta].join('|') : '';
+  const [title, subtitle] = TITLES[tab];
+  app.innerHTML = `${header()}
+    <main id="main"${watching ? ' class="watch-view"' : ''}>
+      <div class="page-heading">
+        <div class="heading-copy"><h1>${title}</h1><p>${subtitle}</p></div>
+        <div class="heading-actions">
+          ${tab === 'network' ? control('watch', watching ? 'Exit watch mode' : 'Watch the network',
+            `${icon(watching ? 'x' : 'eye')} <span>${watching ? 'Exit watch' : 'Watch network'}</span>`,
+            `text-button watch-button${watching ? ' chosen' : ''}`, `aria-pressed="${watching}"`) : ''}
+          <span class="save-indicator"><i></i>${saveAvailable ? 'Saved on this device' : 'Session only'}</span>
+        </div>
+      </div>
+      ${returnNotice()}
+      ${metrics()}
+      ${activeView()}
+    </main>`;
+  if (focusKey) {
+    const restored = [...app.querySelectorAll('button[data-action]')].find(({ dataset }) =>
+      [dataset.action, dataset.value, dataset.delta].join('|') === focusKey);
+    restored?.focus({ preventScroll: true });
+  }
+  updateClock();
+}
+
+function updateClock() {
+  const fill = app.querySelector('.clock-progress > div');
+  if (fill) fill.style.width = `${state.elapsed / DAY_MS * 100}%`;
+}
+
+function step(now) {
+  if (document.hidden) return;
+  state.elapsed += Math.max(0, now - lastFrame) * state.speed;
+  lastFrame = now;
+  if (state.elapsed >= DAY_MS) {
+    while (state.elapsed >= DAY_MS) {
+      state = advanceDay({ ...state, elapsed: state.elapsed - DAY_MS });
+    }
+    save(now);
+    render();
+    return;
+  }
+  if (now - lastSaved >= 2000) save(now);
+  updateClock();
+}
+
+function view(next) {
+  if (tab !== next || watching) {
+    tab = next;
+    watching = false;
+    window.scrollTo(0, 0);
+  }
+}
+
+app.addEventListener('click', (event) => {
+  const target = event.target.closest('button[data-action]');
+  if (!target || target.disabled) return;
+  step(Date.now());
+  const { action, value, delta } = target.dataset;
+  let message = '';
+  switch (action) {
+    case 'tab':
+      view(value);
+      break;
+    case 'view':
+      mapView = value;
+      break;
+    case 'watch':
+      watching = !watching;
+      if (watching) window.scrollTo(0, 0);
+      break;
+    case 'watch-speed':
+      state.speed = state.speed === 4 ? 1 : 4;
+      message = `Day speed set to ${state.speed}×.`;
+      break;
+    case 'node':
+      laneId = selectForNode(value, forecastDay(state));
+      message = `${laneDescription(LANE_NAMES[laneId])} selected.`;
+      break;
+    case 'lane':
+      laneId = value;
+      message = `${laneDescription(LANE_NAMES[laneId])} selected.`;
+      break;
+    case 'review-lane':
+      laneId = value;
+      view('network');
+      break;
+    case 'assign': {
+      const next = assignTrucks(state, value, Number(delta));
+      if (next !== state) message = `${plural(next.lanes[value].trucks, 'truck')} assigned to ${laneDescription(LANE_NAMES[value])}.`;
+      state = next;
+      break;
+    }
+    case 'priority':
+      state = setPriority(state, value);
+      message = state.priority ? `${laneDescription(LANE_NAMES[value])} prioritized.` : 'Lane priority cleared.';
+      break;
+    case 'buy': {
+      const next = buyTruck(state);
+      if (next !== state) message = 'One truck purchased and available for assignment.';
+      state = next;
+      break;
+    }
+    case 'accept': {
+      const next = acceptContract(state, value);
+      if (next !== state) message = 'Contract accepted.';
+      state = next;
+      break;
+    }
+    case 'pause':
+      state.speed = state.speed ? 0 : 1;
+      message = state.speed ? 'Operations resumed.' : 'Operations paused.';
+      break;
+    case 'speed':
+      state.speed = ({ 0: 1, 1: 4, 4: 10, 10: 1 })[state.speed] ?? 1;
+      message = `Day speed set to ${state.speed}×.`;
+      break;
+    case 'advance':
+      state = advanceDay({ ...state, elapsed: 0 });
+      message = `Day ${count(state.day)}.`;
+      break;
+    case 'dismiss-return':
+      returnReport = undefined;
+      break;
+  }
+  save();
+  render();
+  if (message && announcement) announcement.textContent = message;
+});
+
+function resume(now) {
+  const before = state;
+  const result = catchUp(before, now);
+  state = result.state;
+  lastFrame = now;
+  if (result.days) returnReport = summarizeReturn(before, state, result.days);
+  save(now);
+  render();
+}
+
+document.addEventListener('visibilitychange', () => {
+  const now = Date.now();
+  if (document.hidden) {
+    state.elapsed = Math.min(DAY_MS - 1, state.elapsed + Math.max(0, now - lastFrame) * state.speed);
+    lastFrame = now;
+    save(now);
+  } else {
+    resume(now);
+  }
+});
+window.addEventListener('pagehide', () => {
+  if (!document.hidden) {
+    const now = Date.now();
+    step(now);
+    save(now);
+  }
+});
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) resume(Date.now());
+});
+
+try {
+  const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+  if (saved?.version === fresh.version && saved.nodes && saved.lanes && Number.isFinite(saved.savedAt)) {
+    const result = catchUp(saved, Date.now());
+    state = result.state;
+    if (result.days) returnReport = summarizeReturn(saved, state, result.days);
+  }
+} catch {
+  // Play can continue when a stored save cannot be loaded.
+}
+lastFrame = Date.now();
+save();
+render();
+window.setInterval(() => step(Date.now()), 200);
