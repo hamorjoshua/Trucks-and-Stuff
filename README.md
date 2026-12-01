@@ -1,6 +1,6 @@
 # Trucks & Stuff
 
-A mobile idle strategy game about running a regional trucking network. Suppliers produce fresh food and materials, trucks move freight through Crossroads Depot, and customers pay for deliveries. The operation keeps running while you watch or step away.
+A mobile idle strategy game about running a regional trucking network. Suppliers produce fresh food and materials, trucks move freight through Crossroads Depot, and customers pay for deliveries. Clients and deadlines advance during live operations. Away work prepares inventory for your return.
 
 ## Play locally
 
@@ -24,4 +24,6 @@ The production build works offline after its first full load. On a supported pho
 
 On the opening day Northmarket needs 18 fresh-food pallets and receives 10 in heavy rain. One truck is available to assign. It can reinforce Northmarket or open a direct food route from Cedar Farms to Lakeside. How much either option helps depends on supply, maintenance, and demand.
 
-At 1×, an operating day passes every 18 seconds. Use the day controls to pause, change speed, or step one day at a time. Choose **Watch network** to keep freight and daily reports in view, with a 4× speed option. Returning after time away advances the network at 1× for up to eight hours. Pausing also pauses offline progress.
+At 1×, an operating day passes every 18 seconds. Select **1×**, **4×**, or **10×**, pause and resume at the chosen speed, or step through one day at a time. Choose **Watch network** to keep freight and daily reports in view.
+
+**Away work** has a separate switch. It moves up to two pallets per assigned truck on each supplier-to-depot lane every five minutes away, within available supplier inventory and depot space. It credits at most eight hours per absence and carries partial batches between absences. The return report shows what reached Crossroads. Live operations resume on return, with the operating day, customer deliveries, contract deadlines, and daily accounts held at their last live values. A new game starts with away work on, and an older paused save starts with it off.

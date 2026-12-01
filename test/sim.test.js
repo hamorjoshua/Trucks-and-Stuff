@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  DAY_MS, OFFLINE_LIMIT, LANES, newGame, forecastDay, advanceDay, idleTrucks,
+  AWAY_BLOCK_MS, OFFLINE_LIMIT, LANES, newGame, forecastDay, advanceDay, idleTrucks,
   assignTrucks, buyTruck, setPriority, acceptContract, truckPrice, catchUp,
 } from '../src/sim.js';
 
@@ -106,14 +106,72 @@ test('contract cargo must arrive after acceptance and by the deadline', () => {
   assert.equal(acceptContract(late, offer.id), late);
 });
 
-test('offscreen play uses the same days, respects pause, and stops catch-up at eight hours', () => {
-  const initial = { ...newGame(0), speed: 4, elapsed: 30 };
-  const delayed = catchUp(initial, 3 * DAY_MS + 120);
-  assert.equal(delayed.days, 3);
-  assert.equal(delayed.state.elapsed, 150);
-  assert.deepEqual(delayed.state.report, until(initial, initial.day + 3).report);
-  const paused = catchUp({ ...initial, speed: 0 }, 30 * DAY_MS);
-  assert.equal(paused.days, 0);
+test('away work transfers stock without using the live clock or advancing commercial operations', () => {
+  const opening = newGame(0);
+  assert.equal(opening.awayEnabled, true);
+  const initial = { ...acceptContract(opening, opening.offers[0].id), speed: 0, liveRate: 10, elapsed: 30 };
+  const paused = catchUp(initial, AWAY_BLOCK_MS);
+  const running = catchUp({ ...initial, speed: 10 }, AWAY_BLOCK_MS);
+
+  assert.equal(paused.away.blocks, 1);
+  assert.ok(paused.away.moved.food > 0);
+  assert.deepEqual(paused.away, running.away);
   assert.equal(paused.state.elapsed, 30);
-  assert.equal(catchUp(initial, OFFLINE_LIMIT * 2).days, OFFLINE_LIMIT / DAY_MS);
+  assert.equal(paused.state.speed, 0);
+  assert.equal(paused.state.liveRate, 10);
+  for (const field of ['day', 'seed', 'cash', 'weather', 'history', 'report', 'contracts', 'offers', 'odometer', 'serviceDue']) {
+    assert.deepEqual(paused.state[field], initial[field], field);
+  }
+  for (const cargo of ['food', 'materials']) {
+    assert.equal(cargoHeld(paused.state, cargo), cargoHeld(initial, cargo));
+    assert.equal(paused.state.nodes.crossroads.stock[cargo] - initial.nodes.crossroads.stock[cargo], paused.away.moved[cargo]);
+  }
+  assert.equal(catchUp(paused.state, AWAY_BLOCK_MS).away.blocks, 0);
+});
+
+test('only enabled time earns a batch, including partial intervals across absences', () => {
+  const initial = newGame(0);
+  const first = catchUp(initial, 120_000);
+  assert.equal(first.away.blocks, 0);
+  assert.equal(first.state.awayElapsed, 120_000);
+  const disabled = catchUp({ ...first.state, awayEnabled: false }, 1_000_000);
+  assert.equal(disabled.away.blocks, 0);
+  assert.equal(disabled.state.awayElapsed, 120_000);
+
+  const second = catchUp({ ...disabled.state, awayEnabled: true }, 1_200_000);
+  assert.equal(second.away.blocks, 1);
+  assert.equal(second.state.awayElapsed, 20_000);
+  assert.deepEqual(second.state.nodes, catchUp(initial, 320_000).state.nodes);
+});
+
+test('older saves migrate their pause setting and each absence starts with the same eight-hour cap', () => {
+  const { awayEnabled, awayElapsed, liveRate, ...old } = newGame(0);
+  const stopped = catchUp({ ...old, speed: 0 }, OFFLINE_LIMIT * 2);
+  assert.equal(stopped.state.awayEnabled, false);
+  assert.equal(stopped.away.blocks, 0);
+  assert.equal(stopped.away.capped, false);
+  const running = catchUp({ ...old, speed: 4 }, OFFLINE_LIMIT * 2);
+  assert.equal(running.state.awayEnabled, true);
+  assert.equal(running.state.liveRate, 4);
+  assert.equal(running.away.blocks, OFFLINE_LIMIT / AWAY_BLOCK_MS);
+  assert.equal(running.away.capped, true);
+  assert.equal(running.state.awayElapsed, 0);
+  assert.equal(catchUp(running.state, OFFLINE_LIMIT * 2).away.blocks, 0);
+});
+
+test('consolidation is bounded by the allocated depot lanes, supplier stock, and storage capacity', () => {
+  let initial = newGame(0);
+  initial.nodes.crossroads.stock.food = 66;
+  initial.nodes.crossroads.stock.materials = 88;
+  initial.nodes.cedar.stock.food = 12;
+  initial = assignTrucks(assignTrucks(initial, 'cedar-crossroads', -1), 'cedar-crossroads', -1);
+  const blocked = catchUp(initial, AWAY_BLOCK_MS);
+  assert.deepEqual(blocked.away.moved, { food: 0, materials: 0 });
+
+  const assigned = assignTrucks(initial, 'cedar-crossroads', 1);
+  const moved = catchUp(assigned, AWAY_BLOCK_MS);
+  assert.deepEqual(moved.away.moved, { food: 1, materials: 0 });
+  assert.equal(moved.state.nodes.crossroads.stock.food, 67);
+  assert.equal(moved.state.nodes.cedar.stock.food, 11);
+  assert.equal(assigned.nodes.cedar.stock.food, 12);
 });

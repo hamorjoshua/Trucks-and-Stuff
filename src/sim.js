@@ -1,4 +1,6 @@
 export const DAY_MS = 18_000;
+export const LIVE_RATES = [1, 4, 10];
+export const AWAY_BLOCK_MS = 5 * 60 * 1000;
 export const OFFLINE_LIMIT = 8 * 60 * 60 * 1000;
 
 export const CARGOS = {
@@ -52,6 +54,8 @@ const DEPOT_PAYROLL = 64;
 const SHOP_VISIT = 145;
 const CARGO_IDS = Object.keys(CARGOS);
 const MARKETS = Object.keys(ORDERS);
+const AWAY_LANES = LANES.filter(({ to }) => to === 'crossroads');
+const AWAY_PALLETS_PER_TRUCK = 2;
 
 const cargoCounts = () => ({ food: 0, materials: 0 });
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
@@ -67,7 +71,7 @@ export function idleTrucks(state) {
 
 export function newGame(now = Date.now()) {
   const opening = {
-    version: 1, day: 0, savedAt: now, speed: 1, elapsed: 0, seed: 88913,
+    version: 1, day: 0, savedAt: now, speed: 1, liveRate: 1, elapsed: 0, awayEnabled: true, awayElapsed: 0, seed: 88913,
     cash: 2360, trucks: BASE_FLEET, odometer: 0, serviceDue: 0,
     priority: null, weather: 'clear',
     nodes: Object.fromEntries(NODES.map((node) => {
@@ -328,9 +332,26 @@ export function forecastDay(state) {
 
 export function catchUp(previous, now) {
   const gap = Math.max(0, now - previous.savedAt);
-  const elapsed = previous.elapsed + Math.min(gap, OFFLINE_LIMIT);
-  const days = previous.speed === 0 ? 0 : Math.floor(elapsed / DAY_MS);
-  let state = { ...previous, savedAt: now, elapsed: previous.speed === 0 ? previous.elapsed : elapsed % DAY_MS };
-  for (let index = 0; index < days; index++) state = advanceDay(state);
-  return { state, days };
+  const awayEnabled = previous.awayEnabled ?? previous.speed !== 0;
+  const liveRate = LIVE_RATES.includes(previous.liveRate) ? previous.liveRate
+    : LIVE_RATES.includes(previous.speed) ? previous.speed : LIVE_RATES[0];
+  const elapsed = (previous.awayElapsed ?? 0) + (awayEnabled ? Math.min(gap, OFFLINE_LIMIT) : 0);
+  const blocks = awayEnabled ? Math.floor(elapsed / AWAY_BLOCK_MS) : 0;
+  const state = { ...previous, savedAt: now, liveRate, awayEnabled, awayElapsed: elapsed % AWAY_BLOCK_MS };
+  const moved = cargoCounts();
+  if (blocks) {
+    state.nodes = structuredClone(previous.nodes);
+    const depot = state.nodes.crossroads.stock;
+    for (let block = 0; block < blocks; block++) {
+      for (const { id, from, cargo } of AWAY_LANES) {
+        const stock = state.nodes[from].stock;
+        const capacity = state.lanes[id].trucks * AWAY_PALLETS_PER_TRUCK;
+        const pallets = Math.max(0, Math.min(stock[cargo], capacity, DEPOT_LIMIT[cargo] - depot[cargo]));
+        stock[cargo] -= pallets;
+        depot[cargo] += pallets;
+        moved[cargo] += pallets;
+      }
+    }
+  }
+  return { state, away: { blocks, capped: awayEnabled && gap > OFFLINE_LIMIT, moved } };
 }

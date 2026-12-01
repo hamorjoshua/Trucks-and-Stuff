@@ -49,7 +49,8 @@ strong { font-weight: 800; }
 .clock-button { min-width: 34px; height: 33px; padding: 0 4px; display: grid; place-items: center; border: 0; border-radius: 5px; background: transparent; font-size: .79rem; font-weight: 800; color: #deeee5; }
 .clock-button svg { width: 15px; height: 15px; }
 .clock-button:hover { background: #284a3f; }
-.clock-progress { position: absolute; top: calc(50% + 20px); right: 5px; width: 103px; height: 2px; border-radius: 3px; overflow: hidden; pointer-events: none; }
+.clock-button[aria-pressed="true"] { background: #c9dc79; color: #15352b; }
+.clock-progress { position: absolute; top: calc(50% + 20px); right: 5px; width: 170px; height: 2px; border-radius: 3px; overflow: hidden; pointer-events: none; }
 .clock-progress > div { width: 0; height: 100%; background: #b8d477; transition: width .15s linear; }
 
 .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-block: 31px 22px; }
@@ -57,6 +58,14 @@ h1 { font: 700 clamp(2.2rem, 4.5vw, 3.22rem)/1.01 var(--display); letter-spacing
 .page-heading p { font-size: .91rem; color: var(--muted); margin-top: 8px; }
 .heading-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
 .heading-actions .chip { white-space: nowrap; }
+.away-work { display: flex; align-items: center; justify-content: space-between; gap: 9px 14px; padding: 9px 12px; margin-bottom: 13px; background: #eef3e8; border: 1px solid #d7e3d3; border-radius: 8px; }
+.away-copy h2 { font: 700 .92rem/1.2 var(--display); color: #2c4b3b; }
+.away-copy p { margin-top: 2px; font-size: .74rem; color: #4d6558; }
+.away-copy .away-remainder { font-weight: 750; }
+.away-toggle { flex-shrink: 0; }
+.away-toggle strong { color: #526459; }
+.away-toggle[aria-pressed="true"] { background: #dceccb; border-color: #bdd3b0; }
+.away-toggle[aria-pressed="true"] strong { color: #285438; }
 .resources { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
 .resource { min-width: 0; display: grid; grid-template-columns: 43px minmax(0, 1fr); gap: 12px; align-items: center; padding: 13px 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 2px 2px #1e452305; }
 .resource-icon, .heading-icon, .log-icon { display: grid; place-items: center; flex: none; border-radius: 8px; }
@@ -260,7 +269,7 @@ h1 { font: 700 clamp(2.2rem, 4.5vw, 3.22rem)/1.01 var(--display); letter-spacing
   .clock-label { font-size: .69rem; }
   .clock-label svg { width: 12px; height: 12px; }
   .clock-controls { padding: 2px; gap: 0; }
-  .clock-button { height: 29px; min-width: 32px; }
+  .clock-button { height: 33px; min-width: 29px; }
   .clock-progress { top: auto; bottom: 8px; right: 3px; width: calc(100% - 6px); }
   .main-nav { position: fixed; inset: auto 0 0; z-index: 12; display: flex; justify-content: space-around; min-height: 57px; padding: 2px 5px env(safe-area-inset-bottom, 0px); background: var(--dark); border-top: 1px solid #507164; box-shadow: 0 -5px 17px #122e2824; }
   .nav-button { flex: 1; min-width: 0; flex-direction: column; gap: 3px; padding: 5px 2px; font-size: .67rem; }
@@ -307,11 +316,18 @@ h1 { font: 700 clamp(2.2rem, 4.5vw, 3.22rem)/1.01 var(--display); letter-spacing
 }
 @media (max-width: 360px) {
   main, .site-footer, .header-inner { padding-inline: 8px; }
+  .wordmark-copy { font-size: 1.02rem; }
+  .wordmark-icon { width: 28px; height: 28px; }
+  .clock-button { min-width: 25px; }
   .page-heading h1 { font-size: 1.97rem; }
   .panel-heading h2 { font-size: .96rem; }
   .board-panel .heading-icon { display: none; }
   .pin-label { font-size: .57rem; }
   .heading-actions .chip { display: none; }
+}
+@media (max-width: 300px) {
+  .wordmark { gap: 4px; }
+  .wordmark-copy { font-size: .9rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
@@ -393,6 +409,8 @@ main { padding-bottom: 25px; }
   .watch-view .page-heading { margin-bottom: 10px; }
   .watch-view .resources { display: none; }
   .watch-button { min-height: 33px; }
+  .away-work { align-items: flex-start; flex-wrap: wrap; gap: 6px; margin-bottom: 11px; padding: 8px 9px; }
+  .away-toggle { min-width: 0; }
 }
 @media (max-width: 360px) {
   .contract-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }

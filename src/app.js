@@ -3,7 +3,7 @@ import '@fontsource-variable/space-grotesk';
 import './style.css';
 import { icon } from './icons.js';
 import {
-  CARGOS, CONDITIONS, DAY_MS, LANES, NODES, acceptContract, advanceDay, assignTrucks,
+  AWAY_BLOCK_MS, CARGOS, CONDITIONS, DAY_MS, LANES, LIVE_RATES, NODES, acceptContract, advanceDay, assignTrucks,
   buyTruck, catchUp, forecastDay, idleTrucks, newGame, setPriority, truckPrice,
 } from './sim.js';
 
@@ -45,6 +45,7 @@ let watching = false;
 let saveAvailable = true;
 let lastFrame = Date.now();
 let lastSaved = lastFrame;
+let backgrounded = document.hidden;
 
 const escape = (value) => String(value).replace(/[&<>"']/g, (match) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -83,7 +84,7 @@ function header() {
         <div class="clock-label">${icon('calendar-days')}<strong>Day ${count(state.day)}</strong></div>
         <div class="clock-controls" aria-label="Operating day controls">
           ${control('pause', state.speed ? 'Pause operations' : 'Resume operations', icon(state.speed ? 'pause' : 'play'), 'clock-button')}
-          ${control('speed', 'Change clock speed', `${state.speed || '–'}×`, 'clock-button speed')}
+          ${LIVE_RATES.map((rate) => control('speed', `Run at ${rate}×`, `${rate}×`, 'clock-button speed', `data-value="${rate}" aria-pressed="${state.speed === rate}"`)).join('')}
           ${control('advance', 'Advance one day', icon('skip-forward'), 'clock-button')}
         </div>
         <div class="clock-progress" aria-hidden="true"><div></div></div>
@@ -392,29 +393,29 @@ function contractsPanel() {
   </div>`;
 }
 
-function summarizeReturn(before, after, days) {
-  const report = after.report;
-  const biggestShortage = [...(report?.shortage ?? [])].sort((a, b) => b.quantity - a.quantity)[0];
-  const related = biggestShortage && LANES.find(({ to, cargo }) => to === biggestShortage.nodeId && cargo === biggestShortage.cargo);
-  const result = after.cash - before.cash;
-  const details = [
-    `${formatPallets(report)} on Day ${after.day}.`,
-    biggestShortage ? `${NODE_NAMES[biggestShortage.nodeId].name} had ${plural(biggestShortage.quantity, 'pallet')} of ${CARGOS[biggestShortage.cargo].name.toLowerCase()} unfilled.` : '',
-    result ? `Cash ${result >= 0 ? 'rose' : 'fell'} by ${dollars(Math.abs(result))}.` : '',
-  ];
-  return { days, details: details.filter(Boolean), lane: related?.id };
-}
-
-function formatPallets(report) {
-  return `${plural((report?.shipments ?? []).reduce((sum, shipment) => sum + shipment.quantity, 0), 'pallet')} moved`;
+function awaySettings() {
+  const minutes = Math.ceil((AWAY_BLOCK_MS - state.awayElapsed) / 60_000);
+  return `<section class="away-work" aria-label="Away work settings">
+    <div class="away-copy"><h2>Depot consolidation</h2><p id="away-rules">Assigned inbound lanes move up to 2 pallets per truck into Crossroads every 5 minutes away, for up to 8 hours. Live days resume on return.</p>
+      ${state.awayEnabled && state.awayElapsed ? `<p class="away-remainder">About ${plural(minutes, 'minute')} away until the next batch.</p>` : ''}
+    </div>
+    ${control('away', 'Away work', `${icon('warehouse')} Away work <strong>${state.awayEnabled ? 'On' : 'Off'}</strong>`, 'text-button away-toggle',
+      `aria-pressed="${state.awayEnabled}" aria-describedby="away-rules"`)}
+  </section>`;
 }
 
 function returnNotice() {
   if (!returnReport) return '';
+  const { blocks, capped, moved } = returnReport;
+  const gains = Object.entries(moved).filter(([, quantity]) => quantity > 0)
+    .map(([cargo, quantity]) => `${plural(quantity, 'pallet')} of ${CARGOS[cargo].name.toLowerCase()}`);
+  const detail = gains.length
+    ? `Crossroads received ${gains.join(' and ')} from suppliers.`
+    : '0 pallets consolidated. Available stock, assigned lanes, or depot space limited the batch.';
   return `<section class="return-report" aria-label="While you were away">
     <span class="heading-icon">${icon('clock-3')}</span>
-    <div><h2>${plural(returnReport.days, 'day')} passed while you were away</h2><p>${returnReport.details.map(escape).join(' ')}</p>
-      ${returnReport.lane ? control('review-lane', '', `Review the shortage ${icon('arrow-right')}`, 'text-button', `data-value="${returnReport.lane}"`) : ''}</div>
+    <div><h2>${count(blocks)} away-work ${blocks === 1 ? 'batch' : 'batches'} completed</h2><p>${detail} ${capped ? 'The 8-hour away-work limit applied.' : ''}</p>
+      ${gains.length ? control('review-lane', '', `Review depot stock ${icon('arrow-right')}`, 'text-button', 'data-value="cedar-crossroads"') : ''}</div>
     ${control('dismiss-return', 'Dismiss return report', icon('x'), 'text-button')}
   </section>`;
 }
@@ -447,6 +448,7 @@ function render() {
         </div>
       </div>
       ${returnNotice()}
+      ${awaySettings()}
       ${metrics()}
       ${activeView()}
     </main>`;
@@ -463,20 +465,22 @@ function updateClock() {
   if (fill) fill.style.width = `${state.elapsed / DAY_MS * 100}%`;
 }
 
-function step(now) {
-  if (document.hidden) return;
+function tickLive(now) {
   state.elapsed += Math.max(0, now - lastFrame) * state.speed;
   lastFrame = now;
-  if (state.elapsed >= DAY_MS) {
-    while (state.elapsed >= DAY_MS) {
-      state = advanceDay({ ...state, elapsed: state.elapsed - DAY_MS });
-    }
-    save(now);
-    render();
-    return;
+  const advanced = state.elapsed >= DAY_MS;
+  while (state.elapsed >= DAY_MS) {
+    state = advanceDay({ ...state, elapsed: state.elapsed - DAY_MS });
   }
-  if (now - lastSaved >= 2000) save(now);
-  updateClock();
+  return advanced;
+}
+
+function step(now) {
+  if (backgrounded || document.hidden) return;
+  const advanced = tickLive(now);
+  if (advanced || now - lastSaved >= 2000) save(now);
+  if (advanced) render();
+  else updateClock();
 }
 
 function view(next) {
@@ -506,6 +510,7 @@ app.addEventListener('click', (event) => {
       break;
     case 'watch-speed':
       state.speed = state.speed === 4 ? 1 : 4;
+      state.liveRate = state.speed;
       message = `Day speed set to ${state.speed}×.`;
       break;
     case 'node':
@@ -543,12 +548,17 @@ app.addEventListener('click', (event) => {
       break;
     }
     case 'pause':
-      state.speed = state.speed ? 0 : 1;
+      state.speed = state.speed ? 0 : state.liveRate;
       message = state.speed ? 'Operations resumed.' : 'Operations paused.';
       break;
     case 'speed':
-      state.speed = ({ 0: 1, 1: 4, 4: 10, 10: 1 })[state.speed] ?? 1;
+      state.speed = Number(value);
+      state.liveRate = state.speed;
       message = `Day speed set to ${state.speed}×.`;
+      break;
+    case 'away':
+      state.awayEnabled = !state.awayEnabled;
+      message = state.awayEnabled ? 'Away work enabled.' : 'Away work disabled.';
       break;
     case 'advance':
       state = advanceDay({ ...state, elapsed: 0 });
@@ -563,33 +573,30 @@ app.addEventListener('click', (event) => {
   if (message && announcement) announcement.textContent = message;
 });
 
+function suspend(now) {
+  if (backgrounded) return;
+  tickLive(now);
+  backgrounded = true;
+  save(now);
+}
+
 function resume(now) {
-  const before = state;
-  const result = catchUp(before, now);
-  state = result.state;
+  if (!backgrounded || document.hidden) return;
+  backgrounded = false;
+  restoreAfterAbsence(state, now);
   lastFrame = now;
-  if (result.days) returnReport = summarizeReturn(before, state, result.days);
   save(now);
   render();
 }
 
-document.addEventListener('visibilitychange', () => {
-  const now = Date.now();
-  if (document.hidden) {
-    state.elapsed = Math.min(DAY_MS - 1, state.elapsed + Math.max(0, now - lastFrame) * state.speed);
-    lastFrame = now;
-    save(now);
-  } else {
-    resume(now);
-  }
-});
-window.addEventListener('pagehide', () => {
-  if (!document.hidden) {
-    const now = Date.now();
-    step(now);
-    save(now);
-  }
-});
+function restoreAfterAbsence(previous, now) {
+  const result = catchUp(previous, now);
+  state = result.state;
+  returnReport = result.away.blocks ? result.away : undefined;
+}
+
+document.addEventListener('visibilitychange', () => (document.hidden ? suspend : resume)(Date.now()));
+window.addEventListener('pagehide', () => suspend(Date.now()));
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) resume(Date.now());
 });
@@ -597,14 +604,12 @@ window.addEventListener('pageshow', (event) => {
 try {
   const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
   if (saved?.version === fresh.version && saved.nodes && saved.lanes && Number.isFinite(saved.savedAt)) {
-    const result = catchUp(saved, Date.now());
-    state = result.state;
-    if (result.days) returnReport = summarizeReturn(saved, state, result.days);
+    restoreAfterAbsence(saved, Date.now());
   }
 } catch {
   // Play can continue when a stored save cannot be loaded.
 }
 lastFrame = Date.now();
-save();
+save(lastFrame);
 render();
 window.setInterval(() => step(Date.now()), 200);
