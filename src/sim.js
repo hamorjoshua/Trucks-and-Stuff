@@ -38,6 +38,13 @@ export const LANES = [
   { id: 'cedar-lakeside', from: 'cedar', to: 'lakeside', cargo: 'food', km: 113 },
 ];
 
+export const FAIRHAVEN = { id: 'fairhaven', name: 'Fairhaven Foods', kind: 'market', x: 41, y: 15, icon: 'store' };
+export const FAIRHAVEN_ROUTE = { id: 'cedar-fairhaven', from: 'cedar', to: 'fairhaven', cargo: 'food', km: 47 };
+export const FAIRHAVEN_COST = 4200;
+export const FAIRHAVEN_DAY = 8;
+const expandedLanes = [...LANES, FAIRHAVEN_ROUTE];
+export const activeLanes = (state) => state.nodes.fairhaven ? expandedLanes : LANES;
+
 const PRODUCERS = {
   cedar: { cargo: 'food', amount: 31, storage: 72 },
   steelworks: { cargo: 'materials', amount: 14, storage: 66 },
@@ -55,13 +62,13 @@ const SHOP_INTERVAL = 2600;
 const DEPOT_PAYROLL = 64;
 const SHOP_VISIT = 145;
 const CARGO_IDS = Object.keys(CARGOS);
-const MARKETS = Object.keys(ORDERS);
+const marketsFor = (state) => state.nodes.fairhaven ? ['northmarket', 'lakeside', 'fairhaven'] : ['northmarket', 'lakeside'];
 const AWAY_LANES = LANES.filter(({ to }) => to === 'crossroads');
 const AWAY_PALLETS_PER_TRUCK = 2;
 
 const cargoCounts = () => ({ food: 0, materials: 0 });
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
-const nodeName = (id) => NODES.find((node) => node.id === id).name;
+const nodeName = (id) => id === FAIRHAVEN.id ? FAIRHAVEN.name : NODES.find((node) => node.id === id).name;
 
 export function truckPrice(state) {
   return 2450 + Math.max(0, state.trucks - BASE_FLEET) * 225;
@@ -110,11 +117,12 @@ function event(state, type, title, detail, nodeId, laneId) {
 
 function readyOrders(state) {
   const incoming = {};
-  for (const market of MARKETS) {
+  for (const market of marketsFor(state)) {
     incoming[market] = cargoCounts();
     const destination = state.nodes[market];
     for (const cargo of CARGO_IDS) {
-      const baseline = ORDERS[market][cargo];
+      if (market === 'fairhaven' && cargo === 'materials') continue;
+      const baseline = market === 'fairhaven' ? 11 : ORDERS[market][cargo];
       const weekday = (state.day + (market === 'northmarket' ? 0 : 2)) % 7;
       const localCycle = weekday === 6 ? 3 : weekday === 0 ? -2 : 0;
       const loyalCustomers = Math.floor((destination.reputation - 60) / 16);
@@ -140,9 +148,10 @@ function pushSupply(state) {
 }
 
 function dispatch(state, order) {
+  const lanes = activeLanes(state);
   const laneOrder = state.priority
-    ? [LANES.find(({ id }) => id === state.priority), ...LANES.filter(({ id }) => id !== state.priority)].filter(Boolean)
-    : LANES;
+    ? [lanes.find(({ id }) => id === state.priority), ...lanes.filter(({ id }) => id !== state.priority)].filter(Boolean)
+    : lanes;
   let fleetRemaining = state.trucks - state.report.inService;
   const inbound = cargoCounts();
   let distance = 0;
@@ -198,7 +207,7 @@ export function regularPallets(report, market) {
 function settleMarkets(state) {
   let requestedTotal = 0;
   let filledTotal = 0;
-  for (const market of MARKETS) {
+  for (const market of marketsFor(state)) {
     const requested = state.nodes[market].demand;
     const delivered = state.report.marketDeliveries[market];
     const total = requested.food + requested.materials;
@@ -325,7 +334,7 @@ export function advanceDay(previous, { depotFoodLossFactor = 1 } = {}) {
     revenue: 0, fuel: 0, service: DEPOT_PAYROLL + inService * SHOP_VISIT, contracts: 0, profit: 0,
     dockExtraPallets: 0,
     produced: cargoCounts(), spoiled: cargoCounts(), delivered: cargoCounts(),
-    marketDeliveries: Object.fromEntries(MARKETS.map((id) => [id, cargoCounts()])), demand: {},
+    marketDeliveries: Object.fromEntries(marketsFor(state).map((id) => [id, cargoCounts()])), demand: {},
     lanes: {},
   };
   const order = readyOrders(state);
@@ -341,6 +350,16 @@ export function advanceDay(previous, { depotFoodLossFactor = 1 } = {}) {
   settleMarkets(state);
   settleContracts(state);
   refreshOffers(state);
+  state.marketHistory ??= {};
+  for (const market of marketsFor(state)) {
+    const demand = state.report.demand[market];
+    const missed = demand.food + demand.materials - regularPallets(state.report, market);
+    const entry = { day: state.day, missed, before: previous.nodes[market].reputation, after: state.nodes[market].reputation };
+    state.marketHistory[market] = [...(state.marketHistory[market] ?? []).slice(-6), entry];
+  }
+  if (state.day === FAIRHAVEN_DAY && !state.nodes.fairhaven) {
+    event(state, 'contract', 'Fairhaven Foods seeks a carrier', 'A grocer east of Cedar Farms wants daily direct deliveries. Review its route in Contracts.');
+  }
   closeDay(state, depotFoodLossFactor);
   return state;
 }
@@ -350,6 +369,17 @@ export function assignTrucks(state, laneId, delta) {
   if (!Object.hasOwn(state.lanes, laneId) || ![-1, 1].includes(delta)) return state;
   if (delta > 0 ? idleTrucks(state) <= 0 : lane.trucks <= 0) return state;
   return { ...state, lanes: { ...state.lanes, [laneId]: { ...lane, trucks: lane.trucks + delta } } };
+}
+
+export function signFairhaven(state, donor) {
+  if (state.day < FAIRHAVEN_DAY || state.cash < FAIRHAVEN_COST || state.nodes.fairhaven) return state;
+  if (donor === 'idle' ? idleTrucks(state) < 1 : !Object.hasOwn(state.lanes, donor) || !state.lanes[donor].trucks) return state;
+  const lanes = { ...state.lanes, [FAIRHAVEN_ROUTE.id]: { trucks: 1 } };
+  if (donor !== 'idle') lanes[donor] = { ...lanes[donor], trucks: lanes[donor].trucks - 1 };
+  const nodes = { ...state.nodes, fairhaven: { stock: cargoCounts(), demand: cargoCounts(), reputation: 60 } };
+  const entry = { day: state.day, type: 'shipment', title: 'Fairhaven Foods signs with Cedar',
+    detail: 'The new farm-direct route starts service tomorrow.', nodeId: FAIRHAVEN.id, laneId: FAIRHAVEN_ROUTE.id };
+  return { ...state, lanes, nodes, cash: state.cash - FAIRHAVEN_COST, history: [entry, ...state.history].slice(0, 64) };
 }
 
 export function buyTruck(state) {

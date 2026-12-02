@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   AWAY_BLOCK_MS, OFFLINE_LIMIT, LANES, LOADING_DOCK_COST, LOADING_DOCK_PALLETS, newGame, forecastDay, advanceDay,
   idleTrucks, assignTrucks, buyLoadingDock, buyTruck, setPriority, acceptContract, contractPallets, truckPrice,
-  catchUp, regularPallets, projectedProgress,
+  catchUp, regularPallets, projectedProgress, signFairhaven, FAIRHAVEN_DAY, FAIRHAVEN_COST,
 } from '../src/sim.js';
 
 const NORTH_FOOD = 'crossroads-northmarket-food';
@@ -366,4 +366,51 @@ test('saved standard Northmarket materials orders keep their cumulative delivery
   const final = until(accepted, 7);
   assert.equal(final.contracts[0].status, 'completed');
   assert.equal(final.report.contracts, 543);
+});
+
+test('signing Fairhaven reallocates one real truck and previews the following operating day', () => {
+  const early = newGame(0);
+  assert.equal(signFairhaven(early, 'idle'), early);
+  const eligible = until(early, FAIRHAVEN_DAY);
+  const full = assignTrucks(eligible, NORTH_FOOD, 1);
+  assert.equal(signFairhaven(full, 'idle'), full);
+  const poor = { ...full, cash: FAIRHAVEN_COST - 1 };
+  assert.equal(signFairhaven(poor, NORTH_FOOD), poor);
+  assert.equal(signFairhaven(full, BYPASS), full);
+  const opening = structuredClone(full);
+  const signed = signFairhaven(full, NORTH_FOOD);
+  assert.deepEqual(full, opening);
+  assert.equal(signed.cash, full.cash - FAIRHAVEN_COST);
+  assert.equal(signed.trucks, full.trucks);
+  assert.equal(signed.lanes[NORTH_FOOD].trucks, full.lanes[NORTH_FOOD].trucks - 1);
+  assert.equal(idleTrucks(signed), 0);
+  assert.equal(signFairhaven(signed, NORTH_FOOD), signed);
+  const forecast = forecastDay(signed);
+  const actual = advanceDay(JSON.parse(JSON.stringify(signed)));
+  assert.deepEqual(actual.report, forecast);
+  assert.equal(forecast.demand.fairhaven.materials, 0);
+  const shipment = actual.report.shipments.find(s => s.to === 'fairhaven');
+  assert.equal(shipment.from, 'cedar');
+  assert.equal(shipment.quantity, actual.report.marketDeliveries.fairhaven.food);
+  assert.equal(cargoHeld(signed, 'food') + forecast.produced.food,
+    cargoHeld(actual, 'food') + forecast.delivered.food + forecast.spoiled.food);
+  const idle = signFairhaven(eligible, 'idle');
+  assert.equal(idle.lanes[NORTH_FOOD].trucks, eligible.lanes[NORTH_FOOD].trucks);
+});
+
+test('rolling market records contain every regular shortfall and actual opening and closing confidence', () => {
+  let state = until(newGame(0), FAIRHAVEN_DAY);
+  delete state.marketHistory;
+  state = signFairhaven(state, 'idle');
+  for (let i = 0; i < 10; i++) {
+    const next = advanceDay(state);
+    for (const id of Object.keys(next.report.demand)) {
+      const missed = next.report.shortage.filter(s => s.nodeId === id).reduce((sum, s) => sum + s.quantity, 0);
+      const entries = next.marketHistory[id];
+      assert.equal(entries.length, Math.min(7, i + 1));
+      assert.deepEqual(entries.at(-1), { day: next.day, missed, before: state.nodes[id].reputation, after: next.nodes[id].reputation });
+    }
+    state = next;
+  }
+  assert.deepEqual(catchUp(state, state.savedAt + AWAY_BLOCK_MS).state.marketHistory, state.marketHistory);
 });
