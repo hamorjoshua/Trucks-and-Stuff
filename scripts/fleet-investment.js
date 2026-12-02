@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import {
   LOADING_DOCK_COST, acceptContract, advanceDay, assignTrucks, buyLoadingDock, buyTruck, contractPallets, forecastDay,
-  idleTrucks, newGame, truckPrice,
+  idleTrucks, newGame, setPriority, truckPrice,
 } from '../src/sim.js';
 
 const horizon = 60;
 const bridge = 'crossroads-northmarket-materials';
 const fair = 'cedar-lakeside';
-const contractLanes = [bridge, fair];
-const northFood = 'crossroads-northmarket-food';
-const capitalBudget = 2450;
+export const contractLanes = [bridge, fair];
+export const northFood = 'crossroads-northmarket-food';
+export const capitalBudget = 2450;
 
 function dispatchPlans(state, lanes) {
   const singles = lanes.map((lane) => assignTrucks(state, lane, 1));
@@ -43,7 +43,7 @@ function chooseBookings(state, offers, lanes, dayOptions) {
   return [];
 }
 
-function runFleet(seed, investment, bookAll, { lanes = contractLanes, startingCash, secondDockDelay } = {}) {
+export function runFleet(seed, investment, bookAll, { lanes = contractLanes, startingCash, secondDockDelay, choosePriority } = {}) {
   let state = newGame(0);
   if (seed !== undefined) state.seed = seed;
   if (startingCash !== undefined) state.cash = startingCash;
@@ -89,6 +89,7 @@ function runFleet(seed, investment, bookAll, { lanes = contractLanes, startingCa
       }
     }
     // Free the flexible trucks before comparing the same legal deployments for both fleets.
+    if (choosePriority && state.priority) state = setPriority(state, null);
     for (const lane of lanes) {
       if (state.lanes[lane].trucks > starting.lanes[lane].trucks) state = assignTrucks(state, lane, -1);
     }
@@ -98,15 +99,16 @@ function runFleet(seed, investment, bookAll, { lanes = contractLanes, startingCa
       state = acceptContract(state, offer.id);
       orders.set(offer.id, { due: offer.dueDay, completed: false });
     }
-    let bestProfit = -Infinity;
+    let bestReport;
     let dispatch = state;
     for (const plan of dispatchPlans(state, lanes)) {
-      const profit = forecastDay(plan, dayOptions).profit;
-      if (profit > bestProfit) {
+      const report = forecastDay(plan, dayOptions);
+      if (!bestReport || report.profit > bestReport.profit) {
         dispatch = plan;
-        bestProfit = profit;
+        bestReport = report;
       }
     }
+    if (choosePriority && firstAffordable) dispatch = choosePriority(dispatch, bestReport);
     state = advanceDay(dispatch, dayOptions);
     cash.push(state.cash);
     unfilled += state.report.shortage.reduce((sum, item) => sum + item.quantity, 0);
