@@ -215,3 +215,55 @@ test('older fair-date offers without a kind keep their original delivery terms',
   assert.equal(next.contracts[0].delivered, next.report.marketDeliveries.lakeside.food);
   assert.ok(next.contracts[0].delivered > 0);
 });
+
+test('the bridge crew books one full day and competes with the fair for the spare', () => {
+  const dayFour = until(newGame(0), 4);
+  const rush = dayFour.offers.find(({ kind }) => kind === 'rush');
+  const fair = dayFour.offers.find(({ kind }) => kind === 'surplus');
+  assert.equal(rush.dueDay, fair.dueDay);
+  const booked = acceptContract(acceptContract(dayFour, fair.id), rush.id);
+  const lane = 'crossroads-northmarket-materials';
+  const bridge = assignTrucks(booked, lane, 1);
+  assert.equal(assignTrucks(bridge, BYPASS, 1), bridge);
+  const fairDispatch = forecastDay(assignTrucks(booked, BYPASS, 1));
+  const bridgeDispatch = forecastDay(bridge);
+  assert.ok(contractPallets(fairDispatch, fair) > contractPallets(bridgeDispatch, fair));
+  assert.ok(contractPallets(fairDispatch, rush) < rush.quantity);
+  assert.equal(contractPallets(bridgeDispatch, rush), rush.quantity);
+  assert.ok(bridgeDispatch.fillRate <= 100);
+  const delivered = advanceDay(bridge);
+  assert.deepEqual(delivered.report, bridgeDispatch);
+  const controlled = advanceDay({ ...bridge, contracts: bridge.contracts.map((c) => ({ ...c, reputationReward: 0 })) });
+  assert.equal(delivered.nodes.northmarket.reputation, controlled.nodes.northmarket.reputation + 6);
+  assert.equal(delivered.contracts.find(({ id }) => id === rush.id).status, 'completed');
+  assert.equal(delivered.report.contracts, rush.reward);
+  assert.equal(advanceDay(delivered).report.contracts, 0);
+});
+
+test('bridge progress retains only the best day across reloads and the final day can fulfill it', () => {
+  const opening = until(newGame(0), 4);
+  const offer = opening.offers.find(({ kind }) => kind === 'rush');
+  const partial = until(acceptContract(opening, offer.id), offer.dueDay - 1);
+  assert.equal(partial.contracts[0].delivered, 14);
+  assert.equal(partial.contracts[0].status, 'active');
+  const restored = JSON.parse(JSON.stringify(partial));
+  const missed = advanceDay(restored);
+  assert.equal(missed.contracts[0].status, 'failed');
+  assert.equal(missed.contracts[0].delivered, 14);
+  assert.equal(missed.report.contracts, -offer.penalty);
+  const saved = advanceDay(assignTrucks(restored, 'crossroads-northmarket-materials', 1));
+  assert.equal(saved.contracts[0].status, 'completed');
+  assert.equal(saved.report.contracts, offer.reward);
+});
+
+test('saved standard Northmarket materials orders keep their cumulative delivery and bonus', () => {
+  const opening = until(newGame(0), 4);
+  const legacy = opening.offers.find(({ kind }) => kind === 'rush');
+  Object.assign(legacy, { kind: 'standard', quantity: 39, reward: 543, penalty: 276 });
+  delete legacy.reputationReward;
+  const accepted = acceptContract(opening, legacy.id);
+  assert.ok(until(accepted, 6).contracts[0].delivered > 14);
+  const final = until(accepted, 7);
+  assert.equal(final.contracts[0].status, 'completed');
+  assert.equal(final.report.contracts, 543);
+});

@@ -216,19 +216,26 @@ function settleContracts(state) {
   for (const contract of state.contracts) {
     if (contract.status !== 'active') continue;
     const quantity = contractPallets(state.report, contract);
-    contract.delivered = Math.min(contract.quantity, contract.delivered + quantity);
+    const progress = contract.kind === 'rush' ? Math.max(contract.delivered, quantity) : contract.delivered + quantity;
+    contract.delivered = Math.min(contract.quantity, progress);
     const client = nodeName(contract.nodeId);
     if (contract.delivered === contract.quantity) {
       contract.status = 'completed';
       contract.resolvedDay = state.day;
       state.report.contracts += contract.reward;
-      event(state, 'contract', `${client} contract completed`, `${contract.quantity} pallets arrived on time. The client paid a $${contract.reward} bonus.`, contract.nodeId);
+      const customer = state.nodes[contract.nodeId];
+      const standing = customer.reputation;
+      customer.reputation = Math.min(100, standing + (contract.reputationReward ?? 0));
+      const endorsement = customer.reputation > standing ? ` Customer confidence rose by ${customer.reputation - standing}.` : '';
+      event(state, 'contract', `${client} contract completed`, `${contract.quantity} pallets arrived on time. The client paid a $${contract.reward} bonus.${endorsement}`, contract.nodeId);
     } else if (state.day >= contract.dueDay) {
       contract.status = 'failed';
       contract.resolvedDay = state.day;
       state.report.contracts -= contract.penalty;
       state.nodes[contract.nodeId].reputation = Math.max(10, state.nodes[contract.nodeId].reputation - 8);
-      event(state, 'contract', `${client} contract missed`, `${contract.delivered} of ${contract.quantity} pallets arrived by the deadline. The client charged $${contract.penalty} and reduced its confidence in your network.`, contract.nodeId);
+      const deliveryNote = contract.kind === 'rush' ? `The best day brought ${contract.delivered} of ${contract.quantity} pallets.`
+        : `${contract.delivered} of ${contract.quantity} pallets arrived by the deadline.`;
+      event(state, 'contract', `${client} contract missed`, `${deliveryNote} The client charged $${contract.penalty} and reduced its confidence in your network.`, contract.nodeId);
     }
   }
   const closed = state.contracts.filter((contract) => contract.status !== 'active').slice(0, 10);
@@ -242,10 +249,13 @@ function refreshOffers(state) {
   for (const [nodeId, cargo] of proposals) {
     if (state.contracts.some((offer) => offer.status === 'active' && offer.nodeId === nodeId && offer.cargo === cargo)) continue;
     const surplus = nodeId === 'lakeside' && cargo === 'food';
-    const quantity = surplus ? 16 : ORDERS[nodeId][cargo] * 3 - (nodeId === 'northmarket' ? 6 : 4);
+    const rush = nodeId === 'northmarket' && cargo === 'materials';
+    const quantity = ORDERS[nodeId][cargo] * 3 - (nodeId === 'northmarket' ? 6 : 4);
+    let terms = { kind: 'standard', quantity, reward: 270 + quantity * 7, penalty: 120 + quantity * 4 };
+    if (surplus) terms = { kind: 'surplus', quantity: 16, reward: 382, penalty: 360 };
+    if (rush) terms = { kind: 'rush', quantity: 22, reward: 265, penalty: 180, reputationReward: 6 };
     state.offers.push({
-      id: `day-${state.day}-${nodeId}-${cargo}`, nodeId, cargo, quantity, kind: surplus ? 'surplus' : 'standard',
-      reward: 270 + quantity * 7, penalty: surplus ? 360 : 120 + quantity * 4,
+      id: `day-${state.day}-${nodeId}-${cargo}`, nodeId, cargo, ...terms,
       dueDay: state.day + 3, expiresDay: state.day + 1, delivered: 0, status: 'open',
     });
   }
@@ -300,9 +310,10 @@ export function advanceDay(previous) {
   const order = readyOrders(state);
   state.report.demand = structuredClone(order);
   for (const contract of state.contracts) {
-    if (contract.status === 'active' && contract.kind === 'surplus') {
-      order[contract.nodeId][contract.cargo] += contract.quantity - contract.delivered;
-    }
+    if (contract.status !== 'active') continue;
+    const market = order[contract.nodeId];
+    if (contract.kind === 'surplus') market[contract.cargo] += contract.quantity - contract.delivered;
+    if (contract.kind === 'rush') market[contract.cargo] = Math.max(market[contract.cargo], contract.quantity);
   }
   pushSupply(state);
   dispatch(state, order);

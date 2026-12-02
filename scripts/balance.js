@@ -1,4 +1,5 @@
 import { LANES, acceptContract, contractPallets, advanceDay, assignTrucks, forecastDay, newGame } from '../src/sim.js';
+import { compareCampaigns } from './competing-contracts.js';
 
 // Keep the opening fleet. Compare parking the spare on day one with moving just that truck.
 function bestLane(state) {
@@ -87,8 +88,8 @@ function compareFairOffers(seed) {
 
 if (process.argv.includes('--sweep')) {
   const groups = new Map();
-  for (let i = 1; i <= 16; i++) {
-    const seed = Math.imul(i, 2654435761) >>> 0;
+  const seeds = Array.from({ length: 16 }, (_, i) => Math.imul(i + 1, 2654435761) >>> 0);
+  for (const seed of seeds) {
     for (const offer of compareFairOffers(seed)) {
       const group = offer.onPace ? 'Forecast on pace' : 'Forecast below pace';
       const row = groups.get(group) ?? { group, offers: 0, completed: 0, gainedCash: 0, lostCash: 0, cashVsPassing: 0 };
@@ -101,7 +102,9 @@ if (process.argv.includes('--sweep')) {
     }
   }
   console.table([...groups.values()]);
+  compareCampaigns(seeds);
 } else {
   console.table(['Ignore', 'Accept all', 'Fixed spare', 'Move spare'].flatMap(simulate));
   console.table(compareFairOffers());
+  compareCampaigns([undefined]);
 }
