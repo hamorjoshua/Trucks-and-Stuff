@@ -3,6 +3,7 @@ import '@fontsource-variable/space-grotesk';
 import './style.css';
 import { icon } from './icons.js';
 import {
+  CEDAR_ORDER, DEFAULT_SERVICE_LANE, firstCedarPickup, forecastWeek, FAIRHAVEN, FAIRHAVEN_COST, FAIRHAVEN_DAY, FAIRHAVEN_ROUTE, activeLanes, signFairhaven,
   AWAY_BLOCK_MS, CARGOS, CONDITIONS, DAY_MS, LANES, LIVE_RATES, LOADING_DOCK_COST, LOADING_DOCK_PALLETS, NODES,
   acceptContract, advanceDay, assignTrucks, buyLoadingDock, buyTruck, catchUp, contractPallets, forecastDay,
   idleTrucks, newGame, projectedProgress, regularPallets, setPriority, truckPrice,
@@ -27,8 +28,8 @@ const TITLES = {
   contracts: ['Customer contracts', 'Take delivery commitments with a deadline and a financial stake.'],
   logbook: ['Operating log', 'Follow deliveries, shortages, and profit day by day.'],
 };
-const NODE_NAMES = Object.fromEntries(NODES.map((node) => [node.id, node]));
-const LANE_NAMES = Object.fromEntries(LANES.map((lane) => [lane.id, lane]));
+const NODE_NAMES = Object.fromEntries([...NODES, FAIRHAVEN].map((node) => [node.id, node]));
+const LANE_NAMES = Object.fromEntries([...LANES, FAIRHAVEN_ROUTE].map((lane) => [lane.id, lane]));
 const QUANTITY = new Intl.NumberFormat('en-US');
 const CASH = new Intl.NumberFormat('en-US', {
   style: 'currency', currency: 'USD', maximumFractionDigits: 0,
@@ -117,7 +118,7 @@ function laneDescription(lane) {
 }
 
 function laneOffset(lane) {
-  const parallels = LANES.filter(({ from, to }) => lane.from === from && lane.to === to);
+  const parallels = activeLanes(state).filter(({ from, to }) => lane.from === from && lane.to === to);
   return parallels.length > 1 ? (parallels.indexOf(lane) ? 4 : -4) : 0;
 }
 
@@ -137,7 +138,7 @@ function laneReport(report, id) {
 }
 
 function selectForNode(id, forecast) {
-  const candidates = LANES.filter(({ from, to }) => from === id || to === id);
+  const candidates = activeLanes(state).filter(({ from, to }) => from === id || to === id);
   return candidates.sort((a, b) => {
     const score = (lane) => (lane.to === id ? 40 : 0)
       + shortageAt(forecast, lane.to, lane.cargo) + (lane.id === laneId ? 1 : 0);
@@ -163,11 +164,13 @@ function freightBoard(lane, forecast) {
     </div>
     ${showMap ? `<div class="network-map condition-${state.weather}${state.speed ? '' : ' clock-paused'}" role="group" aria-label="Freight network map">
       <div class="map-environment">
-        ${LANES.map((item) => {
+        ${activeLanes(state).map((item) => {
           const selected = lane.id === item.id;
-          const shortage = shortageAt(forecast, item.to, item.cargo);
-          return control('lane', laneDescription(item), '',
-            `map-lane cargo-${item.cargo}${laneReport(state.report, item.id)?.quantity ? ' active' : ''}${selected ? ' selected' : ''}${shortage ? ' urgent' : ''}`,
+          const run = laneReport(state.report, item.id);
+          const shortage = run?.assigned && (shortageAt(state.report, item.to, item.cargo) ||
+            (run.stock < run.capacity && run.stock < run.remaining));
+          return control('lane', laneDescription(item) + ' · ' + laneResult(item.id, run), '',
+            `map-lane cargo-${item.cargo}${laneReport(state.report, item.id)?.quantity ? ' active' : ''}${selected ? ' selected' : ''}${shortage ? ' urgent' : ''}${run?.inShop ? ' shop' : ''}`,
             `data-value="${item.id}" style="${routeStyle(item)}" aria-pressed="${selected}"`);
         }).join('')}
         ${shipments.map((shipment, index) => {
@@ -177,16 +180,17 @@ function freightBoard(lane, forecast) {
       </div>
       <span class="map-tag" title="${escape(weather.detail)}">${icon(weather.icon)} ${weather.name}</span>
       <span class="map-day"><i></i>${state.speed ? 'Live network' : 'Paused'}</span>
-      ${NODES.map((node) => {
-        const urgent = shortageAt(forecast, node.id);
-        return control('node', `${node.name}${urgent ? `, ${plural(urgent, 'pallet')} at risk` : ''}`,
+      ${NODES.concat(state.nodes.fairhaven ? [FAIRHAVEN] : []).map((node) => {
+        const urgent = shortageAt(state.report, node.id);
+        return control('node', `${node.name}${urgent ? `, ${plural(urgent, 'pallet')} short today` : ''}`,
           `<span class="pin-symbol">${icon(node.icon)}${urgent ? '<i class="pin-alert">!</i>' : ''}</span><span class="pin-label">${node.name}</span>`,
           `map-pin kind-${node.kind}${selected.includes(node.id) ? ' selected' : ''}`,
           `data-value="${node.id}" style="--x:${node.x}%;--y:${node.y}%"`);
       }).join('')}
     </div>
-    <div class="map-legend"><span><i class="legend-lane"></i> Selected lane</span><span><i class="legend-shipment"></i> Freight moved today</span><span><i class="legend-shortage"></i> Demand at risk</span></div>`
-    : `<div class="lane-ledger">${LANES.map((item) => {
+    <div class="map-legend"><span><i class="legend-lane"></i> Selected lane</span><span><i class="legend-shipment"></i> Freight moved today</span><span><i class="legend-shortage"></i> Short lane</span><span><i class="legend-shop"></i> In service</span></div>
+    <div class="shop-caption">${icon('wrench')} <strong>Day ${state.day}</strong> · ${state.report.shop ? shopText(state.report.shop) : plural(state.report.inService, 'truck in service')}<br><strong>Tomorrow</strong> · ${shopText(forecast.shop)}</div>`
+    : `<div class="lane-ledger">${activeLanes(state).map((item) => {
       const latest = laneReport(state.report, item.id);
       return control('lane', laneDescription(item),
         `<span class="lane-row-icon">${icon(CARGOS[item.cargo].icon)}</span><span class="lane-row-route"><strong>${NODE_NAMES[item.from].name} ${icon('arrow-right')} ${NODE_NAMES[item.to].name}</strong><small>${CARGOS[item.cargo].name} · ${item.km} km</small></span><span>${plural(latest?.quantity ?? 0, 'pallet')}</span><span>${plural(state.lanes[item.id].trucks, 'truck')}</span>`,
@@ -220,7 +224,7 @@ function priorityOutlook(lane, current) {
     const change = after > before ? 'gain' : after < before ? 'loss' : '';
     return `<tr><th scope="row">${escape(label)}</th><td>${format(before)}</td><td class="${change}">${format(after)}</td></tr>`;
   }
-  const markets = ['northmarket', 'lakeside'].map((id) => row(`${NODE_NAMES[id].name} regular pallets`,
+  const markets = Object.keys(current.demand).map((id) => row(`${NODE_NAMES[id].name} regular pallets`,
     regularPallets(current, id), regularPallets(proposed, id)));
   const orders = state.contracts.filter((order) => order.status === 'active').map((order) => {
     const label = order.kind === 'rush' ? 'Bridge crew · best day' : order.kind === 'surplus' ? 'Lakeside fair · extra food'
@@ -262,7 +266,7 @@ function dispatchPanel(lane, forecast) {
   const idleText = !allocated ? 'No trucks assigned to this lane.'
     : state.serviceDue ? `${plural(state.serviceDue, 'truck')} due for service tomorrow.`
     : spare() ? `${plural(spare(), 'truck')} available in the fleet.` : 'All trucks are assigned.';
-  const routes = LANES.filter((item) => item.id !== lane.id && item.to === lane.to)
+  const routes = activeLanes(state).filter((item) => item.id !== lane.id && item.to === lane.to)
     .sort((a, b) => shortageAt(forecast, b.to, b.cargo) - shortageAt(forecast, a.to, a.cargo));
   return `<section class="panel dispatch-panel" aria-labelledby="dispatch-title">
     <div class="panel-header">
@@ -277,6 +281,7 @@ function dispatchPanel(lane, forecast) {
         <div><dt>Capacity tomorrow</dt><dd>${count(nextLane?.capacity ?? 0)} <small>pallets</small></dd></div>
         <div><dt>Delivered today</dt><dd>${count(priorLane?.quantity ?? 0)} <small>pallets</small></dd></div>
       </dl>
+      <p>Today · ${laneResult(lane.id, priorLane)}</p>
       ${market ? `<p class="customer-confidence" title="Reliable service grows demand and the rate this customer pays.">Customer confidence <strong>${count(state.nodes[lane.to].reputation)}/100</strong></p>` : ''}
       <div class="assignment"><div><h3>Trucks assigned</h3><p>${idleText}</p></div>${stepper(lane)}</div>
       <section class="dispatch-forecast" aria-label="Next day forecast">
@@ -285,10 +290,11 @@ function dispatchPanel(lane, forecast) {
         ${addedQuantity ? `<p>Assigning another truck would move ${plural(addedQuantity, 'additional pallet')}${profitImpact ? ` and change projected profit by ${deltaCash(profitImpact)}` : ''}.</p>`
           : whatIf ? '<p>Another truck would not increase shipments on this lane tomorrow.</p>' : ''}
       </section>
+      ${state.nodes.fairhaven && lane.from === 'cedar' ? control('tab', 'Review Cedar loading and service policy', 'Review Cedar pickup order', 'text-button', 'data-value="contracts"') : `
       ${priorityOutlook(lane, forecast)}
       <div class="dispatch-actions">${control('priority', priority ? 'Clear lane priority' : 'Prioritize lane',
         `${icon(priority ? 'check' : 'route')} ${priority ? 'Clear lane priority' : 'Prioritize this lane'}`,
-        priority ? 'primary-button chosen' : 'primary-button', `data-value="${lane.id}" aria-pressed="${priority}"`)}</div>
+        priority ? 'primary-button chosen' : 'primary-button', `data-value="${lane.id}" aria-pressed="${priority}"`)}</div>`}
       ${routes.length ? `<div class="dispatch-lanes"><h3>Other lanes to ${destination.name}</h3>${routes.map((item) =>
         control('lane', laneDescription(item),
           `${icon(CARGOS[item.cargo].icon)} <span>${NODE_NAMES[item.from].name} <small>${CARGOS[item.cargo].name}</small></span> <span class="lane-count">${state.lanes[item.id].trucks} ${icon('truck')}</span> ${icon('chevron-right')}`,
@@ -380,7 +386,7 @@ function fleetPanel() {
     </section>
     <section class="panel fleet-panel" aria-labelledby="fleet-assignment-title">
       <div class="panel-header"><div class="panel-heading"><span class="heading-icon">${icon('route')}</span><h2 id="fleet-assignment-title">Lane assignments</h2></div></div>
-      <div class="fleet-lanes">${LANES.map((lane) => `<div class="fleet-lane">
+      <div class="fleet-lanes">${activeLanes(state).map((lane) => `<div class="fleet-lane">
         ${control('review-lane', '', `${icon(CARGOS[lane.cargo].icon)}<span><strong>${NODE_NAMES[lane.from].name} ${icon('arrow-right')} ${NODE_NAMES[lane.to].name}</strong><small>${CARGOS[lane.cargo].name} · ${lane.km} km</small></span>`, 'fleet-lane-name', `data-value="${lane.id}"`)}
         ${stepper(lane)}
       </div>`).join('')}</div>
@@ -436,6 +442,116 @@ function contractCard(contract, forecast) {
   </article>`;
 }
 
+let preferredDonor = 'idle';
+let draftService;
+let draftCedar;
+
+function laneName(id) {
+  return laneDescription(LANE_NAMES[id]);
+}
+
+function shopText(shop) {
+  if (!shop?.length) return 'No service scheduled';
+  return shop.map(({ laneId, slot }) => laneId === 'idle' ? `Spare truck ${slot} in shop`
+    : `${laneName(laneId)} · truck ${slot} in shop`).join(' / ');
+}
+
+function laneResult(id, run) {
+  if (!run) return 'Opens tomorrow';
+  if (run.remaining === undefined) return `${plural(run.quantity, 'pallet')} moved`;
+  const parts = [];
+  if (run.inShop) parts.push(`${plural(run.inShop, 'truck')} in shop`);
+  if (!run.assigned) parts.push('no assigned truck');
+  if (!run.remaining) parts.push(LANE_NAMES[id].to === 'crossroads' ? 'depot full' : 'order filled');
+  if (run.remaining > run.quantity && run.assigned > run.inShop) {
+    if (run.quantity === run.stock) parts.push(`only ${run.stock} pallets at loading`);
+    if (run.quantity === run.capacity) parts.push(`truck capacity ${run.capacity}`);
+  }
+  return [`${plural(run.quantity, 'pallet')} moved`, ...parts].join(' · ');
+}
+
+function weekSummary(current, proposed, signing) {
+  const ids = Object.keys(proposed.at(-1).confidence);
+  const row = (label, values) => `<tr><th scope="row">${label}</th>${values.map(value => `<td>${value}</td>`).join('')}</tr>`;
+  const plans = [current, proposed];
+  return `<div class="priority-outlook"><table><caption>Days ${current[0].report.day}–${current.at(-1).report.day} with these assignments</caption>
+    <thead><tr><th>Outcome</th><th>${signing ? 'Wait' : 'Current'}</th><th>${signing ? 'Sign' : 'Proposed'}</th></tr></thead><tbody>
+    ${ids.map(id => row(NODE_NAMES[id].name + ' · regular pallets', plans.map(days => {
+      if (!days[0].report.demand[id]) return '—';
+      let shipped = 0, ordered = 0;
+      for (const { report } of days) {
+        shipped += regularPallets(report, id);
+        ordered += report.demand[id].food + report.demand[id].materials;
+      }
+      return `${shipped} / ${ordered}`;
+    })) + row('Closing confidence', plans.map(days => days.at(-1).confidence[id] ?? '—'))).join('')}
+    ${CEDAR_ORDER.filter(id => plans.some(days => days[0].report.lanes[id]?.assigned)).map(id =>
+      row('Cedar → ' + NODE_NAMES[LANE_NAMES[id].to].name + ' · pickups', plans.map(days =>
+        days.reduce((total, day) => total + (day.report.lanes[id]?.quantity ?? 0), 0)))).join('')}
+    ${row('Food spoiled', plans.map(days => days.reduce((total, day) => total + day.report.spoiled.food, 0)))}
+    ${row('Days a lane loses a truck', plans.map(days => days.filter(({ report }) => report.shop.some(t => t.laneId !== 'idle')).length))}
+    ${row('Closing cash', plans.map(days => dollars(days.at(-1).cash)))}</tbody></table></div>`;
+}
+
+const weekAssumptions = 'Tomorrow uses the dispatch forecast. The following six days assume clear roads and average supplier output. Weather and freight volumes can shift deliveries, confidence and shop dates.';
+function dailyForecast(days, title) {
+  return `<details class="week-detail"><summary>${title}</summary>
+    ${days.map(({ report, confidence }) => `<p><strong>Day ${report.day}</strong> · ${shopText(report.shop)}<br>
+      ${Object.entries(confidence).map(([id, value]) => `${NODE_NAMES[id].name} · ${regularPallets(report, id)} delivered · ${value} confidence`).join('<br>')}</p>`).join('')}</details>`;
+}
+
+function serviceSchedule(days) {
+  const visits = days.filter(({ report }) => report.shop.length);
+  return visits.length ? visits.map(({ report }) => `Day ${report.day} · ${shopText(report.shop)}`).join('<br>') : 'No shop visits this week';
+}
+
+function policyFor(candidate) {
+  const chosen = draftService ?? candidate.serviceLane ?? DEFAULT_SERVICE_LANE;
+  return { ...candidate,
+    serviceLane: candidate.lanes[chosen] ? chosen : DEFAULT_SERVICE_LANE,
+    cedarFirst: draftCedar ?? firstCedarPickup(candidate),
+  };
+}
+
+function fairhavenOffer() {
+  const offerOpen = !state.nodes.fairhaven && state.day >= FAIRHAVEN_DAY;
+  const donors = activeLanes(state).filter(lane => state.lanes[lane.id].trucks > 0)
+    .map(lane => [lane.id, laneDescription(lane)]);
+  if (idleTrucks(state)) donors.unshift(['idle', 'Idle truck · maintenance spare']);
+  if (offerOpen) donors.push(['wait', 'Keep current network']);
+  const donor = donors.some(([id]) => id === preferredDonor) ? preferredDonor : donors[0][0];
+  const signing = offerOpen && donor !== 'wait';
+  const signed = signing ? signFairhaven(state, donor) : state;
+  const plan = policyFor(signed);
+  const current = forecastWeek(state);
+  const proposed = forecastWeek(plan);
+  const options = (pairs, choice) => pairs.map(([id, label]) => `<option value="${id}" ${choice === id ? 'selected' : ''}>${escape(label)}</option>`).join('');
+  const available = !signing || signed !== state;
+  return `<section class="panel route-plan"><div class="panel-header"><h2>${offerOpen ? 'Supply Fairhaven Foods' : 'Dispatch policy'}</h2></div><div class="fleet-body">
+    ${offerOpen ? `<p>Open the permanent 47 km food route from Cedar for ${dollars(FAIRHAVEN_COST)}. Waiting keeps your cash and assignments.</p>
+    <label>Truck for Fairhaven <select id="fairhaven-donor">${options(donors, donor)}</select></label>` : ''}
+    <label>First lane to give up a truck for service <select id="service-lane">${options(activeLanes(plan).map(lane => [lane.id, laneName(lane.id) + ' · ' + plural(plan.lanes[lane.id].trucks, 'truck')]), plan.serviceLane)}</select></label>
+    <p>Shop visits use spare trucks first, then trucks from your chosen lane. Additional visits use the longest staffed routes first, with food before materials on equal-length routes.</p>
+    ${plan.nodes.fairhaven ? `<label>First pickup at Cedar <select id="cedar-first">${options(CEDAR_ORDER.map(id => [id, NODE_NAMES[LANE_NAMES[id].to].name]), plan.cedarFirst)}</select></label>
+    <p>Cedar normally packs about 31 pallets a day and produces less in heatwaves. Remaining food loads in this order · ${CEDAR_ORDER.filter(id => id !== plan.cedarFirst).map(id => NODE_NAMES[LANE_NAMES[id].to].name).join(' → ')}.</p>` : ''}
+    ${available ? `<p>${weekAssumptions}</p>${weekSummary(current, proposed, signing)}
+    <p><strong>${signing ? 'If you wait' : 'Current shop schedule'}</strong><br>${serviceSchedule(current)}</p>
+    <p><strong>${signing ? 'If you sign' : 'Estimated shop schedule'}</strong><br>${serviceSchedule(proposed)}</p>
+    ${dailyForecast(current, signing ? 'Daily forecast if you wait' : 'Daily forecast with current policy')}
+    ${dailyForecast(proposed, signing ? 'Daily forecast if you sign' : 'Daily forecast with proposed policy')}` : '<p>More cash is needed to open this route.</p>'}
+    ${offerOpen ? `<details class="week-detail"><summary>Recent market service</summary>${marketHistory()}</details>` : ''}
+    ${control(signing ? 'sign-fairhaven' : 'apply-policy', '', signing ? 'Open direct route · ' + dollars(FAIRHAVEN_COST) : 'Apply dispatch policy', 'primary-button',
+      `data-value="${donor}" ${available ? '' : 'disabled'}`)}</div></section>`;
+}
+
+
+function marketHistory() {
+  return Object.entries(state.marketHistory ?? {}).map(([id, days]) => {
+    const missed = days.reduce((sum, day) => sum + day.missed, 0);
+    return `<p><strong>${NODE_NAMES[id].name}</strong> · Days ${days[0].day}–${days.at(-1).day}: ${missed} ordinary pallets unfilled. Confidence ${days[0].before} → ${days.at(-1).after}.</p>`;
+  }).join('');
+}
+
 function contractsPanel() {
   const offers = state.offers;
   const forecast = forecastDay(state);
@@ -449,6 +565,7 @@ function contractsPanel() {
       <div class="contract-list">${items.length ? items.map((contract) => contractCard(contract, forecast)).join('') : `<p class="empty-state">${empty}</p>`}</div>
     </section>`;
   return `<div class="detail-grid contracts-grid">
+    ${fairhavenOffer()}
     ${contractBlock('contract-offers-title', 'Available offers', offers, 'New customer offers appear as the network runs.')}
     ${contractBlock('accepted-contracts-title', 'Accepted contracts', contracts, 'Accepted commitments and their progress appear here.')}
   </div>`;
@@ -484,7 +601,11 @@ function returnNotice() {
 function activeView() {
   if (tab === 'fleet') return fleetPanel();
   if (tab === 'contracts') return contractsPanel();
-  if (tab === 'logbook') return `${dailyAccounts()}${logPanel(true)}`;
+  if (tab === 'logbook') return `${dailyAccounts()}<section class="panel fleet-body"><h2>Recent market service</h2>${marketHistory() || '<p>Service records begin with the next operating day.</p>'}
+    ${(state.dispatchHistory ?? []).slice().reverse().map(day => `<details class="week-detail"><summary>Day ${day.day} · ${shopText(day.shop)}</summary>
+      ${Object.entries(day.lanes).map(([id, run]) => `<p>${laneName(id)} · ${laneResult(id, run)}</p>`).join('')}</details>`).join('')}
+    <p>${weekAssumptions}</p>
+    ${dailyForecast(forecastWeek(state), 'Next seven days · deliveries, confidence and service')}</section>${logPanel(true)}`;
   const lane = LANE_NAMES[laneId];
   const forecast = forecastDay(state);
   return `<div class="network-grid${watching ? ' watch-grid' : ''}">
@@ -494,6 +615,7 @@ function activeView() {
 }
 
 function render() {
+  const expanded = new Set([...app.querySelectorAll('.week-detail[open] > summary')].map(item => item.textContent));
   const focused = document.activeElement?.closest('button[data-action]');
   const focusKey = focused ? [focused.dataset.action, focused.dataset.value, focused.dataset.delta].join('|') : '';
   const [title, subtitle] = TITLES[tab];
@@ -513,6 +635,9 @@ function render() {
       ${metrics()}
       ${activeView()}
     </main>`;
+  for (const detail of app.querySelectorAll('.week-detail')) {
+    detail.open = expanded.has(detail.querySelector('summary').textContent);
+  }
   if (focusKey) {
     const restored = [...app.querySelectorAll('button[data-action]')].find(({ dataset }) =>
       [dataset.action, dataset.value, dataset.delta].join('|') === focusKey);
@@ -552,13 +677,44 @@ function view(next) {
   }
 }
 
+app.addEventListener('change', (event) => {
+  const { id, value } = event.target;
+  if (id === 'fairhaven-donor') preferredDonor = value;
+  else if (id === 'service-lane') draftService = value;
+  else if (id === 'cedar-first') draftCedar = value;
+  else return;
+  render();
+  document.getElementById(id)?.focus();
+});
+
 app.addEventListener('click', (event) => {
   const target = event.target.closest('button[data-action]');
   if (!target || target.disabled) return;
+  const previewDay = state.day;
   step(Date.now());
+  if (previewDay !== state.day && ['sign-fairhaven', 'apply-policy'].includes(target.dataset.action)) {
+    announcement.textContent = 'A new day has started. Review the updated forecast.';
+    return;
+  }
   const { action, value, delta } = target.dataset;
   let message = '';
   switch (action) {
+    case 'apply-policy':
+      state = policyFor(state);
+      draftService = draftCedar = undefined;
+      message = 'Dispatch policy saved.';
+      break;
+    case 'sign-fairhaven': {
+      const next = signFairhaven(state, value);
+      if (next !== state) {
+        state = policyFor(next);
+        draftService = draftCedar = undefined;
+        laneId = FAIRHAVEN_ROUTE.id;
+        view('network');
+        message = 'Fairhaven Foods signed. One truck is assigned to the direct route.';
+      }
+      break;
+    }
     case 'tab':
       view(value);
       break;

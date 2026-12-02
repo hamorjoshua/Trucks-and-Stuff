@@ -38,13 +38,20 @@ export const LANES = [
   { id: 'cedar-lakeside', from: 'cedar', to: 'lakeside', cargo: 'food', km: 113 },
 ];
 
+export const FAIRHAVEN = { id: 'fairhaven', name: 'Fairhaven Foods', kind: 'market', x: 41, y: 15, icon: 'store' };
+export const FAIRHAVEN_ROUTE = { id: 'cedar-fairhaven', from: 'cedar', to: 'fairhaven', cargo: 'food', km: 47 };
+export const FAIRHAVEN_COST = 4200;
+export const FAIRHAVEN_DAY = 8;
+const expandedLanes = [...LANES, FAIRHAVEN_ROUTE];
+export const activeLanes = (state) => state.nodes.fairhaven ? expandedLanes : LANES;
+
 const PRODUCERS = {
   cedar: { cargo: 'food', amount: 31, storage: 72 },
   steelworks: { cargo: 'materials', amount: 14, storage: 66 },
   bayport: { cargo: 'materials', amount: 12, storage: 58 },
 };
 const ORDERS = {
-  northmarket: { food: 18, materials: 15 },
+  northmarket: { food: 15, materials: 15 },
   lakeside: { food: 11, materials: 10 },
 };
 const DEPOT_LIMIT = { food: 67, materials: 88 };
@@ -55,13 +62,13 @@ const SHOP_INTERVAL = 2600;
 const DEPOT_PAYROLL = 64;
 const SHOP_VISIT = 145;
 const CARGO_IDS = Object.keys(CARGOS);
-const MARKETS = Object.keys(ORDERS);
+const marketsFor = (state) => state.nodes.fairhaven ? ['northmarket', 'lakeside', 'fairhaven'] : ['northmarket', 'lakeside'];
 const AWAY_LANES = LANES.filter(({ to }) => to === 'crossroads');
 const AWAY_PALLETS_PER_TRUCK = 2;
 
 const cargoCounts = () => ({ food: 0, materials: 0 });
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
-const nodeName = (id) => NODES.find((node) => node.id === id).name;
+const nodeName = (id) => id === FAIRHAVEN.id ? FAIRHAVEN.name : NODES.find((node) => node.id === id).name;
 
 export function truckPrice(state) {
   return 2450 + Math.max(0, state.trucks - BASE_FLEET) * 225;
@@ -109,12 +116,18 @@ function event(state, type, title, detail, nodeId, laneId) {
 }
 
 function readyOrders(state) {
+  // Older saves can still have the original 48-pallet Northmarket food booking.
+  // Honor the daily order volume that supported it until the booking settles.
+  const legacyBooking = state.contracts.some(contract => contract.status === 'active'
+    && contract.nodeId === 'northmarket' && contract.cargo === 'food' && contract.quantity === 48);
   const incoming = {};
-  for (const market of MARKETS) {
+  for (const market of marketsFor(state)) {
     incoming[market] = cargoCounts();
     const destination = state.nodes[market];
     for (const cargo of CARGO_IDS) {
-      const baseline = ORDERS[market][cargo];
+      if (market === 'fairhaven' && cargo === 'materials') continue;
+      let baseline = market === 'fairhaven' ? 11 : ORDERS[market][cargo];
+      if (legacyBooking && market === 'northmarket' && cargo === 'food') baseline = 18;
       const weekday = (state.day + (market === 'northmarket' ? 0 : 2)) % 7;
       const localCycle = weekday === 6 ? 3 : weekday === 0 ? -2 : 0;
       const loyalCustomers = Math.floor((destination.reputation - 60) / 16);
@@ -127,30 +140,64 @@ function readyOrders(state) {
   return incoming;
 }
 
-function pushSupply(state) {
+function pushSupply(state, normalConditions) {
   for (const [id, plant] of Object.entries(PRODUCERS)) {
     const weatherLoss = (state.weather === 'heatwave' && id === 'cedar')
       || (state.weather === 'port-backlog' && id === 'bayport') ? 8 : 0;
     const node = state.nodes[id];
-    const variation = Math.floor(random(state) * 5) - 2;
+    const variation = normalConditions ? 0 : Math.floor(random(state) * 5) - 2;
     const amount = Math.max(0, Math.min(plant.storage - node.stock[plant.cargo], plant.amount + variation - weatherLoss));
     state.report.produced[plant.cargo] += amount;
     node.stock[plant.cargo] += amount;
   }
 }
 
+export const DEFAULT_SERVICE_LANE = 'cedar-crossroads';
+export const CEDAR_ORDER = ['cedar-crossroads', FAIRHAVEN_ROUTE.id, 'cedar-lakeside'];
+
+export function firstCedarPickup(state) {
+  return state.cedarFirst ?? (CEDAR_ORDER.includes(state.priority) ? state.priority : CEDAR_ORDER[0]);
+}
+
+function planService(state, lanes) {
+  // Fleet assignments are slots. Identify a shop truck by its lane and slot number.
+  const chosen = state.serviceLane ?? DEFAULT_SERVICE_LANE;
+  const queue = [...lanes].sort((a, b) => Number(b.id === chosen) - Number(a.id === chosen)
+    || b.km - a.km || a.id.localeCompare(b.id));
+  const shop = [];
+  for (const id of ['idle', ...queue.map(lane => lane.id)]) {
+    const assigned = id === 'idle' ? idleTrucks(state) : state.lanes[id].trucks;
+    for (let slot = assigned; slot > 0 && shop.length < state.report.inService; slot--) {
+      shop.push({ laneId: id, slot });
+    }
+  }
+  return shop;
+}
+
 function dispatch(state, order) {
-  const laneOrder = state.priority
-    ? [LANES.find(({ id }) => id === state.priority), ...LANES.filter(({ id }) => id !== state.priority)].filter(Boolean)
-    : LANES;
-  let fleetRemaining = state.trucks - state.report.inService;
+  const lanes = activeLanes(state);
+  const laneOrder = [...lanes].sort((a, b) => Number(b.id === state.priority) - Number(a.id === state.priority));
+  if (state.nodes.fairhaven) {
+    // Preserve non-Cedar departures' positions. Cedar's queue owns only farm loading.
+    const first = firstCedarPickup(state);
+    const pickups = [first, ...CEDAR_ORDER.filter(id => id !== first)];
+    let pickup = 0;
+    for (let i = 0; i < laneOrder.length; i++) {
+      if (laneOrder[i].from === 'cedar') {
+        laneOrder[i] = lanes.find(lane => lane.id === pickups[pickup]);
+        pickup++;
+      }
+    }
+  }
+  state.report.shop = planService(state, lanes);
   const inbound = cargoCounts();
   let distance = 0;
 
   for (const lane of laneOrder) {
     const { id, from, to, cargo, km } = lane;
     const assigned = state.lanes[id].trucks;
-    const operable = Math.min(assigned, fleetRemaining);
+    const inShop = state.report.shop.filter(truck => truck.laneId === id).length;
+    const operable = assigned - inShop;
     const basePayload = CARGOS[cargo].capacity - (state.weather === 'rain' ? 2 : 0);
     const dockPallets = state.loadingDock && from === 'crossroads' ? LOADING_DOCK_PALLETS : 0;
     const payload = basePayload + dockPallets;
@@ -162,12 +209,11 @@ function dispatch(state, order) {
     const price = FUEL_RATE * (state.weather === 'fuel-spike' ? 1.35 : 1);
     const fuel = Math.round(dispatched * km * 2 * price);
     const blocked = quantity ? null : !assigned ? 'unassigned' : !operable ? 'maintenance' : !stock ? 'stock' : 'demand';
-    state.report.lanes[id] = { assigned, dispatched, capacity, quantity, fuel, blocked };
+    state.report.lanes[id] = { assigned, dispatched, capacity, quantity, fuel, blocked, inShop, stock, remaining };
     state.report.dockExtraPallets += Math.max(0, quantity - basePayload * dispatched);
     if (!quantity) continue;
 
     state.nodes[from].stock[cargo] -= quantity;
-    fleetRemaining -= dispatched;
     distance += dispatched * km * 2;
     state.report.fuel += fuel;
     state.report.shipments.push({ laneId: id, from, to, cargo, quantity, trucks: dispatched });
@@ -198,7 +244,7 @@ export function regularPallets(report, market) {
 function settleMarkets(state) {
   let requestedTotal = 0;
   let filledTotal = 0;
-  for (const market of MARKETS) {
+  for (const market of marketsFor(state)) {
     const requested = state.nodes[market].demand;
     const delivered = state.report.marketDeliveries[market];
     const total = requested.food + requested.materials;
@@ -312,20 +358,20 @@ function closeDay(state, depotFoodLossFactor) {
   state.history = [...state.report.events, ...state.history].slice(0, 64);
 }
 
-export function advanceDay(previous, { depotFoodLossFactor = 1 } = {}) {
+export function advanceDay(previous, { depotFoodLossFactor = 1, normalConditions = false } = {}) {
   if (!Number.isFinite(depotFoodLossFactor) || depotFoodLossFactor < 0 || depotFoodLossFactor > 1) {
     throw new RangeError('Depot food loss factor must be a number between 0 and 1.');
   }
   const state = structuredClone(previous);
   state.day++;
-  state.weather = weatherForDay(state);
+  state.weather = normalConditions ? 'clear' : weatherForDay(state);
   const inService = Math.min(state.serviceDue, state.trucks);
   state.report = {
     day: state.day, weather: state.weather, inService, shipments: [], shortage: [], events: [],
     revenue: 0, fuel: 0, service: DEPOT_PAYROLL + inService * SHOP_VISIT, contracts: 0, profit: 0,
     dockExtraPallets: 0,
     produced: cargoCounts(), spoiled: cargoCounts(), delivered: cargoCounts(),
-    marketDeliveries: Object.fromEntries(MARKETS.map((id) => [id, cargoCounts()])), demand: {},
+    marketDeliveries: Object.fromEntries(marketsFor(state).map((id) => [id, cargoCounts()])), demand: {},
     lanes: {},
   };
   const order = readyOrders(state);
@@ -336,11 +382,24 @@ export function advanceDay(previous, { depotFoodLossFactor = 1 } = {}) {
     if (contract.kind === 'surplus') market[contract.cargo] += contract.quantity - contract.delivered;
     if (contract.kind === 'rush') market[contract.cargo] = Math.max(market[contract.cargo], contract.quantity);
   }
-  pushSupply(state);
+  pushSupply(state, normalConditions);
   dispatch(state, order);
   settleMarkets(state);
   settleContracts(state);
   refreshOffers(state);
+  state.marketHistory ??= {};
+  for (const market of marketsFor(state)) {
+    const demand = state.report.demand[market];
+    const missed = demand.food + demand.materials - regularPallets(state.report, market);
+    const entry = { day: state.day, missed, before: previous.nodes[market].reputation, after: state.nodes[market].reputation };
+    state.marketHistory[market] = [...(state.marketHistory[market] ?? []).slice(-6), entry];
+  }
+  if (state.day === FAIRHAVEN_DAY && !state.nodes.fairhaven) {
+    event(state, 'contract', 'Fairhaven Foods seeks a carrier', 'A grocer east of Cedar Farms wants daily direct deliveries. Review its route in Contracts.');
+  }
+  state.dispatchHistory = [...(state.dispatchHistory ?? []).slice(-6), {
+    day: state.day, shop: state.report.shop, lanes: state.report.lanes,
+  }];
   closeDay(state, depotFoodLossFactor);
   return state;
 }
@@ -350,6 +409,17 @@ export function assignTrucks(state, laneId, delta) {
   if (!Object.hasOwn(state.lanes, laneId) || ![-1, 1].includes(delta)) return state;
   if (delta > 0 ? idleTrucks(state) <= 0 : lane.trucks <= 0) return state;
   return { ...state, lanes: { ...state.lanes, [laneId]: { ...lane, trucks: lane.trucks + delta } } };
+}
+
+export function signFairhaven(state, donor) {
+  if (state.day < FAIRHAVEN_DAY || state.cash < FAIRHAVEN_COST || state.nodes.fairhaven) return state;
+  if (donor === 'idle' ? idleTrucks(state) < 1 : !Object.hasOwn(state.lanes, donor) || !state.lanes[donor].trucks) return state;
+  const lanes = { ...state.lanes, [FAIRHAVEN_ROUTE.id]: { trucks: 1 } };
+  if (donor !== 'idle') lanes[donor] = { ...lanes[donor], trucks: lanes[donor].trucks - 1 };
+  const nodes = { ...state.nodes, fairhaven: { stock: cargoCounts(), demand: cargoCounts(), reputation: 60 } };
+  const entry = { day: state.day, type: 'shipment', title: 'Fairhaven Foods signs with Cedar',
+    detail: 'The new farm-direct route starts service tomorrow.', nodeId: FAIRHAVEN.id, laneId: FAIRHAVEN_ROUTE.id };
+  return { ...state, lanes, nodes, cash: state.cash - FAIRHAVEN_COST, history: [entry, ...state.history].slice(0, 64) };
 }
 
 export function buyTruck(state) {
@@ -376,6 +446,16 @@ export function acceptContract(state, offerId) {
     offers: state.offers.filter(({ id }) => id !== offerId),
     contracts: [{ ...offer, status: 'active' }, ...state.contracts],
   };
+}
+
+export function forecastWeek(state) {
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    state = advanceDay(state, { normalConditions: i > 0 });
+    days.push({ report: state.report, cash: state.cash,
+      confidence: Object.fromEntries(marketsFor(state).map(id => [id, state.nodes[id].reputation])) });
+  }
+  return days;
 }
 
 export function forecastDay(state, options) {

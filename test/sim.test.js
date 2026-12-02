@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   AWAY_BLOCK_MS, OFFLINE_LIMIT, LANES, LOADING_DOCK_COST, LOADING_DOCK_PALLETS, newGame, forecastDay, advanceDay,
   idleTrucks, assignTrucks, buyLoadingDock, buyTruck, setPriority, acceptContract, contractPallets, truckPrice,
-  catchUp, regularPallets, projectedProgress,
+  catchUp, forecastWeek, regularPallets, projectedProgress, signFairhaven, FAIRHAVEN_DAY, FAIRHAVEN_COST,
 } from '../src/sim.js';
 
 const NORTH_FOOD = 'crossroads-northmarket-food';
@@ -366,4 +366,146 @@ test('saved standard Northmarket materials orders keep their cumulative delivery
   const final = until(accepted, 7);
   assert.equal(final.contracts[0].status, 'completed');
   assert.equal(final.report.contracts, 543);
+});
+
+test('signing Fairhaven reallocates one real truck and previews the following operating day', () => {
+  const early = newGame(0);
+  assert.equal(signFairhaven(early, 'idle'), early);
+  const eligible = until(early, FAIRHAVEN_DAY);
+  const full = assignTrucks(eligible, NORTH_FOOD, 1);
+  assert.equal(signFairhaven(full, 'idle'), full);
+  const poor = { ...full, cash: FAIRHAVEN_COST - 1 };
+  assert.equal(signFairhaven(poor, NORTH_FOOD), poor);
+  assert.equal(signFairhaven(full, BYPASS), full);
+  const opening = structuredClone(full);
+  const signed = signFairhaven(full, NORTH_FOOD);
+  assert.deepEqual(full, opening);
+  assert.equal(signed.cash, full.cash - FAIRHAVEN_COST);
+  assert.equal(signed.trucks, full.trucks);
+  assert.equal(signed.lanes[NORTH_FOOD].trucks, full.lanes[NORTH_FOOD].trucks - 1);
+  assert.equal(idleTrucks(signed), 0);
+  assert.equal(signFairhaven(signed, NORTH_FOOD), signed);
+  const forecast = forecastDay(signed);
+  const actual = advanceDay(JSON.parse(JSON.stringify(signed)));
+  assert.deepEqual(actual.report, forecast);
+  assert.equal(forecast.demand.fairhaven.materials, 0);
+  const shipment = actual.report.shipments.find(s => s.to === 'fairhaven');
+  assert.equal(shipment.from, 'cedar');
+  assert.equal(shipment.quantity, actual.report.marketDeliveries.fairhaven.food);
+  assert.equal(cargoHeld(signed, 'food') + forecast.produced.food,
+    cargoHeld(actual, 'food') + forecast.delivered.food + forecast.spoiled.food);
+  const idle = signFairhaven(eligible, 'idle');
+  assert.equal(idle.lanes[NORTH_FOOD].trucks, eligible.lanes[NORTH_FOOD].trucks);
+});
+
+test('rolling market records contain every regular shortfall and actual opening and closing confidence', () => {
+  let state = until(newGame(0), FAIRHAVEN_DAY);
+  delete state.marketHistory;
+  state = signFairhaven(state, 'idle');
+  for (let i = 0; i < 10; i++) {
+    const next = advanceDay(state);
+    for (const id of Object.keys(next.report.demand)) {
+      const missed = next.report.shortage.filter(s => s.nodeId === id).reduce((sum, s) => sum + s.quantity, 0);
+      const entries = next.marketHistory[id];
+      assert.equal(entries.length, Math.min(7, i + 1));
+      assert.deepEqual(entries.at(-1), { day: next.day, missed, before: state.nodes[id].reputation, after: next.nodes[id].reputation });
+    }
+    state = next;
+  }
+  assert.deepEqual(catchUp(state, state.savedAt + AWAY_BLOCK_MS).state.marketHistory, state.marketHistory);
+});
+
+test('a named shop slot comes from spares, the selected lane, then longest remaining routes', () => {
+  const eligible = until(newGame(0), FAIRHAVEN_DAY);
+  const signed = { ...signFairhaven(eligible, 'idle'), serviceLane: NORTH_FOOD, serviceDue: 1 };
+  const report = forecastDay(setPriority(signed, NORTH_FOOD));
+  assert.deepEqual(report.shop, [{ laneId: NORTH_FOOD, slot: 1 }]);
+  assert.equal(report.lanes[NORTH_FOOD].blocked, 'maintenance');
+  assert.equal(report.lanes['cedar-fairhaven'].inShop, 0);
+  const donor = { ...signFairhaven(eligible, NORTH_FOOD), serviceDue: 1 };
+  assert.deepEqual(forecastDay(donor).shop, [{ laneId: 'idle', slot: 1 }]);
+
+  const multiple = forecastDay({ ...signed, serviceLane: 'cedar-crossroads', serviceDue: 3 });
+  assert.deepEqual(multiple.shop, [
+    { laneId: 'cedar-crossroads', slot: 2 }, { laneId: 'cedar-crossroads', slot: 1 },
+    { laneId: NORTH_FOOD, slot: 1 },
+  ]);
+  const partial = forecastDay({ ...signed, serviceLane: 'cedar-crossroads' });
+  assert.equal(partial.lanes['cedar-crossroads'].inShop, 1);
+  assert.ok(partial.lanes['cedar-crossroads'].quantity > 0);
+});
+
+test('Cedar pickup order transfers scarce food independently of the shop and depot policies', () => {
+  const signed = signFairhaven(until(newGame(0), 8), 'idle');
+  signed.nodes.cedar.stock.food = 0;
+  signed.priority = NORTH_FOOD;
+  signed.serviceDue = 0;
+  const farm = 'cedar-crossroads', direct = 'cedar-fairhaven';
+  const depotFirst = forecastDay({ ...signed, cedarFirst: farm });
+  const marketFirst = forecastDay({ ...signed, cedarFirst: direct });
+  const gain = marketFirst.lanes[direct].quantity - depotFirst.lanes[direct].quantity;
+  assert.ok(gain > 0);
+  assert.equal(depotFirst.lanes[farm].quantity - marketFirst.lanes[farm].quantity, gain);
+  assert.equal(depotFirst.lanes[direct].quantity, depotFirst.lanes[direct].stock);
+  assert.deepEqual(depotFirst.shop, marketFirst.shop);
+});
+
+test('weekly estimates use the public next-day outlook and common normal conditions thereafter', () => {
+  const eligible = until(newGame(0), 8);
+  const plans = [eligible, signFairhaven(eligible, 'idle'), signFairhaven(eligible, NORTH_FOOD)];
+  const weeks = plans.map(plan => {
+    const snapshot = structuredClone(plan);
+    const week = forecastWeek(plan);
+    assert.deepEqual(plan, snapshot);
+    let live = JSON.parse(JSON.stringify(plan));
+    assert.equal(week.length, 7);
+    for (const [index, day] of week.entries()) {
+      live = advanceDay(live, { normalConditions: index > 0 });
+      if (index > 0) assert.equal(day.report.weather, 'clear');
+      assert.deepEqual(day.report, live.report);
+      assert.equal(day.cash, live.cash);
+      assert.deepEqual(day.confidence, Object.fromEntries(Object.keys(live.report.demand)
+        .map(id => [id, live.nodes[id].reputation])));
+      assert.deepEqual(live.dispatchHistory.at(-1), { day: live.day, shop: live.report.shop, lanes: live.report.lanes });
+    }
+    assert.equal(live.dispatchHistory.length, 7);
+    return week;
+  });
+  const [wait, spare, donor] = weeks;
+  const laneLossDays = week => week.filter(day => day.report.shop.some(truck => truck.laneId !== 'idle')).length;
+  assert.deepEqual(weeks.map(laneLossDays), [0, 3, 0]);
+  assert.ok(wait.at(-1).cash > spare.at(-1).cash);
+  assert.ok(spare.at(-1).confidence.lakeside < wait.at(-1).confidence.lakeside);
+  assert.ok(donor.at(-1).confidence.lakeside > spare.at(-1).confidence.lakeside);
+  assert.ok(donor.at(-1).confidence.northmarket < spare.at(-1).confidence.northmarket);
+});
+
+test('different hidden futures with the same tomorrow give identical weekly estimates', () => {
+  const today = until(newGame(0), 8);
+  const other = { ...today, seed: 13 };
+  assert.deepEqual(forecastDay(today), forecastDay(other));
+  assert.notDeepEqual(advanceDay(advanceDay(today)).report, advanceDay(advanceDay(other)).report);
+  assert.deepEqual(forecastWeek(today), forecastWeek(other));
+});
+
+test('keeping Northmarket served preserves confidence through day 60', () => {
+  const opening = until(newGame(0), 8);
+  const wait = until(opening, 60);
+  const spare = until(signFairhaven(opening, 'idle'), 60);
+  const donor = until(signFairhaven(opening, NORTH_FOOD), 60);
+  assert.ok(wait.nodes.northmarket.reputation >= 45);
+  assert.ok(spare.nodes.northmarket.reputation >= 45);
+  assert.ok(spare.nodes.northmarket.reputation - donor.nodes.northmarket.reputation >= 30);
+  assert.ok(donor.nodes.lakeside.reputation > spare.nodes.lakeside.reputation);
+});
+
+test('a saved 48-pallet food offer retains the order volume needed to complete it', () => {
+  const state = newGame(0);
+  const offer = state.offers.find(order => order.nodeId === 'northmarket');
+  Object.assign(offer, { quantity: 48, reward: 606, penalty: 312 });
+  const accepted = acceptContract(JSON.parse(JSON.stringify(state)), offer.id);
+  const result = until(assignTrucks(accepted, NORTH_FOOD, 1), offer.dueDay);
+  assert.equal(result.contracts[0].delivered, 48);
+  assert.equal(result.report.contracts, offer.reward);
+  assert.ok(forecastDay(result).demand.northmarket.food < 18);
 });
