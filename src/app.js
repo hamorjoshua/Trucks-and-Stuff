@@ -358,8 +358,11 @@ function contractCard(contract, forecast) {
   const days = Math.max(1, contract.dueDay - state.day);
   const dailyTarget = Math.ceil(remaining / days);
   const surplus = contract.kind === 'surplus';
-  const projection = open && surplus ? forecastDay(acceptContract(state, contract.id)) : forecast;
+  const committed = open && surplus ? acceptContract(state, contract.id) : state;
+  const projection = committed === state ? forecast : forecastDay(committed);
   const tomorrow = contractPallets(projection, contract);
+  const withSpare = surplus && (open || active) && spare() > 0
+    ? contractPallets(forecastDay(assignTrucks(committed, related.id, 1)), contract) : null;
   return `<article class="contract-card">
     <div class="contract-top"><span class="heading-icon">${icon(cargo.icon)}</span><div><h3>${market.name}</h3><p>${surplus ? 'Extra food for the lakeside fair' : cargo.name}</p></div>
       <span class="chip ${contract.status === 'failed' ? 'urgent' : 'steady'}">${statusLabel}</span></div>
@@ -372,6 +375,7 @@ function contractCard(contract, forecast) {
         <p class="contract-note">${count(fulfilled)} of ${plural(contract.quantity, 'pallet')} delivered</p>`
       : `<p class="contract-note">Offer expires Day ${count(contract.expiresDay)}</p>`}
     ${(open || active) && (surplus || tomorrow < dailyTarget) ? `<p class="contract-note">Needs about ${dailyTarget} pallets per day. Tomorrow’s forecast is ${tomorrow}${surplus ? ' extra' : ''}.</p>` : ''}
+    ${withSpare !== null ? `<p class="contract-note">Putting one spare on the Cedar–Lakeside bypass would deliver ${plural(withSpare, 'extra pallet')} tomorrow.</p>` : ''}
     <div class="contract-actions">
       ${open ? control('accept', `Accept ${market.name} contract for ${cargo.name.toLowerCase()}`, `${icon('check')} Accept contract`, 'primary-button', `data-value="${escape(contract.id)}"`) : ''}
       ${related && (open || active) ? control('review-lane', '', `Review route ${icon('arrow-right')}`, 'text-button', `data-value="${related.id}"`) : ''}
