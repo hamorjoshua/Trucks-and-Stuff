@@ -1,3 +1,4 @@
+import { RIVAL_DAY, splitOrders, dispatchRival, reviewShares } from './rival.js';
 export const DAY_MS = 18_000;
 export const LIVE_RATES = [1, 4, 10];
 export const AWAY_BLOCK_MS = 5 * 60 * 1000;
@@ -286,7 +287,7 @@ function readyOrders(state) {
     if (terms !== (destination.terms ?? 'regular')) {
       const detail = terms === 'expanded' ? 'High confidence adds 4 pallets to the standing food order.'
         : terms === 'paused' ? `Regular orders are suspended through day ${destination.pausedThrough}.`
-        : terms === 'at risk' ? 'Fill at least 85% of regular orders. Three consecutive misses at low confidence suspend ordering for six days.'
+        : terms === 'at risk' ? 'Repeated short deliveries can move this freight to Tideway.'
         : 'The customer returns to its regular standing order.';
       event(state, 'contract', nodeName(market) + ' changes its standing order', detail, market);
     }
@@ -487,13 +488,6 @@ function settleMarkets(state) {
     const reputation = node.reputation;
     const percent = filled / total;
     state.nodes[market].reputation = clamp(reputation + serviceConfidence(percent), 10, 100);
-    node.poorDays = node.terms === 'at risk' && percent < 0.85 ? (node.poorDays ?? 0) + 1 : 0;
-    if (node.poorDays === 3) {
-      node.pausedThrough = state.day + 6;
-      node.poorDays = 0;
-      event(state, 'contract', nodeName(market) + ' suspends regular orders',
-        `Three consecutive service misses. Orders resume on day ${node.pausedThrough + 1}. Existing bookings are honored.`, market);
-    }
     requestedTotal += total;
     filledTotal += filled;
   }
@@ -625,6 +619,7 @@ export function advanceDay(previous, { depotFoodLossFactor = 1, projectedWeather
     state.nodes[from].demand[cargo] = order[from][cargo];
     state.nodes[to].demand[cargo] = order[to][cargo];
   }
+  splitOrders(state, order);
   state.report.demand = structuredClone(order);
   for (const contract of state.contracts) {
     if (contract.status !== 'active') continue;
@@ -639,6 +634,8 @@ export function advanceDay(previous, { depotFoodLossFactor = 1, projectedWeather
   dispatch(state, order, disruptions);
   settleMarkets(state);
   settleContracts(state);
+  dispatchRival(state, disruptions);
+  reviewShares(state, nodeName);
   refreshOffers(state);
   state.marketHistory ??= {};
   for (const market of marketsFor(state)) {
@@ -647,8 +644,11 @@ export function advanceDay(previous, { depotFoodLossFactor = 1, projectedWeather
     const total = demand.food + demand.materials;
     const fill = total ? regularPallets(state.report, market) / total : null;
     const serviceChange = fill === null ? 0 : clamp(previous.nodes[market].reputation + serviceConfidence(fill), 10, 100) - previous.nodes[market].reputation;
-    const entry = { day: state.day, missed, demand, withheld: state.report.withheld[market], terms: state.nodes[market].terms, poorDays: state.nodes[market].poorDays, pausedThrough: state.nodes[market].pausedThrough, serviceChange, before: previous.nodes[market].reputation, after: state.nodes[market].reputation };
+    const entry = { day: state.day, rival: state.report.rival?.routes.filter(r => r.market === market), missed, demand, withheld: state.report.withheld[market], terms: state.nodes[market].terms, poorDays: state.nodes[market].poorDays, pausedThrough: state.nodes[market].pausedThrough, serviceChange, before: previous.nodes[market].reputation, after: state.nodes[market].reputation };
     state.marketHistory[market] = [...(state.marketHistory[market] ?? []).slice(-6), entry];
+  }
+  if (state.day === RIVAL_DAY - 1) {
+    event(state, 'contract', 'Tideway begins bidding tomorrow', 'Short service can shift daily orders to Tideway. Its 24 pallet spaces cover the whole network, including special bids.');
   }
   if (state.day === FAIRHAVEN_DAY && !state.nodes.fairhaven) {
     event(state, 'contract', 'Fairhaven Foods seeks a carrier', 'A grocer east of Cedar Farms wants daily direct deliveries. Review its route in Contracts.');

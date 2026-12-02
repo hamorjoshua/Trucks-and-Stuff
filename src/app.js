@@ -1,6 +1,7 @@
 import '@fontsource-variable/manrope';
 import '@fontsource-variable/space-grotesk';
 import './style.css';
+import { toggleTrial } from './rival.js';
 import { icon } from './icons.js';
 import {
   truckPayload, TRUCK_TYPES, STEEL_PER_BEAM, roster, truckLane, moveTruck, buyReliefFood, reliefLot, RELIEF_PRICE, DISRUPTIONS, networkNotices, seasonalChange, CEDAR_ORDER, DEFAULT_SERVICE_LANE, firstCedarPickup, forecastWeek, FAIRHAVEN, FAIRHAVEN_COST, FAIRHAVEN_DAY, FAIRHAVEN_ROUTE, activeLanes, signFairhaven,
@@ -151,8 +152,42 @@ function beamRecord(beams) {
   if (!beams) return '';
   return Object.entries(beams).filter(([, job]) => job.ordered).map(([id, job]) => {
     const reason = job.blocked ?? (job.stock < job.ordered ? 'stock' : 'capacity');
-    return `<p>${icon('beam')} ${NODE_NAMES[id].name} · ${job.delivered} / ${job.ordered} beams${job.recentMaterials != null ? ` · ${job.recentMaterials} recent materials, ${job.confidence} opening confidence` : ''}${job.delivered < job.ordered ? ' · ' + (beamReasons[reason] ?? reason) : ''}</p>`;
+    return `<p>${icon('beam')} ${NODE_NAMES[id].name} · ${job.delivered} / ${job.ordered} beams${job.rival ? ' · Tideway carried one' : ''}${job.recentMaterials != null ? ` · ${job.recentMaterials} recent materials, ${job.confidence} opening confidence` : ''}${job.delivered < job.ordered ? ' · ' + (beamReasons[reason] ?? reason) : ''}</p>`;
   }).join('');
+}
+
+const rivalryRules = 'From day 16, Tideway bids for neglected freight. Below 75% service on a cargo for five straight days moves up to six daily pallets to Tideway, or three days at 60 confidence or less. Tideway must have an open road and fill its existing allocation there to gain more. The customer keeps three pallets with you when possible. Bid to carry up to three extra trial pallets daily. Fill the whole allocation five days straight to win freight back, or three if Tideway misses during that streak.';
+
+function marketSplit(id) {
+  const days = (state.marketHistory?.[id] ?? []).filter(d => d.rival);
+  if (!days.length) return '';
+  function share(day) {
+    const total = day.rival.reduce((n, r) => n + r.player + r.booked, 0);
+    return total ? Math.round(100 * day.rival.reduce((n,r) => n + r.booked, 0) / total) : 0;
+  }
+  const current = share(days.at(-1));
+  const delta = current - share(days[0]);
+  return `You ${100-current}% · Tideway ${current}% ${delta > 0 ? '↑' : delta < 0 ? '↓' : '→'}`;
+}
+
+function trialBids(market, forecast) {
+  return Object.entries(state.nodes[market].tideway ?? {}).filter(([, a]) => a.allotment).map(([cargo, account]) => {
+    const plan = forecastDay(toggleTrial(state, market, cargo));
+    const current = forecast.demand[market][cargo], proposed = plan.demand[market][cargo];
+    const delivered = Math.min(proposed, plan.marketDeliveries[market][cargo]);
+    return `<p>${cargo} trial · tomorrow’s order ${current} → ${proposed}. Your trucks can deliver ${delivered}. ${account.full} fully served trial days.
+      ${control('trial', '', account.bid ? 'Withdraw trial bid' : 'Bid for ' + cargo, 'secondary-button', `data-value="${market}" data-cargo="${cargo}"`)}</p>`;
+  }).join('');
+}
+
+function rivalDispatch(report, market) {
+  const rival = report?.rival;
+  if (!rival) return '';
+  const routes = rival.routes.filter(r => market ? r.market === market : r.booked);
+  return `<details class="week-detail"><summary>Tideway · ${rival.used}/${rival.capacity} fleet spaces used</summary>
+    <p>${rivalryRules} Tideway reserves space for one special, then serves the lowest-confidence customer first. Ties use market ID, then food before materials. Rain cuts its 24 spaces to 20. On fuel-spike days its fuel budget pays for 17.</p>
+    ${routes.map(r => `<p>${laneName(r.lane)} · your order ${r.player}${r.trial ? ` including ${r.trial} trial pallets` : ''} · Tideway delivered ${r.delivered}/${r.booked}${r.reason ? ' · ' + r.reason : ''}${r.change ? ' · ' + Math.abs(r.change) + ' daily pallets shift to ' + (r.change > 0 ? 'Tideway' : 'you') + ' tomorrow' : ''}.</p>`).join('')}
+    ${rival.specials.map(s => `<p>${NODE_NAMES[s.market].name} · ${s.label} · ${s.size} spaces.</p>`).join('')}</details>`;
 }
 
 function freightBoard(lane, forecast) {
@@ -184,6 +219,8 @@ function freightBoard(lane, forecast) {
             `map-lane cargo-${item.cargo}${laneReport(state.report, item.id)?.quantity ? ' active' : ''}${selected ? ' selected' : ''}${shortage ? ' urgent' : ''}${run?.inShop ? ' shop' : ''}${run?.blocked === 'closed' ? ' closed' : ''}`,
             `data-value="${item.id}" style="${routeStyle(item)}" aria-pressed="${selected}"`);
         }).join('')}
+        ${[...new Set([...(state.report.rival?.routes ?? []).filter(r => r.booked).map(r => r.lane), ...(state.report.rival?.specials ?? []).map(s => s.lane)])].map(id =>
+          `<span aria-hidden="true" class="map-lane tideway-line" style="${routeStyle(LANE_NAMES[id])}"></span>`).join('')}
         ${shipments.map((shipment, index) => {
           const route = LANE_NAMES[shipment.laneId];
           return `<span class="shipment cargo-${route.cargo}" aria-hidden="true" style="${routeStyle(route)};--stagger:${index % 7}">${icon(CARGOS[route.cargo].icon)} ${count(shipment.quantity)}</span>`;
@@ -194,13 +231,13 @@ function freightBoard(lane, forecast) {
       ${NODES.concat(state.nodes.fairhaven ? [FAIRHAVEN] : []).map((node) => {
         const urgent = shortageAt(state.report, node.id);
         const warning = marketWarning(state.nodes[node.id], state.day);
-        return control('node', `${node.name}${urgent ? `, ${plural(urgent, 'pallet')} short today` : ''} ${warning}`,
-          `<span class="pin-symbol">${icon(node.icon)}${urgent || warning ? '<i class="pin-alert">!</i>' : ''}</span><span class="pin-label">${node.name}</span>`,
+        return control('node', `${node.name}${urgent ? `, ${plural(urgent, 'pallet')} short today` : ''} ${warning} ${marketSplit(node.id)}`,
+          `<span class="pin-symbol">${icon(node.icon)}${urgent || warning ? '<i class="pin-alert">!</i>' : ''}</span><span class="pin-label">${node.name}${marketSplit(node.id) ? `<small class="share-label">${marketSplit(node.id)}</small>` : ''}</span>`,
           `map-pin kind-${node.kind}${selected.includes(node.id) ? ' selected' : ''}`,
           `data-value="${node.id}" style="--x:${node.x}%;--y:${node.y}%"`);
       }).join('')}
     </div>
-    <div class="map-legend"><span><i class="legend-lane"></i> Selected lane</span><span><i class="legend-shipment"></i> Freight moved today</span><span><i class="legend-shortage"></i> Short lane</span><span><i class="legend-shop"></i> In service</span><span><i class="legend-closed"></i> Closed</span></div>
+    <div class="map-legend"><span><i class="legend-lane"></i> Selected lane</span><span><i class="legend-shipment"></i> Freight moved today</span><span><i class="legend-shortage"></i> Short lane</span><span><i class="legend-shop"></i> In service</span><span><i class="legend-closed"></i> Closed</span>${state.report.rival ? '<span><i class="tideway-key"></i> Tideway booked route</span>' : ''}</div>
     <div class="shop-caption">${icon('wrench')} <strong>Day ${state.day}</strong> · ${state.report.shop ? shopText(state.report.shop) : plural(state.report.inService, 'truck in service')}<br><strong>Tomorrow</strong> · ${shopText(forecast.shop)}</div>`
     : `<div class="lane-ledger">${activeLanes(state).map((item) => {
       const latest = laneReport(state.report, item.id);
@@ -208,6 +245,7 @@ function freightBoard(lane, forecast) {
         `<span class="lane-row-icon">${truckBadges(item)}</span><span class="lane-row-route"><strong>${NODE_NAMES[item.from].name} ${icon('arrow-right')} ${NODE_NAMES[item.to].name}</strong><small>${CARGOS[item.cargo].name} · ${item.km} km</small></span><span>${laneResult(item.id, latest)}</span><span>${plural(state.lanes[item.id].trucks, 'truck')}</span>`,
         `lane-row${lane.id === item.id ? ' selected' : ''}`, `data-value="${item.id}" aria-pressed="${lane.id === item.id}"`);
     }).join('')}</div>`}
+    ${rivalDispatch(state.report)}
     <div class="selected-lane">
       <div class="lane-direction">${icon('route')} <strong>${NODE_NAMES[lane.from].name}</strong> ${icon('arrow-right')} <strong>${NODE_NAMES[lane.to].name}</strong></div>
       <div class="selected-lane-meta">${icon(CARGOS[lane.cargo].icon)} ${CARGOS[lane.cargo].name} <span>·</span> ${lane.km} km</div>
@@ -329,6 +367,7 @@ function dispatchPanel(lane, forecast) {
       ${beam ? `<p>${handling} Construction spot orders begin day 15. They earn cash separately from regular orders and confidence.</p>` : ''}
       <p>Today · ${laneResult(lane.id, priorLane)}</p>
       ${market ? `<p class="customer-confidence" title="Reliable service grows demand and the rate this customer pays.">Customer confidence <strong>${count(state.nodes[lane.to].reputation)}/100</strong> ${marketWarning(state.nodes[lane.to], state.day)}</p>` : ''}
+      ${market && marketSplit(lane.to) ? `<p>${marketSplit(lane.to)} · trend over recent operating days</p>${rivalDispatch(state.report, lane.to)}${trialBids(lane.to, forecast)}` : ''}
       <div class="assignment"><div><h3>Trucks assigned</h3><p>${idleText}</p></div>${truckPicker(lane, forecast.weather)}</div>
       <section class="dispatch-forecast" aria-label="Next day forecast">
         <div class="forecast-heading">${icon('chart-no-axes-combined')} <h3>Next day forecast</h3></div>
@@ -509,7 +548,7 @@ function disruptionNotices(record, day) {
 
 function marketWarning(node, day) {
   if (node.pausedThrough >= day) return `Regular orders resume day ${node.pausedThrough + 1}.`;
-  if (node.poorDays) return `${node.poorDays}/3 low-confidence misses. Fill at least 85% to reset the count.`;
+  if (node.tideway) return Object.entries(node.tideway).filter(([, a]) => a.misses || a.full).map(([cargo, a]) => cargo + ' · ' + (a.misses ? a.misses + ' short days' : a.full + ' fully served days')).join(' / ');
   return '';
 }
 
@@ -575,7 +614,7 @@ function dailyForecast(days, title) {
     ${days.map(day => `<p><strong>Day ${day.day}</strong> · ${shopText(day.shop)}<br>
       ${day.disruptions.map(n => DISRUPTIONS[n.kind].name + ' through day ' + n.end + '<br>').join('')}
       ${beamOutlook(day)}
-      ${Object.entries(day.markets).map(([id, m]) => `${NODE_NAMES[id].name} · ${Math.round(m.delivered)} / ${Math.round(m.ordered)} pallets · ${Math.round(m.confidence)} confidence${m.withheld ? ' · ' + Math.round(m.withheld) + ' pallets withheld' : ''}`).join('<br>')}</p>`).join('')}</details>`;
+      ${Object.entries(day.markets).map(([id, m]) => `${NODE_NAMES[id].name} · ${Math.round(m.delivered)} / ${Math.round(m.ordered)} pallets · ${Math.round(m.confidence)} confidence${m.withheld ? ' · ' + Math.round(m.withheld) + ' pallets outside your allocation' : ''}`).join('<br>')}</p>`).join('')}</details>`;
 }
 
 function serviceSchedule(days) {
@@ -642,10 +681,11 @@ function marketHistory() {
         if (lanes.reduce((n, [, run]) => n + run.quantity, 0) >= d.demand[cargo]) return [];
         return lanes.map(([lane, run]) => laneName(lane) + ' · ' + laneResult(lane, run));
       }) : [];
-      return `<p>Day ${d.day} · ${cargos.map(c => d.demand[c] + ' ' + c).join(', ')} ordered · ${d.missed} unfilled · ${d.terms} order.${d.withheld ? ' Withheld business · ' + d.withheld + ' pallets.' : ''}${d.pausedThrough >= d.day ? ' Regular orders resume day ' + (d.pausedThrough + 1) + '.' : d.terms === 'at risk' ? ' Service misses: ' + (d.poorDays ?? 0) + '/3.' : ''}
-        Confidence ${d.before} → ${d.after} (service ${d.serviceChange >= 0 ? '+' : ''}${d.serviceChange}${contract ? ', contracts ' + contract : ''}).${shortLanes.length ? '<br>' + shortLanes.join('<br>') : ''}</p>`;
+      return `<p>Day ${d.day} · ${cargos.map(c => d.demand[c] + ' ' + c).join(', ')} ordered · ${d.missed} unfilled · ${d.terms} order.${d.withheld ? ' Outside your allocation · ' + d.withheld + ' pallets.' : ''}${d.pausedThrough >= d.day ? ' Regular orders resume day ' + (d.pausedThrough + 1) + '.' : ''}
+        ${d.rival?.map(r => `${r.cargo} split · you ${r.player}, Tideway ${r.booked} (${r.delivered} delivered${r.reason ? ', ' + r.reason : ''}).`).join(' ') ?? ''}
+        Confidence ${d.before} → ${d.after} (service ${d.serviceChange >= 0 ? '+' : ''}${d.serviceChange}${contract ? ', bookings and rival bids ' + contract : ''}).${shortLanes.length ? '<br>' + shortLanes.join('<br>') : ''}</p>`;
     }).join('');
-    return `<p><strong>${NODE_NAMES[id].name}</strong> · Days ${days[0].day}–${days.at(-1).day}: ${missed} ordinary pallets unfilled.${withheld ? ` Business withheld during suspensions · ${withheld} pallets.` : ''} Confidence ${days[0].before} → ${days.at(-1).after}. Seasonal change by day ${state.day + 7} · ${trend} pallets per day.</p>
+    return `<p><strong>${NODE_NAMES[id].name}</strong> · Days ${days[0].day}–${days.at(-1).day}: ${missed} ordinary pallets unfilled.${withheld ? ` Business outside your allocation · ${withheld} pallets.` : ''} Confidence ${days[0].before} → ${days.at(-1).after}. Seasonal change by day ${state.day + 7} · ${trend} pallets per day.</p>
       <details class="week-detail"><summary>${NODE_NAMES[id].name} order history</summary>${records || 'Detailed orders begin next day.'}</details>`;
   }).join('');
 }
@@ -676,10 +716,11 @@ function contractsPanel() {
     </section>`;
   return `<div class="detail-grid contracts-grid">
     <section class="panel"><div class="panel-header"><h2>${icon('beam')} Construction spot orders</h2></div><div class="fleet-body">
-      <p>${handling} These orders pay separately from regular pallet orders. A suspended customer pauses both.</p>
+      <p>${handling} These orders pay separately from regular pallet orders. Tideway can bid for one beam left unfilled each day.</p>
       <p>From day 15, a market orders one beam at 40 confidence after receiving 18 materials in the last three days. At 70 confidence it orders two after 33 materials, or 27 during strong seasonal materials demand.</p>
       ${['northmarket', 'lakeside'].map(id => control('review-lane', '', icon('beam') + ' ' + NODE_NAMES[id].name + ' · ' + forecast.beams[id].confidence + ' confidence · ' + forecast.beams[id].recentMaterials + ' materials in 3 days · ' + plural(forecast.beams[id].ordered, 'beam') + ' tomorrow', 'text-button', `data-value="steelworks-${id}"`)).join(' ')}
     </div></section>
+    <section class="panel fleet-body"><h2>Tideway bids</h2><p>After day 15, an unaccepted fair or bridge crew booking goes to Tideway if it can carry the whole job when the offer expires. On deadline day, it first bids to finish a missed booking. Next it tries expired crew and fair offers, then one unfilled beam. Tideway can cover eight pallets of steel for a beam. A successful bid costs one customer confidence point. Consecutive beam wins at the same market cost one point at the start of the run.</p>${rivalDispatch(forecast)}</section>
     ${reliefOffer(forecast)}
     ${fairhavenOffer()}
     ${contractBlock('contract-offers-title', 'Available offers', offers, 'New customer offers appear as the network runs.')}
@@ -718,7 +759,7 @@ function activeView() {
   if (tab === 'fleet') return fleetPanel(forecastDay(state));
   if (tab === 'contracts') return contractsPanel();
   if (tab === 'logbook') return `${disruptionNotices(state, state.day)}${dailyAccounts()}<section class="panel fleet-body"><h2>Recent market service</h2>
-    <p>Filling every regular order earns 3 confidence. Filling at least 90% earns 1, and falling below 85% costs 2. At 82 confidence a market adds 4 daily food pallets until confidence falls below 70. At 25 or lower, three consecutive days below 85% suspend regular orders for six operating days. Service at or above 85% resets the warning count.</p>${marketHistory() || '<p>Service records begin with the next operating day.</p>'}
+    <p>Filling every regular order earns 3 confidence. Filling at least 90% earns 1, and falling below 85% costs 2. At 82 confidence a market adds 4 daily food pallets until confidence falls below 70. ${rivalryRules}</p>${marketHistory() || '<p>Service records begin with the next operating day.</p>'}
     ${(state.dispatchHistory ?? []).slice().reverse().map(day => `<details class="week-detail"><summary>Day ${day.day} · ${shopText(day.shop)}</summary>
       ${disruptionNotices(day, day.day)}${beamRecord(day.beams)}
       ${Object.entries(day.lanes).map(([id, run]) => `<p>${laneName(id)} · ${laneResult(id, run)}</p>`).join('')}</details>`).join('')}
@@ -811,13 +852,16 @@ app.addEventListener('click', (event) => {
   if (!target || target.disabled) return;
   const previewDay = state.day;
   step(Date.now());
-  if (previewDay !== state.day && ['sign-fairhaven', 'apply-policy', 'buy-relief', 'move-truck'].includes(target.dataset.action)) {
+  if (previewDay !== state.day && ['sign-fairhaven', 'apply-policy', 'buy-relief', 'move-truck', 'trial'].includes(target.dataset.action)) {
     announcement.textContent = 'A new day has started. Review the updated forecast.';
     return;
   }
   const { action, value, delta } = target.dataset;
   let message = '';
   switch (action) {
+    case 'trial':
+      state = toggleTrial(state, value, target.dataset.cargo);
+      break;
     case 'apply-policy':
       state = policyFor(state);
       draftService = draftCedar = undefined;

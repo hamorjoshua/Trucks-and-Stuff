@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { toggleTrial } from '../src/rival.js';
 
 import {
   AWAY_BLOCK_MS, OFFLINE_LIMIT, LANES, LOADING_DOCK_COST, LOADING_DOCK_PALLETS, newGame, forecastDay, advanceDay,
@@ -415,7 +416,8 @@ test('rolling market records contain every regular shortfall and actual opening 
       assert.equal(entry.day, next.day);
       assert.equal(entry.before, state.nodes[id].reputation);
       assert.equal(entry.after, next.nodes[id].reputation);
-      assert.equal(entry.before + entry.serviceChange, entry.after);
+      const bidCost = next.report.rival?.specials.find(s => s.market === id)?.cost ?? 0;
+      assert.equal(entry.before + entry.serviceChange - bidCost, entry.after);
     }
     state = next;
   }
@@ -496,7 +498,7 @@ test('keeping Northmarket served preserves confidence through day 60', () => {
   assert.ok(wait.nodes.northmarket.reputation >= 45);
   assert.ok(spare.nodes.northmarket.reputation >= 45);
   assert.ok(spare.nodes.northmarket.reputation - donor.nodes.northmarket.reputation >= 30);
-  assert.ok(donor.nodes.lakeside.reputation > spare.nodes.lakeside.reputation);
+  assert.ok(donor.nodes.lakeside.tideway.materials.allotment < spare.nodes.lakeside.tideway.materials.allotment);
 });
 
 test('a saved 48-pallet food offer retains the order volume needed to complete it', () => {
@@ -642,31 +644,29 @@ test('material strike redirects supply and Cedar relief lots are paid, bounded a
   assert.equal(buyReliefFood(poor), poor);
 });
 
-test('three low-confidence misses lose six days of business, while adequate service resets the warning', () => {
-  const start = signFairhaven(until(newGame(0), 8), 'idle');
-  start.nodes.fairhaven.reputation = 22;
-  let state = assignTrucks(start, 'cedar-fairhaven', -1);
-  state = advanceDay(advanceDay(state));
-  assert.equal(state.nodes.fairhaven.poorDays, 2);
-  const rescue = advanceDay(assignTrucks(state, 'cedar-fairhaven', 1));
-  assert.equal(rescue.nodes.fairhaven.poorDays, 0);
-  state = advanceDay(state);
-  const resumes = state.day + 7;
-  const confidence = state.nodes.fairhaven.reputation;
-  assert.ok(state.report.events.some(e => e.detail.includes('Orders resume on day ' + resumes)));
-  state = JSON.parse(JSON.stringify(state));
-  state = catchUp(state, state.savedAt + OFFLINE_LIMIT).state;
-  while (state.day + 1 < resumes) {
+test('neglected Fairhaven keeps its Tideway allocation until a sustained trial wins it back', () => {
+  let state = signFairhaven(until(newGame(0), 8), 'idle');
+  state = until(moveTruck(state, 9, 'idle'), 18);
+  assert.equal(state.nodes.fairhaven.tideway.food.allotment, 6);
+  assert.ok(state.report.events.some(e => e.nodeId === 'fairhaven' && e.detail.includes('6 daily food pallets')));
+  state = until(state, 22);
+  const away = catchUp(state, state.savedAt + 2 * OFFLINE_LIMIT);
+  assert.equal(away.away.capped, true);
+  assert.deepEqual(away.state.nodes.fairhaven.tideway, state.nodes.fairhaven.tideway);
+  assert.deepEqual(away.state.report.rival, state.report.rival);
+  state = buyTruck(state, 'standard');
+  state = moveTruck(moveTruck(state, state.fleet.at(-1).id, 'cedar-fairhaven'), 9, 'cedar-fairhaven');
+  state.cedarFirst = 'cedar-fairhaven';
+  assert.equal(until(state, 30).nodes.fairhaven.tideway.food.allotment, 6);
+  state = toggleTrial(state, 'fairhaven', 'food');
+  for (let day = 23; day <= 27; day++) {
+    const forecast = forecastDay(state);
     state = advanceDay(state);
-    assert.equal(state.nodes.fairhaven.terms, 'paused');
-    assert.equal(state.report.demand.fairhaven.food, 0);
-    assert.ok(state.report.withheld.fairhaven > 0);
-    assert.equal(state.nodes.fairhaven.reputation, confidence);
-    assert.equal(state.report.marketDeliveries.fairhaven.food, 0);
+    assert.deepEqual(forecast, state.report);
+    assert.ok(state.report.rival.routes.at(-1).trial > 0);
+    assert.equal(state.nodes.fairhaven.tideway.food.allotment, day < 27 ? 6 : 0);
   }
-  state = advanceDay(state);
-  assert.ok(state.report.demand.fairhaven.food > 0);
-  assert.equal(state.nodes.fairhaven.poorDays, 1);
+  assert.ok(state.report.events.some(e => e.title.includes('returns freight to you')));
 });
 
 test('relocated regular orders preserve the source volume and add the posted emergency order', () => {
@@ -852,6 +852,85 @@ test('a day-eight refrigerated purchase earns back its premium on the bypass whi
     const best = campaign(winner, lane);
     const other = campaign(runnerUp, lane);
     assert.ok(best.cash > other.cash, lane);
-    assert.ok(best.food.filter((n, day) => n > other.food[day]).length > best.food.length / 2, lane);
+    assert.ok(best.food.reduce((n, pallets) => n + pallets, 0) > other.food.reduce((n, pallets) => n + pallets, 0), lane);
   }
+});
+
+test('a Lakeside bridge closure lets a competing bypass trial win the same business two days earlier', () => {
+  let base = until(newGame(0), 16);
+  base = buyTruck(base, 'refrigerated');
+  base = moveTruck(base, base.fleet.at(-1).id, BYPASS);
+  base = moveTruck(base, 9, BYPASS);
+  base.priority = BYPASS;
+  const account = base.nodes.lakeside.tideway.food;
+  Object.assign(account, { allotment: 8, misses: 0, full: 0 });
+  base = toggleTrial(base, 'lakeside', 'food');
+  const compare = closed => {
+    let state = structuredClone(base);
+    state.disruptions = closed ? [{ kind: 'bridge', start: 17, end: 21 }] : [];
+    state.offers = [];
+    const rows = [];
+    while (state.day < 21) {
+      state = advanceDay(state, { projectedWeather: 'clear', announce: false });
+      rows.push(state.report.rival.routes.find(r => r.market === 'lakeside' && r.cargo === 'food'));
+    }
+    return rows;
+  };
+  const open = compare(false), closed = compare(true);
+  assert.equal(closed[0].reason, 'road closed');
+  assert.equal(closed[0].delivered, 0);
+  assert.ok(open[0].delivered > 0);
+  assert.equal(closed[2].change, -6);
+  assert.equal(open[2].change, 0);
+  assert.equal(open[4].change, -6);
+});
+
+test('passed crew and fair bids share Tideway capacity with regular runs and obey rain and road restrictions', () => {
+  const state = until(newGame(0), 17);
+  state.nodes.northmarket.tideway.food.allotment = 8;
+  const run = (weather, disruptions = [], offers = state.offers) =>
+    advanceDay({ ...state, disruptions, offers }, { projectedWeather: weather, announce: false }).report.rival;
+  const clear = run('clear'), rain = run('rain');
+  assert.equal(clear.specials[0].label, 'bridge crew order');
+  assert.equal(clear.specials[0].size, 22);
+  assert.ok(clear.routes.some(r => r.booked > r.delivered && r.reason.includes('capacity')));
+  assert.equal(rain.specials[0].label, 'Lakeside fair order');
+  assert.equal(rain.capacity, 20);
+  for (const r of [clear, rain]) {
+    assert.equal(r.used, r.specials[0].size + r.routes.reduce((n, row) => n + row.delivered, 0));
+    assert.ok(r.used <= r.capacity);
+  }
+  const closed = run('rain', [{ kind: 'bridge', start: 18, end: 21 }]);
+  assert.ok(!closed.specials.some(s => s.label === 'Lakeside fair order'));
+  const accepted = acceptContract(state, state.offers.find(o => o.kind === 'rush').id);
+  assert.ok(!advanceDay(accepted).report.rival.specials.some(s => s.label === 'bridge crew order'));
+});
+
+test('Tideway can complete a missed deadline balance and never counts rival freight as player progress', () => {
+  let state = until(newGame(0), 17);
+  const rush = state.offers.find(o => o.kind === 'rush');
+  state = acceptContract(state, rush.id);
+  state.contracts[0].dueDay = 18;
+  state.disruptions = [];
+  const next = advanceDay(state, { projectedWeather: 'clear', announce: false });
+  const bid = next.report.rival.specials[0];
+  assert.equal(bid.label, 'bridge crew balance');
+  assert.equal(bid.size + next.report.marketDeliveries.northmarket.materials, rush.quantity);
+  assert.equal(next.contracts[0].status, 'failed');
+  assert.ok(next.contracts[0].delivered < rush.quantity);
+});
+
+test('a player flatbed defends a beam order and a weight limit prevents either carrier from winning it', () => {
+  const state = until(newGame(0), 15);
+  const lane = 'steelworks-northmarket';
+  const base = { ...state, disruptions: [], serviceDue: 0, priority: lane };
+  const run = s => advanceDay(s, { projectedWeather: 'clear', announce: false }).report;
+  const missed = run(base);
+  assert.equal(missed.beams.northmarket.rival, 1);
+  const defended = run(moveTruck(base, 9, lane));
+  assert.equal(defended.beams.northmarket.delivered, defended.beams.northmarket.ordered);
+  assert.ok(!defended.beams.northmarket.rival);
+  const blocked = run({ ...base, disruptions: [{ kind: 'beam-limit', start: 16, end: 20 }] });
+  assert.ok(!blocked.beams.northmarket.rival);
+  assert.equal(advanceDay(base, { projectedWeather: 'fuel-spike' }).report.rival.capacity, 17);
 });
