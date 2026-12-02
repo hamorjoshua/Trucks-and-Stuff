@@ -280,7 +280,8 @@ test('the Lakeside fair takes only excess food, with normal market service and p
   const offering = until(newGame(0), 4);
   const offer = offering.offers.find(({ kind }) => kind === 'surplus');
   const contracted = acceptContract(offering, offer.id);
-  let state = assignTrucks(contracted, BYPASS, 1);
+  const equipped = buyTruck(contracted, 'refrigerated');
+  let state = moveTruck(equipped, equipped.fleet.at(-1).id, BYPASS);
   let extras = 0;
   while (state.day < offer.dueDay) {
     const previous = state;
@@ -607,7 +608,7 @@ test('weather-weighted week tracks deliveries and earnings over matched live fut
 
 test('a closure changes the best destination for a displaced truck with the spare placement', () => {
   const base = until(newGame(0), 8);
-  base.fleet.forEach(t => { t.type = 'standard'; });
+  base.fleet.at(-1).type = 'refrigerated';
   const closed = { ...base, serviceDue: 0, disruptions: [{ kind: 'repairs-crossroads-lakeside-food', start: 9, end: 12 }] };
   function compare(spareLane) {
     const fleet = assignTrucks(assignTrucks(closed, spareLane, 1), LAKE_FOOD, -1);
@@ -780,15 +781,15 @@ test('changing the body on the same food or materials run reverses its usable ca
   }
 });
 
-test('the same flatbed makes more on Northmarket beams with an open bridge and on the bypass under a weight limit', () => {
+test('the same flatbed makes more on Northmarket beams with an open bridge and on mill materials under a weight limit', () => {
   const state = { ...until(newGame(0), 14), serviceDue: 0 };
   const beamLane = 'steelworks-northmarket';
   const profit = (lane, disruptions) => forecastDay({
     ...moveTruck(state, 9, lane), priority: lane, disruptions,
   }).profit;
-  assert.ok(profit(beamLane, []) > profit(BYPASS, []));
+  assert.ok(profit(beamLane, []) > profit('steelworks-crossroads', []));
   const works = [{ kind: 'beam-limit', start: 15, end: 19 }];
-  assert.ok(profit(beamLane, works) < profit(BYPASS, works));
+  assert.ok(profit(beamLane, works) < profit('steelworks-crossroads', works));
 });
 
 test('local receipts and confidence determine beam orders on the same day, with a seasonal threshold for expansion', () => {
@@ -831,4 +832,26 @@ test('on the same food lane a standard delivers more in clear weather and a refr
   awayPlan.nodes.cedar.stock.food = 30;
   assert.equal(catchUp(awayPlan, awayPlan.savedAt + AWAY_BLOCK_MS).away.moved.food,
     2 * roster(awayPlan, 'cedar-crossroads').length);
+});
+
+test('a day-eight refrigerated purchase earns back its premium on the bypass while a standard wins on the shorter Lakeside lane', () => {
+  const opening = until(newGame(0), 8);
+  const network = moveTruck(opening, roster(opening, LAKE_FOOD)[0].id, NORTH_FOOD);
+  function campaign(type, lane) {
+    const purchased = buyTruck(network, type);
+    let state = moveTruck(purchased, purchased.fleet.at(-1).id, lane);
+    state = setPriority(state, lane);
+    const food = [];
+    while (state.day < 60) {
+      state = advanceDay(state);
+      food.push(state.report.lanes[lane].quantity);
+    }
+    return { cash: state.cash, food };
+  }
+  for (const [lane, winner, runnerUp] of [[BYPASS, 'refrigerated', 'standard'], [LAKE_FOOD, 'standard', 'refrigerated']]) {
+    const best = campaign(winner, lane);
+    const other = campaign(runnerUp, lane);
+    assert.ok(best.cash > other.cash, lane);
+    assert.ok(best.food.filter((n, day) => n > other.food[day]).length > best.food.length / 2, lane);
+  }
 });

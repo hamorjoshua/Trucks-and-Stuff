@@ -16,7 +16,7 @@ export const CONDITIONS = {
   rain: { name: 'Heavy rain', detail: 'Trucks carry 2 fewer pallets per run so they can finish their routes safely.', icon: 'cloud-rain' },
   'fuel-spike': { name: 'Fuel price spike', detail: 'Fuel costs 35% more per kilometre.', icon: 'fuel' },
   'port-backlog': { name: 'Port backlog', detail: 'Bayport receives 8 fewer materials pallets while dock crews clear the backlog.', icon: 'anchor' },
-  heatwave: { name: 'Heatwave', detail: 'Cedar Farms packs 8 fewer pallets and fresh food spoils faster in storage. Ice occupies four food spaces on each uncooled truck.', icon: 'thermometer' },
+  heatwave: { name: 'Heatwave', detail: 'Cedar Farms packs 8 fewer pallets and fresh food spoils faster in storage. Uncooled food trucks need ice even on short lanes.', icon: 'thermometer' },
 };
 
 export const NODES = [
@@ -93,15 +93,19 @@ function constructionOrder(state, market) {
   return { ordered, delivered: 0, confidence, recentMaterials, secondThreshold };
 }
 
-function iceSpaces(type, cargo, weather) {
-  return weather === 'heatwave' && cargo === 'food' && type !== 'refrigerated' ? 4 : 0;
+const LONG_HAUL_KM = 100;
+
+function iceSpaces(type, lane, weather) {
+  if (lane.cargo !== 'food' || type === 'refrigerated') return 0;
+  if (lane.km >= LONG_HAUL_KM) return 5;
+  return weather === 'heatwave' ? 4 : 0;
 }
 
 export function truckPayload(type, lane, weather, loadingDock) {
   const base = TRUCK_TYPES[type][lane.cargo];
   if (lane.cargo === 'beams') return base;
   const dock = loadingDock && lane.from === 'crossroads' ? LOADING_DOCK_PALLETS : 0;
-  const cooling = iceSpaces(type, lane.cargo, weather);
+  const cooling = iceSpaces(type, lane, weather);
   return base + dock - cooling - (weather === 'rain' ? 2 : 0);
 }
 
@@ -420,7 +424,8 @@ function dispatch(state, order, disruptions) {
     const blocked = closed ? 'closed' : crewLimited ? 'crew' : quantity ? null : beam && remaining && !truckCapacity
       ? 'flatbed' : !assigned ? 'unassigned' : !working[id].length ? 'maintenance' : !stock ? 'stock' : 'demand';
     state.report.lanes[id] = { assigned, dispatched, capacity, quantity, fuel, blocked, inShop, stock, remaining, drivers,
-      coolingLoss: working[id].reduce((sum, t) => sum + iceSpaces(t.type, cargo, state.weather), 0),
+      longHaulIce: cargo === 'food' && km >= LONG_HAUL_KM,
+      coolingLoss: working[id].reduce((sum, t) => sum + iceSpaces(t.type, lane, state.weather), 0),
       trucks: working[id].map(t => ({ id: t.id, type: t.type })) };
     state.report.dockExtraPallets += dockExtra;
     if (beam) {

@@ -222,6 +222,7 @@ function freightBoard(lane, forecast) {
 
 const truckName = t => `${TRUCK_TYPES[t.type].label} #${t.id}`;
 const cargoUnit = lane => lane.cargo === 'beams' ? 'beam' : 'pallet';
+const foodHandling = 'Standards and flatbeds reserve five food spaces for ice on runs of 100 km or more, including the Cedar–Lakeside bypass. Shorter runs need four spaces only in heatwaves. Refrigerated trucks need no ice.';
 const handling = `Steelworks uses ${STEEL_PER_BEAM} materials per beam. A beam earns ${dollars(CARGOS.beams.rate)} and fills a whole flatbed. Only flatbeds can load beams. First dispatch gets first access to the mill’s stock.`;
 const beamReasons = { specialistService: 'flatbed in service; no compatible cover', flatbed: 'no available flatbed', capacity: 'one beam per available flatbed', stock: 'insufficient steel at loading', closed: 'bridge weight limit' };
 let pendingMove;
@@ -305,7 +306,7 @@ function dispatchPanel(lane, forecast) {
     crew: 'Crossroads has reached its daily loading limit.',
     stock: `There is no freight left to load at ${origin.name}.`,
     demand: market ? `${destination.name} has already filled these orders from another lane.` : `${destination.name} has no room for more pallets.`,
-  }[nextLane?.blocked] ?? (nextLane?.coolingLoss && nextLane.quantity === nextLane.capacity && nextLane.quantity < Math.min(nextLane.stock, nextLane.remaining) ? `Ice takes ${plural(nextLane.coolingLoss, 'food space')} on uncooled trucks.` : '');
+  }[nextLane?.blocked] ?? (nextLane?.coolingLoss && nextLane.quantity === nextLane.capacity && nextLane.quantity < Math.min(nextLane.stock, nextLane.remaining) ? `${nextLane.longHaulIce ? 'Long-haul ice' : 'Heatwave ice'} takes ${plural(nextLane.coolingLoss, 'food space')} on uncooled trucks.` : '');
   const idleText = !allocated ? 'No trucks assigned to this lane.'
     : state.serviceDue ? `${plural(state.serviceDue, 'truck')} due for service tomorrow.`
     : spare() ? `${plural(spare(), 'truck')} available in the fleet.` : 'All trucks are assigned.';
@@ -324,7 +325,7 @@ function dispatchPanel(lane, forecast) {
         <div><dt>Capacity tomorrow</dt><dd>${count(nextLane?.capacity ?? 0)} <small>${cargoUnit(lane)}s</small></dd></div>
         <div><dt>Delivered today</dt><dd>${count(priorLane?.quantity ?? 0)} <small>${cargoUnit(lane)}s</small></dd></div>
       </dl>
-      ${lane.cargo === 'food' ? '<p>Heatwaves reserve four food spaces for ice on standards and flatbeds. Refrigerated trucks keep their full food capacity.</p>' : ''}
+      ${lane.cargo === 'food' ? `<p>${foodHandling}</p>` : ''}
       ${beam ? `<p>${handling} Construction spot orders begin day 15. They earn cash separately from regular orders and confidence.</p>` : ''}
       <p>Today · ${laneResult(lane.id, priorLane)}</p>
       ${market ? `<p class="customer-confidence" title="Reliable service grows demand and the rate this customer pays.">Customer confidence <strong>${count(state.nodes[lane.to].reputation)}/100</strong> ${marketWarning(state.nodes[lane.to], state.day)}</p>` : ''}
@@ -417,7 +418,7 @@ function fleetPanel(forecast) {
       <div class="panel-header"><div class="panel-heading"><span class="heading-icon">${icon('truck')}</span><h2 id="fleet-title">Fleet capacity</h2></div></div>
       <div class="fleet-body">
         <dl class="fleet-stats">${details.map(([label, value]) => `<div><dt>${label}</dt><dd>${count(value)}</dd></div>`).join('')}</dl>
-        <p>${icon('truck')} Standard · 12 food or 14 materials. ${icon('flatbed')} Flatbed · 8 food, 18 materials or one beam. ${icon('snowflake')} Refrigerated · 10 food or 10 materials. On heatwave days ice takes four food spaces on each standard or flatbed. Refrigerated trucks keep all ten. Rain cuts pallet capacity by two. Trucks load in assignment order.</p>
+        <p>${icon('truck')} Standard · 12 food or 14 materials. ${icon('flatbed')} Flatbed · 8 food, 18 materials or one beam. ${icon('snowflake')} Refrigerated · 10 food or 10 materials. ${foodHandling} Rain cuts pallet capacity by two. Trucks load in assignment order.</p>
         <p>${handling}</p><p>Idle · ${roster(state, 'idle').map(truckName).join(', ') || 'none'}</p>
         ${control('buy-refrigerated', '', icon('snowflake') + ' Buy refrigerated · ' + dollars(truckPrice(state, 'refrigerated')), 'secondary-button', state.cash < truckPrice(state, 'refrigerated') ? 'disabled' : '')}
         ${control('buy-flatbed', '', icon('flatbed') + ' Buy flatbed · ' + dollars(truckPrice(state, 'flatbed')), 'secondary-button', state.cash < truckPrice(state, 'flatbed') ? 'disabled' : '')}
@@ -531,7 +532,7 @@ function laneResult(id, run) {
   const parts = [];
   const working = run.trucks?.filter(t => run.drivers?.includes(t.id));
   if (working?.length) parts.push(working.map(truckName).join(', '));
-  if (run.coolingLoss && run.quantity === run.capacity && run.capacity < Math.min(run.stock, run.remaining) && !run.blocked) parts.push(`heatwave ice used ${run.coolingLoss} food spaces on uncooled trucks`);
+  if (run.coolingLoss && run.quantity === run.capacity && run.capacity < Math.min(run.stock, run.remaining) && !run.blocked) parts.push(`${run.longHaulIce ? 'long-haul' : 'heatwave'} ice used ${run.coolingLoss} food spaces on uncooled trucks`);
   if (run.blocked === 'flatbed') parts.push('no available flatbed');
   if (run.blocked === 'closed') parts.push(unit === 'beam' ? 'bridge weight limit' : 'road closed');
   if (run.blocked === 'crew') parts.push('Crossroads loading limit reached');
