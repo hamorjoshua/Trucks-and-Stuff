@@ -2,6 +2,8 @@ export const DAY_MS = 18_000;
 export const LIVE_RATES = [1, 4, 10];
 export const AWAY_BLOCK_MS = 5 * 60 * 1000;
 export const OFFLINE_LIMIT = 8 * 60 * 60 * 1000;
+export const LOADING_DOCK_COST = 2450;
+export const LOADING_DOCK_PALLETS = 2;
 
 export const CARGOS = {
   food: { name: 'Fresh food', icon: 'wheat', color: '#d09830', capacity: 12, rate: 26 },
@@ -149,7 +151,9 @@ function dispatch(state, order) {
     const { id, from, to, cargo, km } = lane;
     const assigned = state.lanes[id].trucks;
     const operable = Math.min(assigned, fleetRemaining);
-    const payload = CARGOS[cargo].capacity - (state.weather === 'rain' ? 2 : 0);
+    const basePayload = CARGOS[cargo].capacity - (state.weather === 'rain' ? 2 : 0);
+    const dockPallets = state.loadingDock && from === 'crossroads' ? LOADING_DOCK_PALLETS : 0;
+    const payload = basePayload + dockPallets;
     const capacity = payload * operable;
     const stock = state.nodes[from].stock[cargo];
     const remaining = order[to]?.[cargo] ?? Math.max(0, DEPOT_LIMIT[cargo] - state.nodes[to].stock[cargo] - inbound[cargo]);
@@ -159,6 +163,7 @@ function dispatch(state, order) {
     const fuel = Math.round(dispatched * km * 2 * price);
     const blocked = quantity ? null : !assigned ? 'unassigned' : !operable ? 'maintenance' : !stock ? 'stock' : 'demand';
     state.report.lanes[id] = { assigned, dispatched, capacity, quantity, fuel, blocked };
+    state.report.dockExtraPallets += Math.max(0, quantity - basePayload * dispatched);
     if (!quantity) continue;
 
     state.nodes[from].stock[cargo] -= quantity;
@@ -184,6 +189,12 @@ function dispatch(state, order) {
   state.odometer %= SHOP_INTERVAL;
 }
 
+export function regularPallets(report, market) {
+  const demand = report.demand[market];
+  const delivered = report.marketDeliveries[market];
+  return Math.min(demand.food, delivered.food) + Math.min(demand.materials, delivered.materials);
+}
+
 function settleMarkets(state) {
   let requestedTotal = 0;
   let filledTotal = 0;
@@ -191,9 +202,8 @@ function settleMarkets(state) {
     const requested = state.nodes[market].demand;
     const delivered = state.report.marketDeliveries[market];
     const total = requested.food + requested.materials;
-    let filled = 0;
+    const filled = regularPallets(state.report, market);
     for (const cargo of CARGO_IDS) {
-      filled += Math.min(requested[cargo], delivered[cargo]);
       const missing = requested[cargo] - delivered[cargo];
       if (missing > 0) state.report.shortage.push({ nodeId: market, cargo, quantity: missing });
     }
@@ -212,12 +222,16 @@ export function contractPallets(report, contract) {
   return Math.max(0, shipped - report.demand[contract.nodeId][contract.cargo]);
 }
 
+export function projectedProgress(report, contract) {
+  const quantity = contractPallets(report, contract);
+  const progress = contract.kind === 'rush' ? Math.max(contract.delivered, quantity) : contract.delivered + quantity;
+  return Math.min(contract.quantity, progress);
+}
+
 function settleContracts(state) {
   for (const contract of state.contracts) {
     if (contract.status !== 'active') continue;
-    const quantity = contractPallets(state.report, contract);
-    const progress = contract.kind === 'rush' ? Math.max(contract.delivered, quantity) : contract.delivered + quantity;
-    contract.delivered = Math.min(contract.quantity, progress);
+    contract.delivered = projectedProgress(state.report, contract);
     const client = nodeName(contract.nodeId);
     if (contract.delivered === contract.quantity) {
       contract.status = 'completed';
@@ -261,9 +275,12 @@ function refreshOffers(state) {
   }
 }
 
-function closeDay(state) {
-  for (const node of Object.values(state.nodes)) {
-    const waste = Math.floor(node.stock.food * (state.weather === 'heatwave' ? 0.21 : 0.08));
+function closeDay(state, depotFoodLossFactor) {
+  const foodLossRate = state.weather === 'heatwave' ? 0.21 : 0.08;
+  for (const [id, node] of Object.entries(state.nodes)) {
+    const atDepot = id === 'crossroads';
+    const waste = Math.floor(node.stock.food * foodLossRate * (atDepot ? depotFoodLossFactor : 1));
+    if (atDepot) state.report.depotFoodSpoiled = waste;
     node.stock.food -= waste;
     state.report.spoiled.food += waste;
   }
@@ -295,7 +312,10 @@ function closeDay(state) {
   state.history = [...state.report.events, ...state.history].slice(0, 64);
 }
 
-export function advanceDay(previous) {
+export function advanceDay(previous, { depotFoodLossFactor = 1 } = {}) {
+  if (!Number.isFinite(depotFoodLossFactor) || depotFoodLossFactor < 0 || depotFoodLossFactor > 1) {
+    throw new RangeError('Depot food loss factor must be a number between 0 and 1.');
+  }
   const state = structuredClone(previous);
   state.day++;
   state.weather = weatherForDay(state);
@@ -303,6 +323,7 @@ export function advanceDay(previous) {
   state.report = {
     day: state.day, weather: state.weather, inService, shipments: [], shortage: [], events: [],
     revenue: 0, fuel: 0, service: DEPOT_PAYROLL + inService * SHOP_VISIT, contracts: 0, profit: 0,
+    dockExtraPallets: 0,
     produced: cargoCounts(), spoiled: cargoCounts(), delivered: cargoCounts(),
     marketDeliveries: Object.fromEntries(MARKETS.map((id) => [id, cargoCounts()])), demand: {},
     lanes: {},
@@ -320,7 +341,7 @@ export function advanceDay(previous) {
   settleMarkets(state);
   settleContracts(state);
   refreshOffers(state);
-  closeDay(state);
+  closeDay(state, depotFoodLossFactor);
   return state;
 }
 
@@ -335,6 +356,11 @@ export function buyTruck(state) {
   const price = truckPrice(state);
   if (state.cash < price) return state;
   return { ...state, cash: state.cash - price, trucks: state.trucks + 1 };
+}
+
+export function buyLoadingDock(state) {
+  if (state.loadingDock || state.cash < LOADING_DOCK_COST) return state;
+  return { ...state, cash: state.cash - LOADING_DOCK_COST, loadingDock: true };
 }
 
 export function setPriority(state, laneId) {
@@ -352,8 +378,8 @@ export function acceptContract(state, offerId) {
   };
 }
 
-export function forecastDay(state) {
-  return advanceDay(state).report;
+export function forecastDay(state, options) {
+  return advanceDay(state, options).report;
 }
 
 export function catchUp(previous, now) {
