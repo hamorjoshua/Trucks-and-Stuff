@@ -1,4 +1,5 @@
 import { LANES, acceptContract, contractPallets, advanceDay, assignTrucks, forecastDay, newGame } from '../src/sim.js';
+import { compareFleetInvestment } from './fleet-investment.js';
 import { compareCampaigns } from './competing-contracts.js';
 
 // Keep the opening fleet. Compare parking the spare on day one with moving just that truck.
@@ -103,8 +104,10 @@ if (process.argv.includes('--sweep')) {
   }
   console.table([...groups.values()]);
   compareCampaigns(seeds);
+  compareFleetInvestment(seeds);
 } else {
   console.table(['Ignore', 'Accept all', 'Fixed spare', 'Move spare'].flatMap(simulate));
   console.table(compareFairOffers());
   compareCampaigns([undefined]);
+  compareFleetInvestment([undefined]);
 }

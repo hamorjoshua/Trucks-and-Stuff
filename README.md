@@ -65,4 +65,20 @@ Run `npm run balance` for the opening game or `npm run balance:sweep` for 16 see
 | Fair only | $45,214 | 12.7 | 89.9 | 84 / 144 |
 | Use forecasts | $47,844 | 25.4 | 92.6 | 135 / 144 |
 
-**Decision.** Keep the paired orders. The forecast policy chose the bridge 53 times and the fair 91 times. It earned the most cash of the four tested policies, while consistent bridge service built the highest Northmarket confidence. The next freight question is whether reinvesting those earnings changes the tradeoff. Compare a truck purchase against keeping nine trucks over the same horizon before adding another type of order.
+**Decision.** Keep the paired orders. The forecast policy chose the bridge 53 times and the fair 91 times. It earned the most cash of the four tested policies, while consistent bridge service built the highest Northmarket confidence. The matched fleet runs below measure what happens when the operator can reinvest those earnings.
+
+
+## Buying the tenth truck
+
+The final tables in `npm run balance:sweep` compare two fleets over the same 16 seeded, continuous 60-day campaigns. The ten-truck fleet buys on day 1 using the normal shop and pays $2,450 from its own cash. Eight assignments stay fixed. Each day the spare trucks can park or reinforce the bridge and fair lanes, with up to one extra per lane. Dispatch chooses the highest next-day profit shown by the game's forecast. Both fleets can book neither order, either order, or both, and reconsider unexpired offers tomorrow. All bookings settle by day 60.
+
+The selective policy tries booking both first. It checks whether one legal deployment can put every active order on pace tomorrow, using the bridge’s single-day target and the fair’s remaining daily pace. If both offers do not qualify together, it tries them separately in bonus order. A second policy always books both. Payback is the first closing day when the purchasing fleet matches or exceeds its nine-truck counterpart's cash, after the purchase charge. Lasting payback starts on the first such day with no later deficit through day 60.
+
+| Booking rule | Trucks | Mean final cash | Orders missed / booked | Both completed / pairs booked | Mean regular pallets unfilled | Mean North / Lake confidence |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Forecast pace | 9 | $48,186 | 40 / 193 | 11 / 49 | 427.2 | 30.6 / 89.6 |
+| Forecast pace | 10 | $52,350 | 2 / 280 | 135 / 136 | 424.8 | 39.1 / 97.3 |
+| Always book both | 9 | $45,081 | 122 / 288 | 22 / 144 | 423.9 | 40.1 / 75.5 |
+| Always book both | 10 | $51,974 | 10 / 288 | 134 / 144 | 427.7 | 40.1 / 95.2 |
+
+**Pricing decision.** Keep $2,450 for the first truck purchase. Under selective booking the tenth truck paid back in all 16 seeds, first breaking even on days 19–29 (median 24) and staying ahead from days 19–42. Even when taking every job, the larger fleet missed ten orders. The upgrade nearly removes the two customers’ competition for a truck, while the ordinary network still misses hundreds of pallets. Investigate supply and depot investment as a competing use of cash before increasing the sticker price.
