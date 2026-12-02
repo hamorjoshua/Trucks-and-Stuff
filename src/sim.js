@@ -2,6 +2,8 @@ export const DAY_MS = 18_000;
 export const LIVE_RATES = [1, 4, 10];
 export const AWAY_BLOCK_MS = 5 * 60 * 1000;
 export const OFFLINE_LIMIT = 8 * 60 * 60 * 1000;
+export const LOADING_DOCK_COST = 2450;
+export const LOADING_DOCK_PALLETS = 2;
 
 export const CARGOS = {
   food: { name: 'Fresh food', icon: 'wheat', color: '#d09830', capacity: 12, rate: 26 },
@@ -149,7 +151,9 @@ function dispatch(state, order) {
     const { id, from, to, cargo, km } = lane;
     const assigned = state.lanes[id].trucks;
     const operable = Math.min(assigned, fleetRemaining);
-    const payload = CARGOS[cargo].capacity - (state.weather === 'rain' ? 2 : 0);
+    const basePayload = CARGOS[cargo].capacity - (state.weather === 'rain' ? 2 : 0);
+    const dockPallets = state.loadingDock && from === 'crossroads' ? LOADING_DOCK_PALLETS : 0;
+    const payload = basePayload + dockPallets;
     const capacity = payload * operable;
     const stock = state.nodes[from].stock[cargo];
     const remaining = order[to]?.[cargo] ?? Math.max(0, DEPOT_LIMIT[cargo] - state.nodes[to].stock[cargo] - inbound[cargo]);
@@ -159,6 +163,7 @@ function dispatch(state, order) {
     const fuel = Math.round(dispatched * km * 2 * price);
     const blocked = quantity ? null : !assigned ? 'unassigned' : !operable ? 'maintenance' : !stock ? 'stock' : 'demand';
     state.report.lanes[id] = { assigned, dispatched, capacity, quantity, fuel, blocked };
+    state.report.dockExtraPallets += Math.max(0, quantity - basePayload * dispatched);
     if (!quantity) continue;
 
     state.nodes[from].stock[cargo] -= quantity;
@@ -303,6 +308,7 @@ export function advanceDay(previous) {
   state.report = {
     day: state.day, weather: state.weather, inService, shipments: [], shortage: [], events: [],
     revenue: 0, fuel: 0, service: DEPOT_PAYROLL + inService * SHOP_VISIT, contracts: 0, profit: 0,
+    dockExtraPallets: 0,
     produced: cargoCounts(), spoiled: cargoCounts(), delivered: cargoCounts(),
     marketDeliveries: Object.fromEntries(MARKETS.map((id) => [id, cargoCounts()])), demand: {},
     lanes: {},
@@ -335,6 +341,11 @@ export function buyTruck(state) {
   const price = truckPrice(state);
   if (state.cash < price) return state;
   return { ...state, cash: state.cash - price, trucks: state.trucks + 1 };
+}
+
+export function buyLoadingDock(state) {
+  if (state.loadingDock || state.cash < LOADING_DOCK_COST) return state;
+  return { ...state, cash: state.cash - LOADING_DOCK_COST, loadingDock: true };
 }
 
 export function setPriority(state, laneId) {

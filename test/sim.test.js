@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  AWAY_BLOCK_MS, OFFLINE_LIMIT, LANES, newGame, forecastDay, advanceDay, idleTrucks,
-  assignTrucks, buyTruck, setPriority, acceptContract, contractPallets, truckPrice, catchUp,
+  AWAY_BLOCK_MS, OFFLINE_LIMIT, LANES, LOADING_DOCK_COST, LOADING_DOCK_PALLETS, newGame, forecastDay, advanceDay,
+  idleTrucks, assignTrucks, buyLoadingDock, buyTruck, setPriority, acceptContract, contractPallets, truckPrice,
+  catchUp,
 } from '../src/sim.js';
 
 const NORTH_FOOD = 'crossroads-northmarket-food';
@@ -81,6 +82,51 @@ test('assignment, routing priority, and a direct bypass change the distribution'
   assert.equal(prioritizeLakeside.marketDeliveries.northmarket.food, 0);
   assert.equal(prioritizeLakeside.marketDeliveries.lakeside.food, 10);
   assert.ok(prioritizeLakeside.lanes['cedar-crossroads'].quantity > 0);
+});
+
+test('the loading dock uses the first truck budget and boosts only existing Crossroads departures', () => {
+  const initial = assignTrucks(JSON.parse(JSON.stringify(newGame(0))), BYPASS, 1);
+  const base = forecastDay(initial);
+  assert.equal(LOADING_DOCK_COST, truckPrice(initial));
+  const shortOnCash = { ...initial, cash: LOADING_DOCK_COST - 1 };
+  assert.equal(buyLoadingDock(shortOnCash), shortOnCash);
+
+  const purchased = buyLoadingDock(initial);
+  assert.equal(purchased.cash, initial.cash - LOADING_DOCK_COST);
+  assert.equal(purchased.trucks, initial.trucks);
+  assert.equal(purchased.lanes, initial.lanes);
+  assert.equal(buyLoadingDock(purchased), purchased);
+
+  const restored = JSON.parse(JSON.stringify(purchased));
+  const upgraded = forecastDay(restored);
+  for (const lane of LANES) {
+    const gain = lane.from === 'crossroads' ? initial.lanes[lane.id].trucks * LOADING_DOCK_PALLETS : 0;
+    assert.equal(upgraded.lanes[lane.id].capacity, base.lanes[lane.id].capacity + gain, lane.id);
+  }
+  assert.equal(upgraded.marketDeliveries.northmarket.food, base.marketDeliveries.northmarket.food + LOADING_DOCK_PALLETS);
+  assert.ok(upgraded.dockExtraPallets > 0);
+  assert.equal(upgraded.lanes[NORTH_FOOD].fuel, base.lanes[NORTH_FOOD].fuel);
+  const next = advanceDay(restored);
+  assert.deepEqual(next.report, upgraded);
+  assert.equal(next.cash, initial.cash - LOADING_DOCK_COST + upgraded.profit);
+  for (const cargo of ['food', 'materials']) {
+    assert.equal(cargoHeld(restored, cargo) + upgraded.produced[cargo] - upgraded.delivered[cargo] -
+      upgraded.spoiled[cargo], cargoHeld(next, cargo));
+  }
+});
+
+test('a loading dock remains bounded by available trucks, stock, and customer orders', () => {
+  const upgraded = buyLoadingDock(newGame(0));
+  upgraded.nodes.crossroads.stock.food = 1;
+  const lowStock = forecastDay(upgraded);
+  assert.equal(lowStock.marketDeliveries.northmarket.food, 1);
+  assert.equal(lowStock.marketDeliveries.lakeside.food, 0);
+  assert.ok(lowStock.marketDeliveries.lakeside.materials <= lowStock.demand.lakeside.materials);
+
+  const serviced = forecastDay({ ...upgraded, serviceDue: upgraded.trucks });
+  assert.equal(serviced.dockExtraPallets, 0);
+  assert.equal(serviced.lanes[NORTH_FOOD].capacity, 0);
+  assert.equal(serviced.shipments.length, 0);
 });
 
 test('contract cargo must arrive after acceptance and by the deadline', () => {

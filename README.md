@@ -18,7 +18,7 @@ The production build works offline after its first full load. On a supported pho
 ## Run the network
 
 - **Network** shows depot stocks, freight in motion, and demand. Select a lane to assign trucks or give it first dispatch. Freight reaching Crossroads Depot becomes available to outbound lanes the next day. Use the forecast to see what tomorrow's operation can move.
-- **Fleet** shows how trucks are allocated and lets you buy more when your cash balance supports it. Shifting a truck to relieve one bottleneck can create another.
+- **Fleet** shows how trucks are allocated. Buy another truck or build the Crossroads loading dock to carry more on the depot’s outbound routes. The dock card compares tomorrow’s deliveries and operating profit under the current assignments.
 - **Contracts** let you commit freight to a customer by a deadline. Check the reward, penalty, and delivery outlook before accepting.
 - **Logbook** records disruptions, deliveries, and contract outcomes. The daily accounts show how delivery revenue, fuel, depot and maintenance costs, and contracts add up to profit.
 
@@ -82,3 +82,22 @@ The selective policy tries booking both first. It checks whether one legal deplo
 | Always book both | 10 | $51,974 | 10 / 288 | 134 / 144 | 427.7 | 40.1 / 95.2 |
 
 **Pricing decision.** Keep $2,450 for the first truck purchase. Under selective booking the tenth truck paid back in all 16 seeds, first breaking even on days 19–29 (median 24) and staying ahead from days 19–42. Even when taking every job, the larger fleet missed ten orders. The upgrade nearly removes the two customers’ competition for a truck, while the ordinary network still misses hundreds of pallets. Investigate supply and depot investment as a competing use of cash before increasing the sticker price.
+
+## Building the Crossroads loading dock
+
+The dock costs $2,450 once. Pre-staging adds up to two pallets to each ready truck’s capacity on departures from Crossroads. Each load draws on actual depot stock and customer orders.
+
+`npm run balance:sweep` adds a third matched campaign for each of the 16 seeds and both booking policies above. It compares keeping nine trucks, buying the tenth, and keeping nine with the dock. Both purchases spend $2,450 on day 1. The experiment retains the eight fixed assignments and the same forecast-based dispatch rules for the flexible trucks. Closing cash includes the purchase. Regular pallets and fill rates cover days 2–60. Each campaign’s fill rate is the share of its own regular demand filled, averaged across the seeds.
+
+| Booking rule | Investment | Mean closing cash | Special orders missed / booked | Mean regular pallets delivered | Mean regular fill |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Forecast pace | Keep nine trucks | $48,186 | 40 / 193 | 2,735.8 | 86.5% |
+| Forecast pace | Buy a truck | $52,350 | 2 / 280 | 2,804.8 | 86.8% |
+| Forecast pace | Build the dock | $47,567 | 38 / 168 | 2,826.1 | 87.9% |
+| Always book both | Keep nine trucks | $45,081 | 122 / 288 | 2,678.6 | 86.3% |
+| Always book both | Buy a truck | $51,974 | 10 / 288 | 2,796.1 | 86.7% |
+| Always book both | Build the dock | $43,352 | 139 / 288 | 2,720.6 | 86.8% |
+
+With forecast booking, staged loads used the dock on all 59 measured days and carried a mean 156.1 pallets above the ordinary payload of the trucks actually dispatched. This counts gross dock-assisted freight, including special orders and freight that might otherwise have needed another truck. The matched increase in regular deliveries over keeping nine trucks was 90.3 pallets. The dock reached cash payback in six seeds and stayed ahead of keeping nine through day 60 in five. The truck closed with more cash than the dock in every seed under both booking rules.
+
+**Decision.** The tenth truck gives the strongest early cash return in these campaigns. The dock is a service investment. With forecast-based booking it delivered the most regular freight and filled the largest share of ordinary orders. Next, compare adding the dock after the tenth truck against holding cash, and track which market gains regular deliveries when both special orders can be covered.

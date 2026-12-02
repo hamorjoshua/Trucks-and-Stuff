@@ -3,8 +3,9 @@ import '@fontsource-variable/space-grotesk';
 import './style.css';
 import { icon } from './icons.js';
 import {
-  AWAY_BLOCK_MS, CARGOS, CONDITIONS, DAY_MS, LANES, LIVE_RATES, NODES, acceptContract, contractPallets, advanceDay, assignTrucks,
-  buyTruck, catchUp, forecastDay, idleTrucks, newGame, setPriority, truckPrice,
+  AWAY_BLOCK_MS, CARGOS, CONDITIONS, DAY_MS, LANES, LIVE_RATES, LOADING_DOCK_COST, LOADING_DOCK_PALLETS, NODES,
+  acceptContract, advanceDay, assignTrucks, buyLoadingDock, buyTruck, catchUp, contractPallets, forecastDay,
+  idleTrucks, newGame, setPriority, truckPrice,
 } from './sim.js';
 
 const SAVE_KEY = 'trucks-and-stuff-v1';
@@ -198,6 +199,7 @@ function freightBoard(lane, forecast) {
     <div class="depot-stock" aria-label="Crossroads Depot inventory">
       <strong>Crossroads stock</strong>
       ${Object.entries(CARGOS).map(([id, cargo]) => `<span>${icon(cargo.icon)} <b>${count(state.nodes.crossroads.stock[id])}</b> ${cargo.name.toLowerCase()}</span>`).join('')}
+      ${state.loadingDock ? `<span class="dock-status">${icon('check')} Loading dock installed</span>` : ''}
     </div>
   </section>`;
 }
@@ -321,6 +323,15 @@ function dailyAccounts() {
 
 function fleetPanel() {
   const price = truckPrice(state);
+  const dockProposal = buyLoadingDock(state);
+  const canBuildDock = dockProposal !== state;
+  let dockOutlook = '';
+  if (canBuildDock) {
+    const current = forecastDay(state);
+    const upgraded = forecastDay(dockProposal);
+    const deliveries = (report) => report.delivered.food + report.delivered.materials;
+    dockOutlook = `Tomorrow’s forecast with the dock is ${plural(deliveries(upgraded), 'pallet')} delivered and ${dollars(upgraded.profit)} operating profit. The current plan is ${plural(deliveries(current), 'pallet')} and ${dollars(current.profit)}.`;
+  }
   const details = [
     ['Total trucks', state.trucks], ['Assigned to lanes', assigned()], ['Available to assign', spare()], ['Due for service', state.serviceDue ?? 0],
   ];
@@ -332,6 +343,13 @@ function fleetPanel() {
         <p>Available trucks can be assigned to any lane before tomorrow’s dispatch.</p>
         ${control('buy', '', `${icon('plus')} Buy a truck for ${dollars(price)}`, 'primary-button', state.cash < price ? 'disabled' : '')}
         ${state.cash < price ? '<p class="form-note">Available cash is below the purchase price.</p>' : ''}
+        <section class="depot-investment" aria-labelledby="depot-investment-title">
+          <h3 id="depot-investment-title">${icon('warehouse')} Crossroads loading dock</h3>
+          <p>Stage pallets before dispatch. Every ready truck leaving Crossroads can carry up to ${LOADING_DOCK_PALLETS} extra pallets when stock and orders support it.</p>
+          ${dockOutlook ? `<p class="dock-outlook">${dockOutlook}</p>` : ''}
+          ${state.loadingDock ? `<span class="dock-status">${icon('check')} Installed</span>`
+            : control('buy-dock', '', `${icon('plus')} Build loading dock for ${dollars(LOADING_DOCK_COST)}`, 'primary-button', canBuildDock ? '' : 'disabled')}
+        </section>
       </div>
     </section>
     <section class="panel fleet-panel" aria-labelledby="fleet-assignment-title">
@@ -555,6 +573,12 @@ app.addEventListener('click', (event) => {
     case 'buy': {
       const next = buyTruck(state);
       if (next !== state) message = 'One truck purchased and available for assignment.';
+      state = next;
+      break;
+    }
+    case 'buy-dock': {
+      const next = buyLoadingDock(state);
+      if (next !== state) message = 'Crossroads loading dock installed.';
       state = next;
       break;
     }

@@ -422,6 +422,11 @@ main { padding-bottom: 25px; }
 .depot-stock > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .depot-stock svg { width: 14px; height: 14px; color: #5a876c; }
 .depot-stock > strong { color: #365c49; }
+.dock-status { display: inline-flex; align-items: center; gap: 4px; font-size: .73rem; font-weight: 800; color: #35664f; }
+.depot-investment { margin-top: 15px; border-top: 1px solid var(--line); padding-top: 13px; }
+.depot-investment h3 { display: flex; align-items: center; gap: 6px; font: 700 1.04rem/1.2 var(--display); color: #2c4b3b; }
+.depot-investment h3 svg { width: 16px; height: 16px; color: #416d56; }
+.fleet-body .dock-outlook { padding: 7px 9px; border-radius: 6px; background: #eef3e8; color: #375a48; }
 .customer-confidence { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; color: #547060; font-size: .7rem; margin-top: -5px; }
 .customer-confidence strong { color: #35664f; }
 .account-kpis { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); padding: 11px 15px; gap: 6px; }
