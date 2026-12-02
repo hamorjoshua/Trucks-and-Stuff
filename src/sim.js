@@ -147,19 +147,52 @@ function pushSupply(state) {
   }
 }
 
+export const DEFAULT_SERVICE_LANE = 'cedar-crossroads';
+export const CEDAR_ORDER = ['cedar-crossroads', FAIRHAVEN_ROUTE.id, 'cedar-lakeside'];
+
+export function firstCedarPickup(state) {
+  return state.cedarFirst ?? (CEDAR_ORDER.includes(state.priority) ? state.priority : CEDAR_ORDER[0]);
+}
+
+function planService(state, lanes) {
+  // Fleet assignments are slots. Identify a shop truck by its lane and slot number.
+  const chosen = state.serviceLane ?? DEFAULT_SERVICE_LANE;
+  const queue = [...lanes].sort((a, b) => Number(b.id === chosen) - Number(a.id === chosen)
+    || b.km - a.km || a.id.localeCompare(b.id));
+  const shop = [];
+  for (const id of ['idle', ...queue.map(lane => lane.id)]) {
+    const assigned = id === 'idle' ? idleTrucks(state) : state.lanes[id].trucks;
+    for (let slot = assigned; slot > 0 && shop.length < state.report.inService; slot--) {
+      shop.push({ laneId: id, slot });
+    }
+  }
+  return shop;
+}
+
 function dispatch(state, order) {
   const lanes = activeLanes(state);
-  const laneOrder = state.priority
-    ? [lanes.find(({ id }) => id === state.priority), ...lanes.filter(({ id }) => id !== state.priority)].filter(Boolean)
-    : lanes;
-  let fleetRemaining = state.trucks - state.report.inService;
+  const laneOrder = [...lanes].sort((a, b) => Number(b.id === state.priority) - Number(a.id === state.priority));
+  if (state.nodes.fairhaven) {
+    // Preserve non-Cedar departures' positions. Cedar's queue owns only farm loading.
+    const first = firstCedarPickup(state);
+    const pickups = [first, ...CEDAR_ORDER.filter(id => id !== first)];
+    let pickup = 0;
+    for (let i = 0; i < laneOrder.length; i++) {
+      if (laneOrder[i].from === 'cedar') {
+        laneOrder[i] = lanes.find(lane => lane.id === pickups[pickup]);
+        pickup++;
+      }
+    }
+  }
+  state.report.shop = planService(state, lanes);
   const inbound = cargoCounts();
   let distance = 0;
 
   for (const lane of laneOrder) {
     const { id, from, to, cargo, km } = lane;
     const assigned = state.lanes[id].trucks;
-    const operable = Math.min(assigned, fleetRemaining);
+    const inShop = state.report.shop.filter(truck => truck.laneId === id).length;
+    const operable = assigned - inShop;
     const basePayload = CARGOS[cargo].capacity - (state.weather === 'rain' ? 2 : 0);
     const dockPallets = state.loadingDock && from === 'crossroads' ? LOADING_DOCK_PALLETS : 0;
     const payload = basePayload + dockPallets;
@@ -171,12 +204,11 @@ function dispatch(state, order) {
     const price = FUEL_RATE * (state.weather === 'fuel-spike' ? 1.35 : 1);
     const fuel = Math.round(dispatched * km * 2 * price);
     const blocked = quantity ? null : !assigned ? 'unassigned' : !operable ? 'maintenance' : !stock ? 'stock' : 'demand';
-    state.report.lanes[id] = { assigned, dispatched, capacity, quantity, fuel, blocked };
+    state.report.lanes[id] = { assigned, dispatched, capacity, quantity, fuel, blocked, inShop, stock, remaining };
     state.report.dockExtraPallets += Math.max(0, quantity - basePayload * dispatched);
     if (!quantity) continue;
 
     state.nodes[from].stock[cargo] -= quantity;
-    fleetRemaining -= dispatched;
     distance += dispatched * km * 2;
     state.report.fuel += fuel;
     state.report.shipments.push({ laneId: id, from, to, cargo, quantity, trucks: dispatched });
@@ -360,6 +392,9 @@ export function advanceDay(previous, { depotFoodLossFactor = 1 } = {}) {
   if (state.day === FAIRHAVEN_DAY && !state.nodes.fairhaven) {
     event(state, 'contract', 'Fairhaven Foods seeks a carrier', 'A grocer east of Cedar Farms wants daily direct deliveries. Review its route in Contracts.');
   }
+  state.dispatchHistory = [...(state.dispatchHistory ?? []).slice(-6), {
+    day: state.day, shop: state.report.shop, lanes: state.report.lanes,
+  }];
   closeDay(state, depotFoodLossFactor);
   return state;
 }
@@ -406,6 +441,16 @@ export function acceptContract(state, offerId) {
     offers: state.offers.filter(({ id }) => id !== offerId),
     contracts: [{ ...offer, status: 'active' }, ...state.contracts],
   };
+}
+
+export function forecastWeek(state) {
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    state = advanceDay(state);
+    days.push({ report: state.report, cash: state.cash,
+      confidence: Object.fromEntries(marketsFor(state).map(id => [id, state.nodes[id].reputation])) });
+  }
+  return days;
 }
 
 export function forecastDay(state, options) {

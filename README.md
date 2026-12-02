@@ -32,8 +32,10 @@ Run `npm run balance` for a 60-day comparison from the same opening, with nine t
 
 ## Open the Fairhaven route
 
-From operating day 8, Fairhaven Foods offers a permanent route under **Contracts**. Opening it costs $4,200 and assigns one existing truck. Choose an idle truck or move one from a named lane. Compare tomorrow’s ordinary deliveries to all three customers before signing. Recent service shows the unfilled orders and change in confidence at your existing markets over up to seven completed live days. Older saves start recording service on their next operating day.
+From operating day 8, Fairhaven Foods offers a permanent route under **Contracts**. Opening it costs $4,200 and assigns one existing truck. Choose an idle truck or move one from a named lane. Compare seven operating days of deliveries, farm pickups, spoilage, shop visits, confidence and closing cash with waiting. Expand either daily forecast to follow the week.
 
-Fairhaven buys food directly from Cedar Farms, 47 km away. Its orders draw on the same farm stock as the Crossroads and Lakeside runs. Once open, the new lane supports ordinary reassignment and first dispatch. Track missed orders and confidence in **Logbook** as the network changes.
+Under **Contracts**, choose which lane releases a truck when maintenance exceeds the idle fleet. Spares cover visits first. If the selected lane has too few trucks, the longest remaining routes supply the rest (ties follow lane ID alphabetically). Striped lanes on the map identify affected departures. The map caption names each shop truck by lane and assignment number.
+
+Fairhaven buys food directly from Cedar Farms, 47 km away. Choose the first pickup at Cedar before signing and change it later in **Contracts**. The other pickups follow the order shown beside the selector. **Logbook** keeps seven completed days of lane results and forecasts the coming week using your standing assignments. Older saves start collecting lane details on their next operating day.
 
 The [balance experiments](docs/balance.md) document freight contracts, depot investments and dispatch tests.

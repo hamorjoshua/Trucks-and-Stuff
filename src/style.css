@@ -453,3 +453,15 @@ main { padding-bottom: 25px; }
 }
 
 #fairhaven-donor { display: block; width: 100%; min-height: 40px; margin: 5px 0 12px; font: inherit; }
+
+.route-plan { grid-column: 1 / -1; }
+.route-plan label { display: grid; gap: 4px; margin-top: 12px; font-weight: 700; }
+.route-plan select { max-width: 100%; width: fit-content; padding: 6px; font: inherit; }
+.week-detail { margin: 8px 0; padding: 7px 0; border-top: 1px solid var(--line); }
+.week-detail summary { cursor: pointer; font-weight: 700; }
+.shop-caption { padding: 7px 12px; font-size: .8rem; }
+.network-map .map-lane.shop { height: 6px; background: repeating-linear-gradient(90deg, #702d31 0 6px, #ffe1cd 6px 11px); }
+.network-map .map-lane.urgent:not(.shop) { background: repeating-linear-gradient(90deg, #f9db9d 0 6px, #a16d3c 6px 10px); }
+.map-legend i.legend-shop { background: repeating-linear-gradient(90deg, #702d31 0 4px, #ffe1cd 4px 7px); height: 5px; }
+.map-legend i.legend-shortage { width: 13px; height: 4px; border-radius: 2px; background: repeating-linear-gradient(90deg, #f9db9d 0 5px, #a16d3c 5px 8px); }
+.shop-caption svg { width: 14px; height: 14px; vertical-align: middle; }

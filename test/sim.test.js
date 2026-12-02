@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   AWAY_BLOCK_MS, OFFLINE_LIMIT, LANES, LOADING_DOCK_COST, LOADING_DOCK_PALLETS, newGame, forecastDay, advanceDay,
   idleTrucks, assignTrucks, buyLoadingDock, buyTruck, setPriority, acceptContract, contractPallets, truckPrice,
-  catchUp, regularPallets, projectedProgress, signFairhaven, FAIRHAVEN_DAY, FAIRHAVEN_COST,
+  catchUp, forecastWeek, regularPallets, projectedProgress, signFairhaven, FAIRHAVEN_DAY, FAIRHAVEN_COST,
 } from '../src/sim.js';
 
 const NORTH_FOOD = 'crossroads-northmarket-food';
@@ -413,4 +413,68 @@ test('rolling market records contain every regular shortfall and actual opening 
     state = next;
   }
   assert.deepEqual(catchUp(state, state.savedAt + AWAY_BLOCK_MS).state.marketHistory, state.marketHistory);
+});
+
+test('a named shop slot comes from spares, the selected lane, then longest remaining routes', () => {
+  const eligible = until(newGame(0), FAIRHAVEN_DAY);
+  const signed = { ...signFairhaven(eligible, 'idle'), serviceLane: NORTH_FOOD, serviceDue: 1 };
+  const report = forecastDay(setPriority(signed, NORTH_FOOD));
+  assert.deepEqual(report.shop, [{ laneId: NORTH_FOOD, slot: 1 }]);
+  assert.equal(report.lanes[NORTH_FOOD].blocked, 'maintenance');
+  assert.equal(report.lanes['cedar-fairhaven'].inShop, 0);
+  const donor = { ...signFairhaven(eligible, NORTH_FOOD), serviceDue: 1 };
+  assert.deepEqual(forecastDay(donor).shop, [{ laneId: 'idle', slot: 1 }]);
+
+  const multiple = forecastDay({ ...signed, serviceLane: 'cedar-crossroads', serviceDue: 3 });
+  assert.deepEqual(multiple.shop, [
+    { laneId: 'cedar-crossroads', slot: 2 }, { laneId: 'cedar-crossroads', slot: 1 },
+    { laneId: NORTH_FOOD, slot: 1 },
+  ]);
+  const partial = forecastDay({ ...signed, serviceLane: 'cedar-crossroads' });
+  assert.equal(partial.lanes['cedar-crossroads'].inShop, 1);
+  assert.ok(partial.lanes['cedar-crossroads'].quantity > 0);
+});
+
+test('Cedar pickup order transfers scarce food independently of the shop and depot policies', () => {
+  const signed = signFairhaven(until(newGame(0), 8), 'idle');
+  signed.nodes.cedar.stock.food = 0;
+  signed.priority = NORTH_FOOD;
+  signed.serviceDue = 0;
+  const farm = 'cedar-crossroads', direct = 'cedar-fairhaven';
+  const depotFirst = forecastDay({ ...signed, cedarFirst: farm });
+  const marketFirst = forecastDay({ ...signed, cedarFirst: direct });
+  const gain = marketFirst.lanes[direct].quantity - depotFirst.lanes[direct].quantity;
+  assert.ok(gain > 0);
+  assert.equal(depotFirst.lanes[farm].quantity - marketFirst.lanes[farm].quantity, gain);
+  assert.equal(depotFirst.lanes[direct].quantity, depotFirst.lanes[direct].stock);
+  assert.deepEqual(depotFirst.shop, marketFirst.shop);
+});
+
+test('weekly forecasts match seven live closes across wait, spare and donor plans', () => {
+  const eligible = until(newGame(0), 8);
+  const plans = [eligible, signFairhaven(eligible, 'idle'), signFairhaven(eligible, NORTH_FOOD)];
+  const weeks = plans.map(plan => {
+    const snapshot = structuredClone(plan);
+    const week = forecastWeek(plan);
+    assert.deepEqual(plan, snapshot);
+    let live = JSON.parse(JSON.stringify(plan));
+    assert.equal(week.length, 7);
+    for (const day of week) {
+      live = advanceDay(live);
+      assert.deepEqual(day.report, live.report);
+      assert.equal(day.cash, live.cash);
+      assert.deepEqual(day.confidence, Object.fromEntries(Object.keys(live.report.demand)
+        .map(id => [id, live.nodes[id].reputation])));
+      assert.deepEqual(live.dispatchHistory.at(-1), { day: live.day, shop: live.report.shop, lanes: live.report.lanes });
+    }
+    assert.equal(live.dispatchHistory.length, 7);
+    return week;
+  });
+  const [wait, spare, donor] = weeks;
+  const laneLossDays = week => week.filter(day => day.report.shop.some(truck => truck.laneId !== 'idle')).length;
+  assert.deepEqual(weeks.map(laneLossDays), [0, 3, 0]);
+  assert.ok(wait.at(-1).cash > spare.at(-1).cash);
+  assert.ok(spare.at(-1).confidence.lakeside < wait.at(-1).confidence.lakeside);
+  assert.ok(donor.at(-1).confidence.lakeside > spare.at(-1).confidence.lakeside);
+  assert.ok(donor.at(-1).confidence.northmarket < spare.at(-1).confidence.northmarket);
 });
