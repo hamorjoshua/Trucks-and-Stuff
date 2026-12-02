@@ -470,3 +470,13 @@ main { padding-bottom: 25px; }
 .disruption-notice p { margin: .25em 0 0; }
 .network-map .map-lane.closed, .network-map .map-lane.closed.urgent, .map-legend i.legend-closed { height: 6px; background: repeating-linear-gradient(90deg, #761c21 0 8px, #fff5ea 8px 14px); outline: 1px dashed #59191c; }
 .network-map .map-lane.closed::before { content: '×'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #761c21; color: white; border-radius: 50%; width: 15px; height: 15px; font: bold 14px/15px sans-serif; }
+
+.truck-picker { max-width: 100%; min-width: 0; font-size: .78rem; }
+.truck-picker select { display: block; max-width: 100%; width: 15em; margin: 5px 0; }
+.truck-picker svg, .fleet-body p svg { width: 15px; height: 15px; vertical-align: middle; }
+.truck-picker p { overflow-wrap: anywhere; }
+.lane-glyphs { display: inline-flex; position: absolute; left: 38%; top: 50%; transform: translate(-50%, -50%) rotate(calc(-1 * atan2(calc(var(--dy) * 1cqh), calc(var(--dx) * 1cqw)))); background: #fff8df; border: 1px solid #405742; color: #25392c; border-radius: 4px; }
+.cargo-materials .lane-glyphs { left: 65%; }
+.lane-glyphs svg { width: 11px; height: 12px; }
+.map-lane.closed .lane-glyphs { left: 30%; }
+.lane-row-icon { width: auto; min-width: 27px; display: inline-flex; }
