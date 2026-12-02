@@ -36,4 +36,15 @@ The first fair offer appears on day 4. The fair wants 16 food pallets above Lake
 
 The second table in `npm run balance` independently replays each eligible fair offer on an unattended 60-day timeline. Each offer has four runs from the same day, combining accept or pass with keeping the spare parked or assigning it to Cedar–Lakeside. Cash comparisons end on that offer’s deadline and include freight, fuel, service and settlement.
 
-The opening assignments missed all nine offers. With the spare on the bypass, six completed. On day 4, accepting earned $705 more than passing with that same assignment. On days 10, 28 and 40, passing earned $106, $58 and $59 more. At the day 4 offer, the next-day forecast shows 3 extra pallets on the opening assignments and 15 using the bypass. On day 10 it shows zero under both plans. Replay these two days to check whether a first-time player can use that information before committing. This experiment covers one market and one nine-truck fleet.
+The opening assignments missed all nine offers. With the spare on the bypass, six completed. On day 4, accepting earned $705 more than passing with that same assignment. On days 10, 28 and 40, passing earned $106, $58 and $59 more. At the day 4 offer, the next-day forecast shows 3 extra pallets on the opening assignments and 15 using the bypass. On day 10 it shows zero under both plans.
+
+Run `npm run balance:sweep` to replay 16 different weather and supply sequences after the opening day. Each sequence contributes nine eligible fair offers. The comparison assigns the same spare truck to the bypass in both runs and holds that assignment to the deadline. “On pace” means the visible next-day surplus forecast meets the average daily requirement when the offer opens.
+
+| Bypass forecast at opening | Offers | Completed if accepted | More cash than passing | Less cash than passing |
+| --- | ---: | ---: | ---: | ---: |
+| On pace | 93 | 88 | 90 | 2 |
+| Below pace | 51 | 0 | 1 | 50 |
+
+One on-pace offer tied passing on cash. Across the paired offers, accepting only on pace earned $4,644 more in total than accepting every offer. This sum compares independent three-day windows. A continuous campaign would also carry forward changes in stock and reputation.
+
+**Decision.** Keep the fair terms and the forecast. The next freight experiment should give the same spare truck two competing uses, then compare continuous 60-day dispatch strategies using final cash and both markets’ reputations.

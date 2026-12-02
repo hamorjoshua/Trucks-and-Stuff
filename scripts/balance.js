@@ -1,4 +1,4 @@
-import { LANES, acceptContract, advanceDay, assignTrucks, forecastDay, newGame } from '../src/sim.js';
+import { LANES, acceptContract, contractPallets, advanceDay, assignTrucks, forecastDay, newGame } from '../src/sim.js';
 
 // Keep the opening fleet. Compare parking the spare on day one with moving just that truck.
 function bestLane(state) {
@@ -49,7 +49,7 @@ function simulate(strategy) {
   }
 }
 
-console.table(['Ignore', 'Accept all', 'Fixed spare', 'Move spare'].flatMap(simulate));
+
 
 // Keep the fleet, stock and weather identical for each replay, and stop on the offer's due day.
 function replayFair(opening, offer, accept, moveSpare) {
@@ -59,8 +59,9 @@ function replayFair(opening, offer, accept, moveSpare) {
   return { cash: state.cash, delivered: state.contracts.find(({ id }) => id === offer.id)?.delivered };
 }
 
-function compareFairOffers() {
+function compareFairOffers(seed) {
   let state = newGame(0);
+  if (seed !== undefined) state.seed = seed;
   const offersSeen = new Set();
   const rows = [];
   while (state.day <= 60) {
@@ -71,13 +72,36 @@ function compareFairOffers() {
       const passBypass = replayFair(state, offer, false, true);
       const keep = replayFair(state, offer, true, false);
       const move = replayFair(state, offer, true, true);
-      rows.push({ day: state.day, goal: offer.quantity, extraWithOpeningFleet: keep.delivered,
+      const booked = acceptContract(state, offer.id);
+      const forecast = forecastDay(assignTrucks(booked, 'cedar-lakeside', 1));
+      const projectedExtra = contractPallets(forecast, offer);
+      const onPace = projectedExtra * (offer.dueDay - state.day) >= offer.quantity;
+      rows.push({ day: state.day, goal: offer.quantity, projectedExtra, onPace, extraWithOpeningFleet: keep.delivered,
         extraWithBypass: move.delivered, cashFromMovingAfterAccept: move.cash - keep.cash,
         acceptVsPassOnBypass: move.cash - passBypass.cash, acceptAndMoveVsDoingNothing: move.cash - pass.cash });
     }
     state = advanceDay(state);
   }
-  console.table(rows);
+  return rows;
 }
 
-compareFairOffers();
+if (process.argv.includes('--sweep')) {
+  const groups = new Map();
+  for (let i = 1; i <= 16; i++) {
+    const seed = Math.imul(i, 2654435761) >>> 0;
+    for (const offer of compareFairOffers(seed)) {
+      const group = offer.onPace ? 'Forecast on pace' : 'Forecast below pace';
+      const row = groups.get(group) ?? { group, offers: 0, completed: 0, gainedCash: 0, lostCash: 0, cashVsPassing: 0 };
+      row.offers++;
+      if (offer.extraWithBypass === offer.goal) row.completed++;
+      if (offer.acceptVsPassOnBypass > 0) row.gainedCash++;
+      if (offer.acceptVsPassOnBypass < 0) row.lostCash++;
+      row.cashVsPassing += offer.acceptVsPassOnBypass;
+      groups.set(group, row);
+    }
+  }
+  console.table([...groups.values()]);
+} else {
+  console.table(['Ignore', 'Accept all', 'Fixed spare', 'Move spare'].flatMap(simulate));
+  console.table(compareFairOffers());
+}
