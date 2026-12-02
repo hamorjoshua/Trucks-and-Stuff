@@ -450,7 +450,7 @@ test('Cedar pickup order transfers scarce food independently of the shop and dep
   assert.deepEqual(depotFirst.shop, marketFirst.shop);
 });
 
-test('weekly forecasts match seven live closes across wait, spare and donor plans', () => {
+test('weekly estimates use the public next-day outlook and common normal conditions thereafter', () => {
   const eligible = until(newGame(0), 8);
   const plans = [eligible, signFairhaven(eligible, 'idle'), signFairhaven(eligible, NORTH_FOOD)];
   const weeks = plans.map(plan => {
@@ -459,8 +459,9 @@ test('weekly forecasts match seven live closes across wait, spare and donor plan
     assert.deepEqual(plan, snapshot);
     let live = JSON.parse(JSON.stringify(plan));
     assert.equal(week.length, 7);
-    for (const day of week) {
-      live = advanceDay(live);
+    for (const [index, day] of week.entries()) {
+      live = advanceDay(live, { normalConditions: index > 0 });
+      if (index > 0) assert.equal(day.report.weather, 'clear');
       assert.deepEqual(day.report, live.report);
       assert.equal(day.cash, live.cash);
       assert.deepEqual(day.confidence, Object.fromEntries(Object.keys(live.report.demand)
@@ -477,4 +478,34 @@ test('weekly forecasts match seven live closes across wait, spare and donor plan
   assert.ok(spare.at(-1).confidence.lakeside < wait.at(-1).confidence.lakeside);
   assert.ok(donor.at(-1).confidence.lakeside > spare.at(-1).confidence.lakeside);
   assert.ok(donor.at(-1).confidence.northmarket < spare.at(-1).confidence.northmarket);
+});
+
+test('different hidden futures with the same tomorrow give identical weekly estimates', () => {
+  const today = until(newGame(0), 8);
+  const other = { ...today, seed: 13 };
+  assert.deepEqual(forecastDay(today), forecastDay(other));
+  assert.notDeepEqual(advanceDay(advanceDay(today)).report, advanceDay(advanceDay(other)).report);
+  assert.deepEqual(forecastWeek(today), forecastWeek(other));
+});
+
+test('keeping Northmarket served preserves confidence through day 60', () => {
+  const opening = until(newGame(0), 8);
+  const wait = until(opening, 60);
+  const spare = until(signFairhaven(opening, 'idle'), 60);
+  const donor = until(signFairhaven(opening, NORTH_FOOD), 60);
+  assert.ok(wait.nodes.northmarket.reputation >= 45);
+  assert.ok(spare.nodes.northmarket.reputation >= 45);
+  assert.ok(spare.nodes.northmarket.reputation - donor.nodes.northmarket.reputation >= 30);
+  assert.ok(donor.nodes.lakeside.reputation > spare.nodes.lakeside.reputation);
+});
+
+test('a saved 48-pallet food offer retains the order volume needed to complete it', () => {
+  const state = newGame(0);
+  const offer = state.offers.find(order => order.nodeId === 'northmarket');
+  Object.assign(offer, { quantity: 48, reward: 606, penalty: 312 });
+  const accepted = acceptContract(JSON.parse(JSON.stringify(state)), offer.id);
+  const result = until(assignTrucks(accepted, NORTH_FOOD, 1), offer.dueDay);
+  assert.equal(result.contracts[0].delivered, 48);
+  assert.equal(result.report.contracts, offer.reward);
+  assert.ok(forecastDay(result).demand.northmarket.food < 18);
 });

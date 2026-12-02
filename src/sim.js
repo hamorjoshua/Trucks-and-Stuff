@@ -51,7 +51,7 @@ const PRODUCERS = {
   bayport: { cargo: 'materials', amount: 12, storage: 58 },
 };
 const ORDERS = {
-  northmarket: { food: 18, materials: 15 },
+  northmarket: { food: 15, materials: 15 },
   lakeside: { food: 11, materials: 10 },
 };
 const DEPOT_LIMIT = { food: 67, materials: 88 };
@@ -116,13 +116,18 @@ function event(state, type, title, detail, nodeId, laneId) {
 }
 
 function readyOrders(state) {
+  // Older saves can still have the original 48-pallet Northmarket food booking.
+  // Honor the daily order volume that supported it until the booking settles.
+  const legacyBooking = state.contracts.some(contract => contract.status === 'active'
+    && contract.nodeId === 'northmarket' && contract.cargo === 'food' && contract.quantity === 48);
   const incoming = {};
   for (const market of marketsFor(state)) {
     incoming[market] = cargoCounts();
     const destination = state.nodes[market];
     for (const cargo of CARGO_IDS) {
       if (market === 'fairhaven' && cargo === 'materials') continue;
-      const baseline = market === 'fairhaven' ? 11 : ORDERS[market][cargo];
+      let baseline = market === 'fairhaven' ? 11 : ORDERS[market][cargo];
+      if (legacyBooking && market === 'northmarket' && cargo === 'food') baseline = 18;
       const weekday = (state.day + (market === 'northmarket' ? 0 : 2)) % 7;
       const localCycle = weekday === 6 ? 3 : weekday === 0 ? -2 : 0;
       const loyalCustomers = Math.floor((destination.reputation - 60) / 16);
@@ -135,12 +140,12 @@ function readyOrders(state) {
   return incoming;
 }
 
-function pushSupply(state) {
+function pushSupply(state, normalConditions) {
   for (const [id, plant] of Object.entries(PRODUCERS)) {
     const weatherLoss = (state.weather === 'heatwave' && id === 'cedar')
       || (state.weather === 'port-backlog' && id === 'bayport') ? 8 : 0;
     const node = state.nodes[id];
-    const variation = Math.floor(random(state) * 5) - 2;
+    const variation = normalConditions ? 0 : Math.floor(random(state) * 5) - 2;
     const amount = Math.max(0, Math.min(plant.storage - node.stock[plant.cargo], plant.amount + variation - weatherLoss));
     state.report.produced[plant.cargo] += amount;
     node.stock[plant.cargo] += amount;
@@ -353,13 +358,13 @@ function closeDay(state, depotFoodLossFactor) {
   state.history = [...state.report.events, ...state.history].slice(0, 64);
 }
 
-export function advanceDay(previous, { depotFoodLossFactor = 1 } = {}) {
+export function advanceDay(previous, { depotFoodLossFactor = 1, normalConditions = false } = {}) {
   if (!Number.isFinite(depotFoodLossFactor) || depotFoodLossFactor < 0 || depotFoodLossFactor > 1) {
     throw new RangeError('Depot food loss factor must be a number between 0 and 1.');
   }
   const state = structuredClone(previous);
   state.day++;
-  state.weather = weatherForDay(state);
+  state.weather = normalConditions ? 'clear' : weatherForDay(state);
   const inService = Math.min(state.serviceDue, state.trucks);
   state.report = {
     day: state.day, weather: state.weather, inService, shipments: [], shortage: [], events: [],
@@ -377,7 +382,7 @@ export function advanceDay(previous, { depotFoodLossFactor = 1 } = {}) {
     if (contract.kind === 'surplus') market[contract.cargo] += contract.quantity - contract.delivered;
     if (contract.kind === 'rush') market[contract.cargo] = Math.max(market[contract.cargo], contract.quantity);
   }
-  pushSupply(state);
+  pushSupply(state, normalConditions);
   dispatch(state, order);
   settleMarkets(state);
   settleContracts(state);
@@ -446,7 +451,7 @@ export function acceptContract(state, offerId) {
 export function forecastWeek(state) {
   const days = [];
   for (let i = 0; i < 7; i++) {
-    state = advanceDay(state);
+    state = advanceDay(state, { normalConditions: i > 0 });
     days.push({ report: state.report, cash: state.cash,
       confidence: Object.fromEntries(marketsFor(state).map(id => [id, state.nodes[id].reputation])) });
   }

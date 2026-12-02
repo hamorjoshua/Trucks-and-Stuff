@@ -22,7 +22,7 @@ The production build works offline after its first full load. On a supported pho
 - **Contracts** let you commit freight to a customer by a deadline. Check the reward, penalty, and delivery outlook before accepting.
 - **Logbook** records disruptions, deliveries, and contract outcomes. The daily accounts show how delivery revenue, fuel, depot and maintenance costs, and contracts add up to profit.
 
-On the opening day Northmarket needs 18 fresh-food pallets and receives 10 in heavy rain. One truck is available to assign. It can reinforce Northmarket or open a direct food route from Cedar Farms to Lakeside. How much either option helps depends on supply, maintenance, and demand.
+On the opening day Northmarket needs 15 fresh-food pallets and receives 10 in heavy rain. One truck is available to assign. It can reinforce Northmarket or open a direct food route from Cedar Farms to Lakeside. How much either option helps depends on supply, maintenance, and demand.
 
 At 1×, an operating day passes every 18 seconds. Select **1×**, **4×**, or **10×**, pause and resume at the chosen speed, or step through one day at a time. Choose **Watch network** to keep freight and daily reports in view.
 
@@ -32,7 +32,7 @@ Run `npm run balance` for a 60-day comparison from the same opening, with nine t
 
 ## Open the Fairhaven route
 
-From operating day 8, Fairhaven Foods offers a permanent route under **Contracts**. Opening it costs $4,200 and assigns one existing truck. Choose an idle truck or move one from a named lane. Compare seven operating days of deliveries, farm pickups, spoilage, shop visits, confidence and closing cash with waiting. Expand either daily forecast to follow the week.
+From operating day 8, Fairhaven Foods offers a permanent route under **Contracts**. Opening it costs $4,200 and assigns one existing truck. Choose an idle truck or move one from a named lane. Compare seven operating days of deliveries, farm pickups, spoilage, shop visits, confidence and closing cash with waiting. Tomorrow uses the dispatch forecast. Days two through seven assume clear roads and average supplier output in both plans. Later weather and production can change deliveries, confidence, cash and service dates.
 
 Under **Contracts**, choose which lane releases a truck when maintenance exceeds the idle fleet. Spares cover visits first. If the selected lane has too few trucks, the longest remaining routes supply the rest (ties follow lane ID alphabetically). Striped lanes on the map identify affected departures. The map caption names each shop truck by lane and assignment number.
 

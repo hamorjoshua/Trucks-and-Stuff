@@ -493,6 +493,7 @@ function weekSummary(current, proposed, signing) {
     ${row('Closing cash', plans.map(days => dollars(days.at(-1).cash)))}</tbody></table></div>`;
 }
 
+const weekAssumptions = 'Tomorrow uses the dispatch forecast. The following six days assume clear roads and average supplier output. Weather and freight volumes can shift deliveries, confidence and shop dates.';
 function dailyForecast(days, title) {
   return `<details class="week-detail"><summary>${title}</summary>
     ${days.map(({ report, confidence }) => `<p><strong>Day ${report.day}</strong> · ${shopText(report.shop)}<br>
@@ -533,9 +534,9 @@ function fairhavenOffer() {
     <p>Shop visits use spare trucks first, then trucks from your chosen lane. Additional visits use the longest staffed routes first, with food before materials on equal-length routes.</p>
     ${plan.nodes.fairhaven ? `<label>First pickup at Cedar <select id="cedar-first">${options(CEDAR_ORDER.map(id => [id, NODE_NAMES[LANE_NAMES[id].to].name]), plan.cedarFirst)}</select></label>
     <p>Cedar normally packs about 31 pallets a day and produces less in heatwaves. Remaining food loads in this order · ${CEDAR_ORDER.filter(id => id !== plan.cedarFirst).map(id => NODE_NAMES[LANE_NAMES[id].to].name).join(' → ')}.</p>` : ''}
-    ${available ? `${weekSummary(current, proposed, signing)}
+    ${available ? `<p>${weekAssumptions}</p>${weekSummary(current, proposed, signing)}
     <p><strong>${signing ? 'If you wait' : 'Current shop schedule'}</strong><br>${serviceSchedule(current)}</p>
-    <p><strong>${signing ? 'If you sign' : 'Proposed shop schedule'}</strong><br>${serviceSchedule(proposed)}</p>
+    <p><strong>${signing ? 'If you sign' : 'Estimated shop schedule'}</strong><br>${serviceSchedule(proposed)}</p>
     ${dailyForecast(current, signing ? 'Daily forecast if you wait' : 'Daily forecast with current policy')}
     ${dailyForecast(proposed, signing ? 'Daily forecast if you sign' : 'Daily forecast with proposed policy')}` : '<p>More cash is needed to open this route.</p>'}
     ${offerOpen ? `<details class="week-detail"><summary>Recent market service</summary>${marketHistory()}</details>` : ''}
@@ -603,6 +604,7 @@ function activeView() {
   if (tab === 'logbook') return `${dailyAccounts()}<section class="panel fleet-body"><h2>Recent market service</h2>${marketHistory() || '<p>Service records begin with the next operating day.</p>'}
     ${(state.dispatchHistory ?? []).slice().reverse().map(day => `<details class="week-detail"><summary>Day ${day.day} · ${shopText(day.shop)}</summary>
       ${Object.entries(day.lanes).map(([id, run]) => `<p>${laneName(id)} · ${laneResult(id, run)}</p>`).join('')}</details>`).join('')}
+    <p>${weekAssumptions}</p>
     ${dailyForecast(forecastWeek(state), 'Next seven days · deliveries, confidence and service')}</section>${logPanel(true)}`;
   const lane = LANE_NAMES[laneId];
   const forecast = forecastDay(state);
