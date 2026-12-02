@@ -27,3 +27,24 @@ On the opening day Northmarket needs 18 fresh-food pallets and receives 10 in he
 At 1×, an operating day passes every 18 seconds. Select **1×**, **4×**, or **10×**, pause and resume at the chosen speed, or step through one day at a time. Choose **Watch network** to keep freight and daily reports in view.
 
 **Away work** has a separate switch. It moves up to two pallets per assigned truck on each supplier-to-depot lane every five minutes away, within available supplier inventory and depot space. It credits at most eight hours per absence and carries partial batches between absences. The return report shows what reached Crossroads. Live operations resume on return, with the operating day, customer deliveries, contract deadlines, and daily accounts held at their last live values. A new game starts with away work on, and an older paused save starts with it off.
+
+Run `npm run balance` for a 60-day comparison from the same opening, with nine trucks throughout. Compare doing nothing, accepting every contract, assigning the spare once, or moving it each day. Both dispatch strategies use the in-game forecast to maximize the next day’s fill rate and break ties on profit. The report samples cash, each market’s reputation, average fill rate and contract outcomes.
+
+## Lakeside fair contract experiment
+
+The first fair offer appears on day 4. The fair wants 16 food pallets above Lakeside’s regular food orders in three days. Each day’s regular food customers are served first. Surplus freight earns the normal rate, with a $382 completion bonus or a $360 fee for missing the deadline. The contract card forecasts qualifying pallets under the current assignments and with a spare on the Cedar Farms bypass. Use “Review route” to change the assignment. Existing offers and contracts in older saves retain their original terms.
+
+The second table in `npm run balance` independently replays each eligible fair offer on an unattended 60-day timeline. Each offer has four runs from the same day, combining accept or pass with keeping the spare parked or assigning it to Cedar–Lakeside. Cash comparisons end on that offer’s deadline and include freight, fuel, service and settlement.
+
+The opening assignments missed all nine offers. With the spare on the bypass, six completed. On day 4, accepting earned $705 more than passing with that same assignment. On days 10, 28 and 40, passing earned $106, $58 and $59 more. At the day 4 offer, the next-day forecast shows 3 extra pallets on the opening assignments and 15 using the bypass. On day 10 it shows zero under both plans.
+
+Run `npm run balance:sweep` to replay 16 different weather and supply sequences after the opening day. Each sequence contributes nine eligible fair offers. The comparison assigns the same spare truck to the bypass in both runs and holds that assignment to the deadline. “On pace” means the visible next-day surplus forecast meets the average daily requirement when the offer opens.
+
+| Bypass forecast at opening | Offers | Completed if accepted | More cash than passing | Less cash than passing |
+| --- | ---: | ---: | ---: | ---: |
+| On pace | 93 | 88 | 90 | 2 |
+| Below pace | 51 | 0 | 1 | 50 |
+
+One on-pace offer tied passing on cash. Across the paired offers, accepting only on pace earned $4,644 more in total than accepting every offer. This sum compares independent three-day windows. A continuous campaign would also carry forward changes in stock and reputation.
+
+**Decision.** Keep the fair terms and the forecast. The next freight experiment should give the same spare truck two competing uses, then compare continuous 60-day dispatch strategies using final cash and both markets’ reputations.

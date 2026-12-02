@@ -184,29 +184,38 @@ function dispatch(state, order) {
   state.odometer %= SHOP_INTERVAL;
 }
 
-function settleMarkets(state, order) {
+function settleMarkets(state) {
   let requestedTotal = 0;
+  let filledTotal = 0;
   for (const market of MARKETS) {
     const requested = state.nodes[market].demand;
-    const reputation = state.nodes[market].reputation;
     const delivered = state.report.marketDeliveries[market];
     const total = requested.food + requested.materials;
-    requestedTotal += total;
-    const percent = (delivered.food + delivered.materials) / total;
-    state.nodes[market].reputation = clamp(reputation + (percent === 1 ? 3 : percent < 0.85 ? -2 : 0), 10, 100);
-
+    let filled = 0;
     for (const cargo of CARGO_IDS) {
-      if (order[market][cargo] === 0) continue;
-      state.report.shortage.push({ nodeId: market, cargo, quantity: order[market][cargo] });
+      filled += Math.min(requested[cargo], delivered[cargo]);
+      const missing = requested[cargo] - delivered[cargo];
+      if (missing > 0) state.report.shortage.push({ nodeId: market, cargo, quantity: missing });
     }
+    const reputation = state.nodes[market].reputation;
+    const percent = filled / total;
+    state.nodes[market].reputation = clamp(reputation + (percent === 1 ? 3 : percent < 0.85 ? -2 : 0), 10, 100);
+    requestedTotal += total;
+    filledTotal += filled;
   }
-  state.report.fillRate = Math.round((state.report.delivered.food + state.report.delivered.materials) / requestedTotal * 100);
+  state.report.fillRate = Math.round(filledTotal / requestedTotal * 100);
+}
+
+export function contractPallets(report, contract) {
+  const shipped = report.marketDeliveries[contract.nodeId][contract.cargo];
+  if (contract.kind !== 'surplus') return shipped;
+  return Math.max(0, shipped - report.demand[contract.nodeId][contract.cargo]);
 }
 
 function settleContracts(state) {
   for (const contract of state.contracts) {
     if (contract.status !== 'active') continue;
-    const quantity = state.report.marketDeliveries[contract.nodeId][contract.cargo];
+    const quantity = contractPallets(state.report, contract);
     contract.delivered = Math.min(contract.quantity, contract.delivered + quantity);
     const client = nodeName(contract.nodeId);
     if (contract.delivered === contract.quantity) {
@@ -232,10 +241,11 @@ function refreshOffers(state) {
   const proposals = state.day % 2 === 1 ? [['northmarket', 'food'], ['lakeside', 'materials']] : [['northmarket', 'materials'], ['lakeside', 'food']];
   for (const [nodeId, cargo] of proposals) {
     if (state.contracts.some((offer) => offer.status === 'active' && offer.nodeId === nodeId && offer.cargo === cargo)) continue;
-    const quantity = ORDERS[nodeId][cargo] * 3 - (nodeId === 'northmarket' ? 6 : 4);
+    const surplus = nodeId === 'lakeside' && cargo === 'food';
+    const quantity = surplus ? 16 : ORDERS[nodeId][cargo] * 3 - (nodeId === 'northmarket' ? 6 : 4);
     state.offers.push({
-      id: `day-${state.day}-${nodeId}-${cargo}`, nodeId, cargo, quantity,
-      reward: 270 + quantity * 7, penalty: 120 + quantity * 4,
+      id: `day-${state.day}-${nodeId}-${cargo}`, nodeId, cargo, quantity, kind: surplus ? 'surplus' : 'standard',
+      reward: 270 + quantity * 7, penalty: surplus ? 360 : 120 + quantity * 4,
       dueDay: state.day + 3, expiresDay: state.day + 1, delivered: 0, status: 'open',
     });
   }
@@ -289,9 +299,14 @@ export function advanceDay(previous) {
   };
   const order = readyOrders(state);
   state.report.demand = structuredClone(order);
+  for (const contract of state.contracts) {
+    if (contract.status === 'active' && contract.kind === 'surplus') {
+      order[contract.nodeId][contract.cargo] += contract.quantity - contract.delivered;
+    }
+  }
   pushSupply(state);
   dispatch(state, order);
-  settleMarkets(state, order);
+  settleMarkets(state);
   settleContracts(state);
   refreshOffers(state);
   closeDay(state);
