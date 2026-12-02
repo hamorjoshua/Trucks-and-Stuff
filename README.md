@@ -104,7 +104,7 @@ With forecast booking, staged loads used the dock on all 59 measured days and ca
 
 ## Is refrigerated storage worth the first $2,450?
 
-**Buy the tenth truck first for cash and special orders.** The loading dock had the fewest missed regular pallets on average under both dispatch rules. Refrigeration cut spoilage, but even a store that preserved every depot pallet finished behind the truck on cash in every seed. Keep refrigeration as a simulation experiment. The next capital decision to test is when to add the loading dock to a ten-truck fleet.
+**Buy the tenth truck first for cash and special orders.** The loading dock had the fewest missed regular pallets on average under both dispatch rules. Refrigeration cut spoilage, but even a store that preserved every depot pallet finished behind the truck on cash in every seed. Keep refrigeration as a simulation experiment. The ten-truck comparison below tests when to buy the dock as a second investment.
 
 Run `npm run balance:sweep` for the matched 16-seed results below, or `npm run balance` for the opening seed. Each run takes the same day-one state and sets cash to exactly $2,450 (the normal opening has $3,012). Holding cash keeps the money. Each purchase spends it all immediately, with no later purchases. The truck and dock use their Fleet purchase rules. The nine-truck cold store halves the food spoilage rate at Crossroads after daily deliveries, from 8% to 4% in ordinary weather and 21% to 10.5% in heatwaves. Food loss rounds down to whole pallets. A second store prevents all depot spoilage as a best case for preservation. Both experimental stores have zero running cost. Supplier storage and truck payloads follow their usual rules.
 
@@ -124,3 +124,24 @@ The first dispatch rule uses the bridge and fair lanes from the preceding experi
 | | Lossless store | $47,736 | 2,798.4 | 410.8 | 0 | 158 / 204 |
 
 With the original routes, the cold store recorded 60.8 fewer spoiled pallets at the depot than holding cash. It left 21.9 fewer regular pallets unfilled than the truck. The loading dock left 37.3 fewer than the truck. Allowing Northmarket food dispatch raised the truck’s mean cash by $1,485 and reduced its missed regular deliveries by 20.4 pallets. Under that rule the truck also served the most regular freight. The dock still left 10.1 fewer pallets unfilled on average, across a smaller volume of customer orders. These results cover the specified routes, eight fixed assignments, and one opening investment.
+
+## Should a ten-truck fleet add the dock?
+
+**Keep the $2,450 for cash and special orders through day 60.** Buying the dock as soon as it was affordable finished ahead of holding cash in 3 of 16 seeds under each routing rule. It did increase regular deliveries overall. Across both rules, Northmarket gained regular pallets and Lakeside lost them on average.
+
+The last tables in `npm run balance:sweep` replay the same 16 weather and supply sequences. Use `npm run balance` for the opening seed. Start with exactly $2,450 and buy truck ten on day 1. The fleet then earns every dollar toward the dock. Before booking or dispatching, each policy either holds cash through day 60, buys at the first affordable close, or waits six additional days (one special-order cycle) and buys when affordable. Each purchase uses the Fleet shop. The benchmark checks that the operators reached the same state at first affordability and had identical cash histories up to the purchase charge. All three policies use the same eight fixed truck assignments, forecast-based bookings and daily profit-based dispatch as in the preceding experiment.
+
+| Routes available to spare trucks | Dock timing | Mean closing cash | Seeds ahead of hold | Northmarket regular pallets | Lakeside regular pallets | Regular pallets missed | Special orders completed / booked | Both orders completed / pairs booked |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Bridge and fair | Hold cash | $51,788 | — | 1,474.4 | 1,330.4 | 424.8 | 278 / 280 | 135 / 136 |
+| | First affordable (day 5) | $50,699 | 3 / 16 | 1,655.6 | 1,260.4 | 411.4 | 246 / 261 | 103 / 117 |
+| | Wait until day 11 | $49,865 | 0 / 16 | 1,623.6 | 1,291.2 | 384.6 | 238 / 256 | 97 / 112 |
+| Add Northmarket food | Hold cash | $53,274 | — | 1,591.8 | 1,335.8 | 404.4 | 264 / 271 | 122 / 127 |
+| | First affordable (day 4–5) | $51,834 | 3 / 16 | 1,787.0 | 1,204.5 | 418.9 | 221 / 247 | 86 / 103 |
+| | Wait until day 10–11 | $51,100 | 1 / 16 | 1,759.6 | 1,229.6 | 412.6 | 213 / 244 | 84 / 100 |
+
+Pallets are campaign means over days 2–60. Regular service counts each market and cargo up to its daily regular demand. Reputation can change the volume of demand. The final two columns total the settlements over all 16 campaigns. Each booking decision uses the forecast in that campaign, so the number booked can change after the purchase.
+
+**Payback timing.** Payback is the first close on or after purchase when cash catches up to the matching ten-truck fleet holding cash. Lasting payback requires cash to stay at least level through day 60. With the original routes, the three immediate purchases that recovered their cost did so on days 45–60 (median 56). No delayed purchase paid back on those routes. With Northmarket food available, three immediate purchases first paid back on days 52–57 (median 55). One delayed purchase first paid back on day 52 and stayed ahead from day 55. Later horizons remain unmeasured.
+
+**Next dispatch experiment.** Keep the price and truck count fixed. When the forecast shows a Lakeside shortage, try giving its short cargo first dispatch using the existing lane-priority control. Compare that policy against ordinary dispatch with and without the dock. Track both markets, cash and completed contract pairs to see whether recovering Lakeside service costs Northmarket more than it gains.
