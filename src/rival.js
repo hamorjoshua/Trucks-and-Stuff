@@ -23,8 +23,25 @@ export function splitOrders(state, orders) {
       state.report.withheld[market] += booked;
     }
   }
-  const capacity = { rain: 20, 'fuel-spike': 17 }[state.weather] ?? 24;
-  state.report.rival = { capacity, routes, specials: [] };
+  const history = state.tidewayLoads ?? [];
+  const previous = state.tidewayBase ?? 24;
+  const avg = history.reduce((n, day) => n + day.carried, 0) / 5;
+  let base = previous;
+  if (previous < 36 && avg >= (previous === 24 ? 10 : 20)) base += 6;
+  else if (previous > 24 && avg < (previous === 36 ? 16 : 6)) base -= 6;
+  if (base !== previous) {
+    const totals = {};
+    for (const day of history) {
+      for (const [market, pallets] of Object.entries(day.byMarket ?? {})) totals[market] = (totals[market] ?? 0) + pallets;
+    }
+    const leading = Object.entries(totals).sort((a, b) => b[1] - a[1])[0];
+    const source = leading?.[1] ? ` Largest account: ${leading[0]} (${leading[1]} pallets).` : '';
+    state.report.events.push({ day: state.day, type: 'contract', title: `Tideway ${base > previous ? 'adds' : 'releases'} six daily spaces`,
+      detail: `${avg.toFixed(1)} regular pallets carried per day across the last five operating days.${source} Fleet capacity ${previous} → ${base}.${previous === 24 ? ' It now bids for Lakeside beams, covers depot food closures via Cedar, and reserves spaces to bid at Westbank.' : base === 24 ? ' Lakeside beam bids, bypass coverage and Westbank sample priority end.' : ''}` });
+  }
+  state.tidewayBase = base;
+  const capacity = state.weather === 'rain' ? base - 4 : state.weather === 'fuel-spike' ? Math.floor(base / 1.35) : base;
+  state.report.rival = { capacity, base, trend: base - (history[0]?.base ?? 24), average: avg, routes, specials: [] };
 }
 
 export function dispatchRival(state, incidents) {
@@ -33,8 +50,8 @@ export function dispatchRival(state, incidents) {
   let room = rival.capacity;
   let dock = incidents.some(d => d.limit) ? 12 : Infinity;
   const supply = {
-    food: 24 - (state.weather === 'heatwave' ? 8 : 0) - (incidents.some(d => d.supplier === 'cedar') ? 8 : 0),
-    materials: 24 - (state.weather === 'port-backlog' ? 8 : 0) - (incidents.some(d => ['steelworks', 'bayport'].includes(d.supplier)) ? 8 : 0),
+    food: rival.base - (state.weather === 'heatwave' ? 8 : 0) - (incidents.some(d => d.supplier === 'cedar') ? 8 : 0),
+    materials: rival.base - (state.weather === 'port-backlog' ? 8 : 0) - (incidents.some(d => ['steelworks', 'bayport'].includes(d.supplier)) ? 8 : 0),
   };
   function load(lane, cargo, amount, whole = false) {
     if (incidents.some(d => d.lane === lane)) return { delivered: 0, reason: 'road closed' };
@@ -76,8 +93,29 @@ export function dispatchRival(state, incidents) {
   const targets = Object.keys(state.report.demand).sort((a, b) =>
     state.nodes[a].reputation - state.nodes[b].reputation || a.localeCompare(b));
   for (const market of targets) {
+    if (market === 'lakeside' && rival.base < 30) continue;
     const beam = state.report.beams[market];
     if (beam && beam.delivered < beam.ordered && bid(market, 'steelworks-' + market, 'materials', 8, 'steel beam')) beam.rival = 1;
+  }
+  function westbankRun() {
+    if (!state.growth?.offers.westbank || state.nodes.westbank) return;
+    const growth = state.growth;
+    const signed = Boolean(growth.tidewayFirst);
+    const ordered = signed ? 8 : 4;
+    rival.westbank = { signed, ordered, ...load('crossroads-westbank-materials', 'materials', ordered) };
+    if (!signed && rival.westbank.delivered === ordered && ++growth.samples === 3) {
+      growth.tidewayFirst = state.day;
+      state.report.events.push({ day: state.day, type: 'contract', title: 'Tideway signs Westbank first',
+        detail: 'Three full four-pallet samples earned eight daily materials pallets. You can still open the lane, serve the remaining orders and bid for trials.' });
+    }
+  }
+  // A satellite route reserves sample space ahead of regular work once Tideway expands.
+  if (rival.base >= 30 && !state.growth?.tidewayFirst) westbankRun();
+  // The expanded fleet can supply Lakeside food directly when the depot bridge closes.
+  for (const route of rival.routes) {
+    if (rival.base >= 30 && route.lane === 'crossroads-lakeside-food' && incidents.some(i => i.lane === route.lane)) {
+      route.lane = 'cedar-lakeside';
+    }
   }
   for (const market of targets) {
     for (const route of rival.routes.filter(r => r.market === market && r.booked)) {
@@ -89,18 +127,14 @@ export function dispatchRival(state, incidents) {
       }
     }
   }
-  // Before the player opens Westbank, it asks Tideway for samples from spare capacity.
-  if (state.growth?.offers.westbank && !state.nodes.westbank) {
-    const growth = state.growth;
-    const signed = Boolean(growth.tidewayFirst);
-    const ordered = signed ? 8 : 4;
-    rival.westbank = { signed, ordered, ...load('crossroads-westbank-materials', 'materials', ordered) };
-    if (!signed && rival.westbank.delivered === ordered && ++growth.samples === 3) {
-      growth.tidewayFirst = state.day;
-      state.report.events.push({ day: state.day, type: 'contract', title: 'Tideway signs Westbank first',
-        detail: 'Three full four-pallet samples earned eight daily materials pallets. You can still open the lane, serve the remaining orders and bid for trials.' });
-    }
-  }
+  if (!rival.westbank) westbankRun();
+  const missed = rival.routes.filter(r => r.booked > r.delivered).map(r => r.market);
+  if (rival.westbank?.signed && rival.westbank.delivered < rival.westbank.ordered) missed.push('westbank');
+  const byMarket = {};
+  for (const route of rival.routes) byMarket[route.market] = (byMarket[route.market] ?? 0) + route.delivered;
+  if (rival.westbank?.signed) byMarket.westbank = rival.westbank.delivered;
+  const carried = Object.values(byMarket).reduce((sum, pallets) => sum + pallets, 0);
+  state.tidewayLoads = [...(state.tidewayLoads ?? []).slice(-4), { carried, byMarket, base: rival.base, missed: [...new Set(missed)] }];
   rival.used = rival.capacity - room;
   for (const route of rival.routes) route.closed = incidents.some(d => d.lane === route.lane);
 }
@@ -118,7 +152,14 @@ export function reviewShares(state, name) {
     account.misses = fill < player * 0.75 ? account.misses + 1 : 0;
     account.full = fill >= player && r.trial ? account.full + 1 : 0;
     account.opening = Boolean(account.full && (account.opening || r.delivered < r.booked));
-    const loseAfter = state.nodes[market].reputation <= 60 ? 3 : 5;
+    const wary = state.tidewayLoads.slice(-3).filter(day => day.missed.some(id => id !== market)).length >= 2;
+    const normal = state.nodes[market].reputation <= 60 ? 3 : 5;
+    const loseAfter = normal + (wary ? 3 : 0);
+    r.wary = wary;
+    if (wary && account.misses === normal && !r.closed && r.delivered === r.booked && player - r.trial > 3) {
+      state.report.events.push({ day: state.day, type: 'contract', nodeId: market, title: name(market) + ' defers a transfer',
+        detail: `Tideway missed other markets on at least two of three days. The customer now requires ${loseAfter} short ${cargo} days to transfer freight.` });
+    }
     const winAfter = account.opening ? 3 : 5;
     let change = 0, why;
     if (account.misses >= loseAfter && !r.closed && r.delivered === r.booked) {

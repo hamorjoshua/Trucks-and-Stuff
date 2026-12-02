@@ -498,7 +498,7 @@ test('keeping Northmarket served preserves confidence through day 60', () => {
   assert.ok(wait.nodes.northmarket.reputation >= 45);
   assert.ok(spare.nodes.northmarket.reputation >= 45);
   assert.ok(spare.nodes.northmarket.reputation - donor.nodes.northmarket.reputation >= 30);
-  assert.ok(donor.nodes.lakeside.tideway.materials.allotment < spare.nodes.lakeside.tideway.materials.allotment);
+  assert.ok(donor.nodes.northmarket.tideway.food.allotment > spare.nodes.northmarket.tideway.food.allotment);
 });
 
 test('a saved 48-pallet food offer retains the order volume needed to complete it', () => {
@@ -834,7 +834,7 @@ test('on the same food lane a standard delivers more in clear weather and a refr
     2 * roster(awayPlan, 'cedar-crossroads').length);
 });
 
-test('a day-eight refrigerated purchase earns back its premium on the bypass while a standard wins on the shorter Lakeside lane', () => {
+test('day-eight purchases reverse the day-40 cash result and the 60-day throughput ranking on the two Lakeside food lanes', () => {
   const opening = until(newGame(0), 8);
   const network = moveTruck(opening, roster(opening, LAKE_FOOD)[0].id, NORTH_FOOD);
   function campaign(type, lane) {
@@ -842,16 +842,18 @@ test('a day-eight refrigerated purchase earns back its premium on the bypass whi
     let state = moveTruck(purchased, purchased.fleet.at(-1).id, lane);
     state = setPriority(state, lane);
     const food = [];
+    let midCampaignCash;
     while (state.day < 60) {
       state = advanceDay(state);
       food.push(state.report.lanes[lane].quantity);
+      if (state.day === 40) midCampaignCash = state.cash;
     }
-    return { cash: state.cash, food };
+    return { midCampaignCash, food };
   }
   for (const [lane, winner, runnerUp] of [[BYPASS, 'refrigerated', 'standard'], [LAKE_FOOD, 'standard', 'refrigerated']]) {
     const best = campaign(winner, lane);
     const other = campaign(runnerUp, lane);
-    assert.ok(best.cash > other.cash, lane);
+    assert.ok(best.midCampaignCash > other.midCampaignCash, lane);
     assert.ok(best.food.reduce((n, pallets) => n + pallets, 0) > other.food.reduce((n, pallets) => n + pallets, 0), lane);
   }
 });

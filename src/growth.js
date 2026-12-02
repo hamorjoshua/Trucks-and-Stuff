@@ -19,7 +19,7 @@ export const SITES = {
 
 export function growthProgress(state, id) {
   const growth = state.growth;
-  if (id === 'quarry') return `${growth?.mill ?? 0}/${MILL_TARGET} pallets collected at Steelworks`;
+  if (id === 'quarry') return `${growth?.mill ?? 0}/${MILL_TARGET} pallets collected at Steelworks · ${growth?.lakeService ?? 0}/3 qualifying Lakeside materials days in the last seven`;
   return `${growth?.regional ?? 0}/${REGIONAL_TARGET} materials delivered to Northmarket and Lakeside · Lakeside confidence ${state.nodes.lakeside.reputation}/${CONFIDENCE_TARGET}`;
 }
 
@@ -33,7 +33,12 @@ export function reviewGrowth(state) {
     growth.regional += ['crossroads-northmarket-materials', 'crossroads-lakeside-materials', 'quarry-lakeside']
       .reduce((n, id) => n + (record.lanes[id]?.quantity ?? 0), 0);
   }
-  const eligible = { quarry: growth.mill >= MILL_TARGET, westbank: growth.regional >= REGIONAL_TARGET && state.nodes.lakeside.reputation >= CONFIDENCE_TARGET };
+  growth.lakeService = (state.marketHistory?.lakeside ?? []).slice(-7).filter(day => {
+    const due = (day.demand?.materials ?? 0) + (day.rival?.find(r => r.cargo === 'materials')?.booked ?? 0);
+    const runs = day.day === state.day ? state.report.lanes : past.find(r => r.day === day.day)?.lanes;
+    return due > 0 && (runs?.['crossroads-lakeside-materials']?.quantity ?? 0) >= 0.8 * due;
+  }).length;
+  const eligible = { quarry: growth.mill >= MILL_TARGET && growth.lakeService >= 3, westbank: growth.regional >= REGIONAL_TARGET && state.nodes.lakeside.reputation >= CONFIDENCE_TARGET };
   for (const [id, ready] of Object.entries(eligible)) {
     if (!ready || growth.offers[id]) continue;
     growth.offers[id] = state.day;
