@@ -58,7 +58,15 @@ From day 10, the map and Logbook announce incidents one or two operating days be
 
 A materials strike at either Bayport or Steelworks shifts pickup capacity to the other supplier. During Cedar harvest shortages, Contracts offers one wholesale food lot per day for Crossroads and previews the cash and deliveries with or without it. Crossroads crew shortages limit outbound loads. Away work advances neither notice periods nor disruptions.
 
-After the first two weeks, regional orders follow a six-week seasonal cycle. At 82 confidence a market expands its standing food order. At 25 or lower it issues a warning. Three consecutive operating days below 85% service while at risk suspend regular orders for six days. Adequate service resets the count. Booked freight can still move. Logbook records the lost volume and the date ordering resumes.
+After the first two weeks, regional orders follow a six-week seasonal cycle. At 82 confidence a market expands its standing food order. From day 16, customers can move regular freight to Tideway, a second carrier operating on the same roads. Previously agreed suspensions in older saves finish on their posted date.
+
+## Competing with Tideway
+
+Each market reviews food and materials separately. Below 75% service for five consecutive days (three at 60 confidence or less), up to six daily pallets move to Tideway if its route is open and it filled its existing allocation of that cargo. Customers keep at least three pallets with the player when demand allows. The standing allocation persists through seasonal demand changes.
+
+To win business back, select the market’s lane and bid for a trial. The customer puts up to three extra pallets a day on your trucks. Fill the whole allocation for five consecutive days to reclaim up to six daily pallets. Three days suffice if Tideway misses its own allocation during that streak. The bid preview shows tomorrow’s requested and deliverable quantities. Away work freezes the competition clock.
+
+Tideway buys its own freight. It has 24 pallet spaces daily (20 in rain and 17 on its fixed fuel budget during a fuel spike). Heat and supplier stoppages reduce its available food or materials, a Crossroads crew shortage limits its depot loading, and a closed lane carries nothing. It reserves space for at most one special, then serves its lowest-confidence markets first, alphabetically on ties, food before materials. Deadline rescue jobs precede expired crew and fair offers, then unfilled beams. Winning a special costs the player one confidence point, once per streak of beam wins at the same market. Map labels show the order split and recent direction. Open Tideway’s dispatch detail for its loads and shortfalls.
 
 Run `node scripts/changing-network.js` for a matched 60-day campaign or supply a numeric seed. The comparison holds fleet size, Fairhaven signing, weather and incident draws constant. It reports actual deliveries, orders, cash and withheld business for the early plan, replanning, and the highest-delivery fixed plan among the configurations replayed in hindsight.
 
