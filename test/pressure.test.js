@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advanceDay, newGame, signFairhaven, openSite, moveTruck, roster, forecastDay, catchUp, OFFLINE_LIMIT } from '../src/sim.js';
+import { advanceDay, forecastWeek, buyTruck, newGame, signFairhaven, openSite, moveTruck, roster, forecastDay, catchUp, OFFLINE_LIMIT } from '../src/sim.js';
 import { overhaulTruck, wearKm } from '../src/upkeep.js';
 
 function until(state, day) {
@@ -50,7 +50,7 @@ test('workshop timing reverses the seven-day cash result for the same working tr
     state = until(state, day);
     const plan = overhaulTruck(state, 5);
     assert.equal(plan.cash, state.cash - 900);
-    assert.deepEqual(advanceDay(plan).report, forecastDay(plan));
+    assert.deepEqual(advanceDay(plan).report.shipments, forecastDay(plan).shipments);
     const next = advanceDay(plan);
     assert.ok(next.report.shop.some(t => t.id === 5 && t.job === 'overhaul'));
     assert.equal(wearKm(next.fleet.find(t => t.id === 5)), 0);
@@ -120,4 +120,45 @@ test('an expanded carrier can bid at the Lakeside beam site that its original fl
   assert.ok(original.beams.lakeside.ordered);
   assert.equal(original.beams.lakeside.rival, undefined);
   assert.equal(expanded.beams.lakeside.rival, 1);
+});
+
+test('forecast odds are blind to live breakdown rolls, but known repairs appear on their booked days', () => {
+  const state = newGame(0);
+  const truck = roster(state, 'crossroads-northmarket-food')[0];
+  truck.wear = 7100;
+  state.priority = 'crossroads-northmarket-food';
+  state.serviceDue = 0;
+  state.nodes.crossroads.stock.food = 50;
+  const fail = { ...state, breakdownSeed: 0 };
+  const pass = { ...state, breakdownSeed: 1000 };
+  const before = structuredClone(fail);
+  const forecast = forecastDay(fail);
+  assert.equal(forecast.breakdownRisks[truck.id], 0.35);
+  assert.deepEqual(forecast, forecastDay(pass));
+  const week = forecastWeek(fail);
+  assert.deepEqual(week, forecastWeek(pass));
+  assert.deepEqual(fail, before);
+  assert.ok(Math.abs(week[0].breakdownRisks[truck.id] - 0.35) < 1e-9);
+  assert.ok(week.every(day => day.shop.every(t => t.job !== 'breakdown repair')));
+  const broken = advanceDay(fail), safe = advanceDay(pass);
+  assert.equal(broken.fleet.find(t => t.id === truck.id).shopDays, 2);
+  assert.ok(!safe.fleet.find(t => t.id === truck.id).shopDays);
+  assert.equal(forecast.service - safe.report.service, Math.round(0.35 * 1350));
+  assert.deepEqual(broken.report.shipments, safe.report.shipments);
+  const booked = forecastWeek(broken).map(day => day.shop.filter(t => t.id === truck.id && t.job === 'breakdown repair'));
+  for (const repairs of booked.slice(0, 2)) assert.equal(repairs.reduce((sum, t) => sum + t.chance, 0), 1);
+  assert.ok(booked.slice(2).every(repairs => repairs.length === 0));
+});
+
+test('used starting trucks reach risk at different times and a newly purchased truck starts fresh', () => {
+  let state = newGame(0);
+  assert.equal(new Set(state.fleet.map(wearKm)).size, state.fleet.length);
+  assert.equal(wearKm(buyTruck({ ...state, cash: 9999 }).fleet.at(-1)), 0);
+  const crossed = new Map();
+  while (state.day < 65) {
+    state = advanceDay(state);
+    for (const t of state.fleet) if (wearKm(t) >= 5400 && !crossed.has(t.id)) crossed.set(t.id, state.day);
+  }
+  assert.equal(crossed.size, state.fleet.length);
+  assert.ok(Math.max(...crossed.values()) - Math.min(...crossed.values()) >= 25);
 });

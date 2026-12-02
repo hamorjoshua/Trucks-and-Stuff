@@ -244,7 +244,7 @@ function freightBoard(lane, forecast) {
       }).join('')}
     </div>
     <div class="map-legend"><span><i class="legend-lane"></i> Selected lane</span><span><i class="legend-shipment"></i> Freight moved today</span><span><i class="legend-shortage"></i> Short lane</span><span><i class="legend-shop"></i> In service</span><span><i class="legend-closed"></i> Closed</span>${state.report.rival ? `<span><i class="tideway-key"></i> Tideway · ${state.report.rival.capacity} spaces today · ${(state.report.rival.trend ?? 0) > 0 ? '↑' : state.report.rival.trend < 0 ? '↓' : '→'} fleet trend</span><span>Market share · You / Tideway</span>` : ''}</div>
-    <div class="shop-caption">${icon('wrench')} <strong>Day ${state.day}</strong> · ${state.report.shop ? shopText(state.report.shop) : plural(state.report.inService, 'truck in service')}<br><strong>Tomorrow</strong> · ${shopText(forecast.shop)}</div>`
+    <div class="shop-caption">${icon('wrench')} <strong>Day ${state.day}</strong> · ${state.report.shop ? shopText(state.report.shop) : plural(state.report.inService, 'truck in service')}<br><strong>Tomorrow</strong> · ${shopText(forecast.shop)}${riskText(forecast.breakdownRisks) ? `<br>Breakdown risk after delivery · ${riskText(forecast.breakdownRisks)}` : ''}</div>`
     : `<div class="lane-ledger">${activeLanes(state).map((item) => {
       const latest = laneReport(state.report, item.id);
       return control('lane', laneDescription(item),
@@ -450,9 +450,9 @@ function workshop(forecast) {
   const after = plan === state ? null : forecastDay(plan);
   const pallets = report => report.delivered.food + report.delivered.materials;
   return `<section class="depot-investment"><h3>Workshop</h3>
-    <p>Wear follows distance hauled. From 5,400 km a loaded run has a 15% breakdown risk, rising to 35% at 7,000 km. A breakdown costs $1,350 and two shop days, then returns wear to 4,400 km. An overhaul costs ${dollars(OVERHAUL_COST)} and one shop day and resets wear.</p>
+    <p>The starting trucks have different service histories. Wear follows distance hauled. From 5,400 km a loaded run has a 15% breakdown risk, rising to 35% at 7,000 km. A breakdown costs $1,350 and two shop days, then returns wear to 4,400 km. An overhaul costs ${dollars(OVERHAUL_COST)} and one shop day and resets wear.</p>
     <label>Inspect a truck <select id="overhaul-truck"><option value="">Select truck…</option>${state.fleet.map(t => `<option value="${t.id}" ${chosen?.id === t.id ? 'selected' : ''}>${truckName(t)} · ${condition(t)} · ${count(wearKm(t))} km</option>`).join('')}</select></label>
-    ${chosen ? `<p>${truckName(chosen)} · ${condition(chosen)} · ${count(wearKm(chosen))} km since overhaul. ${after ? `Tomorrow’s deliveries if kept / overhauled: ${pallets(forecast)} / ${pallets(after)} pallets. ${shopText(after.shop)}.` : 'Overhaul requires available cash and a truck with wear outside the workshop.'}</p>${control('overhaul', '', 'Book one shop day · ' + dollars(OVERHAUL_COST), 'secondary-button', after ? '' : 'disabled')}` : ''}
+    ${chosen ? `<p>${truckName(chosen)} · ${condition(chosen)} · ${count(wearKm(chosen))} km since overhaul. ${after ? `Tomorrow’s breakdown risk if kept · ${Math.round(100 * (forecast.breakdownRisks[chosen.id] ?? 0))}%. Deliveries if kept / overhauled: ${pallets(forecast)} / ${pallets(after)} pallets. ${shopText(after.shop)}.` : 'Overhaul requires available cash and a truck with wear outside the workshop.'}</p>${control('overhaul', '', 'Book one shop day · ' + dollars(OVERHAUL_COST), 'secondary-button', after ? '' : 'disabled')}` : ''}
     </section>`;
 }
 
@@ -623,7 +623,10 @@ function weekSummary(current, proposed, signing) {
     ${row('Closing cash', days => dollars(days.at(-1).cash))}</tbody></table></div>`;
 }
 
-const weekAssumptions = 'Tomorrow uses the exact dispatch forecast. Later days include announced disruptions and average 16 weather scenarios using the usual rain, heat, port and fuel risks. New disruptions are excluded until announced.';
+const weekAssumptions = 'Tomorrow uses known loads, weather and shop bookings. Repair costs and later coverage are estimates across 16 scenarios. Later weather uses the usual regional conditions and includes announced disruptions.';
+function riskText(risks) {
+  return Object.entries(risks ?? {}).map(([id, risk]) => `#${id} · ${Math.max(1, Math.round(risk * 100))}%`).join(', ');
+}
 function beamOutlook(day) {
   return Object.entries(day.beams).filter(([, m]) => m.ordered).map(([id, m]) =>
     `${NODE_NAMES[id].name} beams · ${count(m.delivered)} / ${count(m.ordered)}${Object.keys(m.reasons).length ? ' · ' + Object.keys(m.reasons).map(key => beamReasons[key] ?? key).join(', ') : ''}<br>`).join('');
@@ -631,7 +634,7 @@ function beamOutlook(day) {
 
 function dailyForecast(days, title) {
   return `<details class="week-detail"><summary>${title}</summary>
-    ${days.map(day => `<p><strong>Day ${day.day}</strong> · ${shopText(day.shop)}<br>
+    ${days.map(day => `<p><strong>Day ${day.day}</strong> · ${shopText(day.shop)}<br>${riskText(day.breakdownRisks) ? `Breakdown risk on day ${day.day} · ${riskText(day.breakdownRisks)}<br>` : ''}
       ${day.disruptions.map(n => DISRUPTIONS[n.kind].name + ' through day ' + n.end + '<br>').join('')}
       ${beamOutlook(day)}
       ${Object.entries(day.markets).map(([id, m]) => `${NODE_NAMES[id].name} · ${Math.round(m.delivered)} / ${Math.round(m.ordered)} pallets · ${Math.round(m.confidence)} confidence${m.withheld ? ' · ' + Math.round(m.withheld) + ' pallets outside your allocation' : ''}`).join('<br>')}</p>`).join('')}</details>`;

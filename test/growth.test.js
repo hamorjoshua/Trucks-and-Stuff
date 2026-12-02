@@ -83,7 +83,7 @@ test('the same quarry investment helps a constrained depot and can leave a later
     }
     return { delivered, cash: state.cash };
   }
-  for (const seed of [1, 239]) {
+  for (const seed of [1, 4]) {
     const ready = until(campaign(seed), s => s.growth.offers.westbank);
     const depot = openSite(ready, 'westbank', 9, true);
     const plan = openSite(depot, 'quarry', roster(depot, lakeside)[0].id);

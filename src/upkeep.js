@@ -25,7 +25,7 @@ export function overhaulTruck(previous, id) {
   return state;
 }
 
-export function recordWear(state, truck, distance, lane) {
+export function recordWear(state, truck, distance, lane, roll) {
   const before = wearKm(truck);
   const odometer = truck.odometer ?? before;
   truck.odometer = odometer + distance;
@@ -36,12 +36,9 @@ export function recordWear(state, truck, distance, lane) {
     event('needs an overhaul soon', `${truck.wear} km since overhaul. Breakdown risk starts at ${WEAR_RISK} km. Fleet can reserve one shop day.`);
   }
   if (before < WEAR_RISK) return;
-  // A stable sample for this truck and dispatch; previews never consume the live event RNG.
-  let mix = Math.imul(odometer ^ Math.imul(truck.id, 2654435761), 2246822519);
-  mix = Math.imul(mix ^ (mix >>> 13), 3266489917);
-  const draw = ((mix ^ (mix >>> 16)) >>> 0) / 4294967296;
   const risk = before >= 7000 ? 0.35 : 0.15;
-  if (draw >= risk) return;
+  state.report.breakdownRisks[truck.id] = risk;
+  if (roll(state, truck.id) >= risk) return;
   truck.shopJob = 'breakdown repair';
   truck.shopDays = 2;
   state.report.service += REPAIR_COST;
