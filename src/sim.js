@@ -1,3 +1,4 @@
+import { recordWear, wearKm, WEAR_WARNING, REPAIR_COST } from './upkeep.js';
 import { SITES, reviewGrowth } from './growth.js';
 import { RIVAL_DAY, splitOrders, dispatchRival, reviewShares } from './rival.js';
 export const DAY_MS = 18_000;
@@ -175,6 +176,9 @@ export function newGame(now = Date.now()) {
     offers: [], contracts: [], history: [], report: null,
   };
   const state = migrateFleet(opening);
+  // The opening roster is used equipment. Routine service meters start fresh.
+  const openingWear = [2600, 800, 3200, 1500, 2100, 300, 1100, 3750, 450];
+  state.fleet.forEach((truck, index) => { truck.wear = openingWear[index]; });
   state.fleet.at(-1).type = 'flatbed';
   return advanceDay(state);
 }
@@ -279,6 +283,12 @@ function marketTerms(node, day) {
   return 'regular';
 }
 
+function growthOrderTier(state, market) {
+  if (state.nodes[market].reputation < 80) return 0;
+  const sites = ['fairhaven', 'quarry', 'westbank'].filter(id => state.nodes[id]).length;
+  return Math.max(0, sites - 1);
+}
+
 function readyOrders(state) {
   // Older saves can still have the original 48-pallet Northmarket food booking.
   // Honor the daily order volume that supported it until the booking settles.
@@ -297,6 +307,12 @@ function readyOrders(state) {
       event(state, 'contract', nodeName(market) + ' changes its standing order', detail, market);
     }
     destination.terms = terms;
+    const tier = growthOrderTier(state, market);
+    if (tier !== (destination.orderTier ?? 0)) {
+      event(state, 'contract', nodeName(market) + ' revises its regional order',
+        `Network size and ${destination.reputation} confidence set a daily supplement of ${3 * tier} pallets per ordered cargo. New special bookings also scale with the network.`, market);
+    }
+    destination.orderTier = tier;
     for (const cargo of CARGO_IDS) {
       if ((market === 'fairhaven' && cargo === 'materials') || (market === 'westbank' && cargo === 'food')) continue;
       let baseline = market === 'fairhaven' ? 11 : ORDERS[market][cargo];
@@ -306,7 +322,7 @@ function readyOrders(state) {
       const loyalCustomers = Math.floor((destination.reputation - 60) / 16);
       const temperature = state.weather === 'heatwave' && cargo === 'food' ? 2 : 0;
       const standing = terms === 'expanded' && cargo === (market === 'westbank' ? 'materials' : 'food') ? 4 : 0;
-      const usual = Math.max(4, seasonalChange(state.day, market, cargo) + standing + baseline + localCycle + loyalCustomers + temperature);
+      const usual = Math.max(4, seasonalChange(state.day, market, cargo) + standing + 3 * tier + baseline + localCycle + loyalCustomers + temperature);
       const demand = terms === 'paused' ? 0 : usual;
       state.report.withheld[market] += usual - demand;
       destination.demand[cargo] = demand;
@@ -341,8 +357,10 @@ export function firstCedarPickup(state) {
 function planService(state, lanes) {
   const queue = [...lanes].sort((a, b) => Number(b.id === (state.serviceLane ?? DEFAULT_SERVICE_LANE))
     - Number(a.id === (state.serviceLane ?? DEFAULT_SERVICE_LANE)) || b.km - a.km || a.id.localeCompare(b.id));
-  const ranked = [...state.fleet].sort((a, b) => b.km - a.km || a.id - b.id);
-  const due = ranked.slice(0, state.report.inService);
+  const booked = state.fleet.filter(t => t.shopDays > 0);
+  const ranked = state.fleet.filter(t => !t.shopDays).sort((a, b) => b.km - a.km || a.id - b.id);
+  const due = [...booked, ...ranked.slice(0, state.serviceDue)];
+  state.report.inService = due.length;
   const dueIds = new Set(due.map(t => t.id));
   const working = Object.fromEntries(['idle', ...lanes.map(l => l.id)].map(id =>
     [id, roster(state, id).filter(t => !dueIds.has(t.id))]));
@@ -367,13 +385,24 @@ function planService(state, lanes) {
         break;
       }
     }
-    state.report.shop.push({ id: truck.id, type: truck.type, home, laneId: release, cover: cover?.id });
+    state.report.shop.push({ id: truck.id, type: truck.type, home, laneId: release, cover: cover?.id, job: truck.shopDays ? truck.shopJob : 'routine service' });
+    truck.wear ??= wearKm(truck);
+    if (truck.shopDays && --truck.shopDays === 0) {
+      truck.wear = truck.shopJob === 'overhaul' ? 0 : WEAR_WARNING;
+      delete truck.shopJob;
+    }
     truck.km = 0;
   }
   return working;
 }
 
-function dispatch(state, order, disruptions) {
+function liveBreakdownRoll(state) {
+  // Draw only for an exposed, loaded truck. Mechanical rolls leave weather and incident draws alone.
+  state.breakdownSeed = (Math.imul(state.breakdownSeed ?? (state.seed ^ 0xa511e9b3), 1664525) + 1013904223) >>> 0;
+  return state.breakdownSeed / 4294967296;
+}
+
+function dispatch(state, order, disruptions, breakdownRoll) {
   const lanes = activeLanes(state);
   const laneOrder = [...lanes].sort((a, b) => Number(b.id === state.priority) - Number(a.id === state.priority));
   if (state.nodes.fairhaven) {
@@ -422,7 +451,7 @@ function dispatch(state, order, disruptions) {
       if (!cargoLoaded) continue;
       drivers.push(truck.id);
       left -= cargoLoaded;
-      truck.km += km * 2;
+      recordWear(state, truck, km * 2, id, breakdownRoll);
       dockExtra += Math.max(0, cargoLoaded - (payload - dockPallets));
     }
     const dispatched = drivers.length;
@@ -553,6 +582,13 @@ function refreshOffers(state) {
     let terms = { kind: 'standard', quantity, reward: 270 + quantity * 7, penalty: 120 + quantity * 4 };
     if (surplus) terms = { kind: 'surplus', quantity: 16, reward: 382, penalty: 360 };
     if (rush) terms = { kind: 'rush', quantity: 22, reward: 265, penalty: 180, reputationReward: 6 };
+    const tier = growthOrderTier(state, nodeId);
+    if (tier) {
+      terms.quantity += 4 * tier;
+      terms.reward += 100 * tier;
+      terms.penalty += 60 * tier;
+      terms.regional = true;
+    }
     state.offers.push({
       id: `day-${state.day}-${nodeId}-${cargo}`, nodeId, cargo, ...terms,
       dueDay: state.day + 3, expiresDay: state.day + 1, delivered: 0, status: 'open',
@@ -590,23 +626,23 @@ function closeDay(state, depotFoodLossFactor) {
   if (state.report.inService > 0) {
     const trucks = state.report.inService;
     event(state, 'service', `${trucks} ${trucks === 1 ? 'truck spends' : 'trucks spend'} the day in service`,
-      `Maintenance cost $${trucks * SHOP_VISIT}. Those trucks return to the dispatch pool tomorrow.`, 'crossroads');
+      `Routine service and repairs cost $${state.report.service - DEPOT_PAYROLL} today. Fleet shows each outstanding shop booking.`, 'crossroads');
   }
   state.report.profit = state.report.revenue - state.report.fuel - state.report.service + state.report.contracts;
   state.cash += state.report.profit;
   state.history = [...state.report.events, ...state.history].slice(0, 64);
 }
 
-export function advanceDay(previous, { depotFoodLossFactor = 1, projectedWeather, announce = true } = {}) {
+export function advanceDay(previous, { depotFoodLossFactor = 1, projectedWeather, announce = true, breakdownRoll = liveBreakdownRoll } = {}) {
   if (!Number.isFinite(depotFoodLossFactor) || depotFoodLossFactor < 0 || depotFoodLossFactor > 1) {
     throw new RangeError('Depot food loss factor must be a number between 0 and 1.');
   }
   const state = structuredClone(migrateFleet(previous));
   state.day++;
   state.weather = projectedWeather ?? weatherForDraw(random(state));
-  const inService = Math.min(state.serviceDue, state.trucks);
+  const inService = Math.min(state.serviceDue, state.fleet.filter(t => !t.shopDays).length);
   state.report = {
-    day: state.day, weather: state.weather, inService, shipments: [], shortage: [], events: [],
+    day: state.day, weather: state.weather, inService, breakdownRisks: {}, shipments: [], shortage: [], events: [],
     revenue: 0, fuel: 0, service: DEPOT_PAYROLL + inService * SHOP_VISIT, contracts: 0, profit: 0,
     beams: Object.fromEntries(['northmarket', 'lakeside'].map(id => [id, constructionOrder(state, id)])),
     dockExtraPallets: 0,
@@ -637,7 +673,7 @@ export function advanceDay(previous, { depotFoodLossFactor = 1, projectedWeather
     if (contract.kind === 'rush') market[contract.cargo] = Math.max(market[contract.cargo], contract.quantity);
   }
   pushSupply(state, Boolean(projectedWeather), disruptions);
-  dispatch(state, order, disruptions);
+  dispatch(state, order, disruptions, breakdownRoll);
   settleMarkets(state);
   settleContracts(state);
   dispatchRival(state, disruptions);
@@ -764,7 +800,7 @@ function weatherSamples(day) {
   return samples;
 }
 
-function summarizeForecast(states) {
+function summarizeForecast(states, opening) {
   const first = states[0];
   const mean = fn => states.reduce((sum, state) => sum + fn(state), 0) / states.length;
   const markets = Object.fromEntries(marketsFor(first).map(id => [id, {
@@ -777,7 +813,12 @@ function summarizeForecast(states) {
   const shop = {};
   for (const { report } of states) {
     for (const truck of report.shop) {
-      const key = [truck.id, truck.laneId, truck.cover].join('/');
+      // Name an actual booked repair. Hypothetical failures affect totals and appear as risks.
+      if (truck.job === 'breakdown repair') {
+        const booked = opening.fleet.find(t => t.id === truck.id);
+        if (booked?.shopJob !== truck.job || opening.day + booked.shopDays < report.day) continue;
+      }
+      const key = [truck.id, truck.laneId, truck.cover, truck.job].join('/');
       shop[key] ??= { ...truck, chance: 0 };
       shop[key].chance += 1 / states.length;
     }
@@ -794,26 +835,51 @@ function summarizeForecast(states) {
   }));
   const laneLoads = Object.fromEntries(Object.keys(first.report.lanes).map(id =>
     [id, mean(s => s.report.lanes[id].quantity)]));
-  return { day: first.day, markets, beams, pickups, laneLoads, westbankRival: mean(s => Number(Boolean(s.growth?.tidewayFirst))), shop: Object.values(shop),
+  const breakdownRisks = {};
+  for (const { report } of states) {
+    for (const [id, risk] of Object.entries(report.breakdownRisks)) {
+      breakdownRisks[id] = (breakdownRisks[id] ?? 0) + risk / states.length;
+    }
+  }
+  return { day: first.day, breakdownRisks, markets, beams, pickups, laneLoads, westbankRival: mean(s => Number(Boolean(s.growth?.tidewayFirst))), shop: Object.values(shop),
     disruptions: first.report.disruptions, cash: mean(s => s.cash), spoiled: mean(s => s.report.spoiled.food),
     laneLoss: mean(s => Number(s.report.shop.some(truck => truck.laneId !== 'idle'))),
   };
 }
 
 export function forecastWeek(state) {
-  const tomorrow = advanceDay(state, { announce: false });
-  const days = [summarizeForecast([tomorrow])];
+  // Each truck/day gets a stratified set of independent-of-live mechanical draws.
+  // An odd stride permutes the 16 bins so a truck does not always fail on the same paths.
+  const simulate = (previous, index, projectedWeather) => advanceDay(previous, {
+    announce: false, projectedWeather,
+    breakdownRoll: (current, id) => {
+      const rng = { seed: Math.imul(current.day, 2654435761) ^ Math.imul(id, 1597334677) };
+      const offset = Math.floor(random(rng) * WEATHER_PATHS);
+      const stride = 2 * Math.floor(random(rng) * WEATHER_PATHS / 2) + 1;
+      return ((index * stride + offset) % WEATHER_PATHS + random(rng)) / WEATHER_PATHS;
+    },
+  });
+  const tomorrow = simulate(state, 0);
   let paths = Array(WEATHER_PATHS).fill(tomorrow);
+  if (Object.keys(tomorrow.report.breakdownRisks).length) {
+    paths = paths.map((first, i) => i === 0 ? first : simulate(state, i));
+  }
+  const days = [summarizeForecast(paths, state)];
   for (let offset = 2; offset <= 7; offset++) {
     const samples = weatherSamples(state.day + offset);
-    paths = paths.map((previous, i) => advanceDay(previous, { projectedWeather: samples[i], announce: false }));
-    days.push(summarizeForecast(paths));
+    paths = paths.map((previous, i) => simulate(previous, i, samples[i]));
+    days.push(summarizeForecast(paths, state));
   }
   return days;
 }
 
 export function forecastDay(state, options) {
-  return advanceDay(state, options).report;
+  const { report } = advanceDay(state, { ...options, breakdownRoll: () => 1 });
+  // A failure happens after unloading. Tomorrow's loads are known; its repair bill is an estimate.
+  const expectedCost = Math.round(Object.values(report.breakdownRisks).reduce((sum, risk) => sum + risk * REPAIR_COST, 0));
+  report.service += expectedCost;
+  report.profit -= expectedCost;
+  return report;
 }
 
 export function catchUp(previous, now) {

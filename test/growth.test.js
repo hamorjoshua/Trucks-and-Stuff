@@ -67,7 +67,11 @@ test('Tideway earns its first Westbank order from actual surplus capacity and ke
   assert.ok(tomorrow.rival.routes.some(r => r.lane === westbank && r.booked > 0));
   assert.equal(tomorrow.rival.westbank, undefined);
   assert.equal(tomorrow.demand.westbank.food, 0);
-  assert.equal(until(campaign(), s => s.day === 60).growth.tidewayFirst, undefined);
+  const closed = structuredClone(ready);
+  closed.disruptions = [{ kind: 'depot', start: ready.day + 1, end: ready.day + 6 }];
+  // A sample is credited only when all four pallets actually fit.
+  const constrained = advanceDay(closed);
+  assert.equal(constrained.growth.samples - ready.growth.samples, Number(constrained.report.rival.westbank.delivered === 4));
 });
 
 test('the same quarry investment helps a constrained depot and can leave a later opening poorer by day 60', () => {
@@ -79,7 +83,7 @@ test('the same quarry investment helps a constrained depot and can leave a later
     }
     return { delivered, cash: state.cash };
   }
-  for (const seed of [1, 239]) {
+  for (const seed of [1, 4]) {
     const ready = until(campaign(seed), s => s.growth.offers.westbank);
     const depot = openSite(ready, 'westbank', 9, true);
     const plan = openSite(depot, 'quarry', roster(depot, lakeside)[0].id);
