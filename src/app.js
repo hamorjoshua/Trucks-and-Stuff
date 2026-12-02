@@ -3,7 +3,7 @@ import '@fontsource-variable/space-grotesk';
 import './style.css';
 import { icon } from './icons.js';
 import {
-  AWAY_BLOCK_MS, CARGOS, CONDITIONS, DAY_MS, LANES, LIVE_RATES, NODES, acceptContract, advanceDay, assignTrucks,
+  AWAY_BLOCK_MS, CARGOS, CONDITIONS, DAY_MS, LANES, LIVE_RATES, NODES, acceptContract, contractPallets, advanceDay, assignTrucks,
   buyTruck, catchUp, forecastDay, idleTrucks, newGame, setPriority, truckPrice,
 } from './sim.js';
 
@@ -352,14 +352,18 @@ function contractCard(contract, forecast) {
   const fulfilled = contract.delivered ?? 0;
   const progress = Math.min(100, Math.max(0, fulfilled / contract.quantity * 100));
   const statusLabel = { open: 'Open offer', active: 'In progress', completed: 'Completed', failed: 'Missed deadline' }[contract.status];
-  const related = LANES.find(({ to, cargo: kind }) => to === contract.nodeId && kind === contract.cargo);
+  const related = contract.kind === 'surplus' ? LANES.find(({ id }) => id === 'cedar-lakeside')
+    : LANES.find(({ to, cargo: kind }) => to === contract.nodeId && kind === contract.cargo);
   const remaining = Math.max(0, contract.quantity - fulfilled);
   const days = Math.max(1, contract.dueDay - state.day);
   const dailyTarget = Math.ceil(remaining / days);
-  const tomorrow = forecast.marketDeliveries[contract.nodeId][contract.cargo];
+  const surplus = contract.kind === 'surplus';
+  const projection = open && surplus ? forecastDay(acceptContract(state, contract.id)) : forecast;
+  const tomorrow = contractPallets(projection, contract);
   return `<article class="contract-card">
-    <div class="contract-top"><span class="heading-icon">${icon(cargo.icon)}</span><div><h3>${market.name}</h3><p>${cargo.name}</p></div>
+    <div class="contract-top"><span class="heading-icon">${icon(cargo.icon)}</span><div><h3>${market.name}</h3><p>${surplus ? 'Extra food for the lakeside fair' : cargo.name}</p></div>
       <span class="chip ${contract.status === 'failed' ? 'urgent' : 'steady'}">${statusLabel}</span></div>
+    ${surplus ? '<p class="contract-note">Fill Lakeside’s daily food order first. Only extra food pallets count toward the fair. Each earns the usual freight rate.</p>' : ''}
     <dl class="contract-kpis"><div><dt>Order</dt><dd>${plural(contract.quantity, 'pallet')}</dd></div>
       <div><dt>Due day</dt><dd>Day ${count(contract.dueDay)}</dd></div>
       <div><dt>Bonus</dt><dd>${dollars(contract.reward)}</dd></div>
@@ -367,7 +371,7 @@ function contractCard(contract, forecast) {
     ${active || !open ? `<div class="contract-progress" role="progressbar" aria-label="Contract delivery progress" aria-valuenow="${Math.min(fulfilled, contract.quantity)}" aria-valuemin="0" aria-valuemax="${contract.quantity}"><div style="width:${progress}%"></div></div>
         <p class="contract-note">${count(fulfilled)} of ${plural(contract.quantity, 'pallet')} delivered</p>`
       : `<p class="contract-note">Offer expires Day ${count(contract.expiresDay)}</p>`}
-    ${(open || active) && tomorrow < dailyTarget ? `<p class="contract-note">Needs about ${dailyTarget} pallets per day. Tomorrow’s forecast is ${tomorrow}.</p>` : ''}
+    ${(open || active) && (surplus || tomorrow < dailyTarget) ? `<p class="contract-note">Needs about ${dailyTarget} pallets per day. Tomorrow’s forecast is ${tomorrow}${surplus ? ' extra' : ''}.</p>` : ''}
     <div class="contract-actions">
       ${open ? control('accept', `Accept ${market.name} contract for ${cargo.name.toLowerCase()}`, `${icon('check')} Accept contract`, 'primary-button', `data-value="${escape(contract.id)}"`) : ''}
       ${related && (open || active) ? control('review-lane', '', `Review route ${icon('arrow-right')}`, 'text-button', `data-value="${related.id}"`) : ''}

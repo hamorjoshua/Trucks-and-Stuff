@@ -50,3 +50,34 @@ function simulate(strategy) {
 }
 
 console.table(['Ignore', 'Accept all', 'Fixed spare', 'Move spare'].flatMap(simulate));
+
+// Keep the fleet, stock and weather identical for each replay, and stop on the offer's due day.
+function replayFair(opening, offer, accept, moveSpare) {
+  let state = accept ? acceptContract(opening, offer.id) : opening;
+  if (moveSpare) state = assignTrucks(state, 'cedar-lakeside', 1);
+  while (state.day < offer.dueDay) state = advanceDay(state);
+  return { cash: state.cash, delivered: state.contracts.find(({ id }) => id === offer.id)?.delivered };
+}
+
+function compareFairOffers() {
+  let state = newGame(0);
+  const offersSeen = new Set();
+  const rows = [];
+  while (state.day <= 60) {
+    const offer = state.offers.find((item) => item.kind === 'surplus' && item.dueDay <= 60);
+    if (offer && !offersSeen.has(offer.id)) {
+      offersSeen.add(offer.id);
+      const pass = replayFair(state, offer, false, false);
+      const passBypass = replayFair(state, offer, false, true);
+      const keep = replayFair(state, offer, true, false);
+      const move = replayFair(state, offer, true, true);
+      rows.push({ day: state.day, goal: offer.quantity, extraWithOpeningFleet: keep.delivered,
+        extraWithBypass: move.delivered, cashFromMovingAfterAccept: move.cash - keep.cash,
+        acceptVsPassOnBypass: move.cash - passBypass.cash, acceptAndMoveVsDoingNothing: move.cash - pass.cash });
+    }
+    state = advanceDay(state);
+  }
+  console.table(rows);
+}
+
+compareFairOffers();

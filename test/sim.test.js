@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   AWAY_BLOCK_MS, OFFLINE_LIMIT, LANES, newGame, forecastDay, advanceDay, idleTrucks,
-  assignTrucks, buyTruck, setPriority, acceptContract, truckPrice, catchUp,
+  assignTrucks, buyTruck, setPriority, acceptContract, contractPallets, truckPrice, catchUp,
 } from '../src/sim.js';
 
 const NORTH_FOOD = 'crossroads-northmarket-food';
@@ -174,4 +174,44 @@ test('consolidation is bounded by the allocated depot lanes, supplier stock, and
   assert.equal(moved.state.nodes.crossroads.stock.food, 67);
   assert.equal(moved.state.nodes.cedar.stock.food, 11);
   assert.equal(assigned.nodes.cedar.stock.food, 12);
+});
+
+test('the Lakeside fair takes only excess food, with normal market service and physical freight accounted separately', () => {
+  const offering = until(newGame(0), 4);
+  const offer = offering.offers.find(({ kind }) => kind === 'surplus');
+  const contracted = acceptContract(offering, offer.id);
+  let state = assignTrucks(contracted, BYPASS, 1);
+  let extras = 0;
+  while (state.day < offer.dueDay) {
+    const previous = state;
+    const forecast = forecastDay(previous);
+    state = advanceDay(previous);
+    assert.deepEqual(state.report, forecast);
+    const { demand, delivered, produced, spoiled, marketDeliveries, fillRate } = forecast;
+    const extra = Math.max(0, marketDeliveries.lakeside.food - demand.lakeside.food);
+    extras += extra;
+    assert.equal(contractPallets(forecast, offer), extra);
+    assert.ok(extras <= offer.quantity);
+    assert.equal(state.contracts[0].delivered, extras);
+    assert.equal(cargoHeld(previous, 'food') + produced.food - delivered.food - spoiled.food, cargoHeld(state, 'food'));
+    const orders = Object.values(demand).reduce((sum, m) => sum + m.food + m.materials, 0);
+    assert.equal(fillRate, Math.round(100 * (delivered.food + delivered.materials - extra) / orders));
+  }
+  assert.equal(extras, offer.quantity);
+  assert.equal(state.contracts[0].status, 'completed');
+  assert.equal(until(contracted, offer.dueDay).contracts[0].status, 'failed');
+  const after = advanceDay(state);
+  assert.equal(contractPallets(after.report, offer), 0);
+  assert.equal(after.report.contracts, 0);
+});
+
+test('older fair-date offers without a kind keep their original delivery terms', () => {
+  const state = until(newGame(0), 4);
+  const legacy = state.offers.find(({ kind }) => kind === 'surplus');
+  delete legacy.kind;
+  legacy.quantity = 29;
+  const accepted = acceptContract(state, legacy.id);
+  const next = advanceDay(accepted);
+  assert.equal(next.contracts[0].delivered, next.report.marketDeliveries.lakeside.food);
+  assert.ok(next.contracts[0].delivered > 0);
 });
