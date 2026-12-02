@@ -358,24 +358,33 @@ function contractCard(contract, forecast) {
   const days = Math.max(1, contract.dueDay - state.day);
   const dailyTarget = Math.ceil(remaining / days);
   const surplus = contract.kind === 'surplus';
-  const committed = open && surplus ? acceptContract(state, contract.id) : state;
+  const rush = contract.kind === 'rush';
+  const changesOrders = surplus || rush;
+  const committed = open && changesOrders ? acceptContract(state, contract.id) : state;
   const projection = committed === state ? forecast : forecastDay(committed);
   const tomorrow = contractPallets(projection, contract);
-  const withSpare = surplus && (open || active) && spare() > 0
+  const withSpare = changesOrders && (open || active) && spare() > 0
     ? contractPallets(forecastDay(assignTrucks(committed, related.id, 1)), contract) : null;
+  const route = surplus ? 'Cedar–Lakeside bypass' : 'Crossroads–Northmarket materials lane';
+  const shipment = surplus ? 'extra pallet' : 'pallet';
+  let subject = cargo.name;
+  if (surplus) subject = 'Extra food for the lakeside fair';
+  if (rush) subject = 'Materials for the Northmarket bridge crew';
   return `<article class="contract-card">
-    <div class="contract-top"><span class="heading-icon">${icon(cargo.icon)}</span><div><h3>${market.name}</h3><p>${surplus ? 'Extra food for the lakeside fair' : cargo.name}</p></div>
+    <div class="contract-top"><span class="heading-icon">${icon(cargo.icon)}</span><div><h3>${market.name}</h3><p>${subject}</p></div>
       <span class="chip ${contract.status === 'failed' ? 'urgent' : 'steady'}">${statusLabel}</span></div>
     ${surplus ? '<p class="contract-note">Fill Lakeside’s daily food order first. Only extra food pallets count toward the fair. Each earns the usual freight rate.</p>' : ''}
+    ${rush ? `<p class="contract-note">Deliver ${contract.quantity} materials pallets to Northmarket on any one day through Day ${count(contract.dueDay)}. Regular materials deliveries count. The crew buys the rest at the usual freight rate. Completion earns up to ${contract.reputationReward ?? 0} Northmarket confidence.</p>` : ''}
     <dl class="contract-kpis"><div><dt>Order</dt><dd>${plural(contract.quantity, 'pallet')}</dd></div>
       <div><dt>Due day</dt><dd>Day ${count(contract.dueDay)}</dd></div>
       <div><dt>Bonus</dt><dd>${dollars(contract.reward)}</dd></div>
       <div><dt>Missed delivery fee</dt><dd>${dollars(contract.penalty)}</dd></div></dl>
     ${active || !open ? `<div class="contract-progress" role="progressbar" aria-label="Contract delivery progress" aria-valuenow="${Math.min(fulfilled, contract.quantity)}" aria-valuemin="0" aria-valuemax="${contract.quantity}"><div style="width:${progress}%"></div></div>
-        <p class="contract-note">${count(fulfilled)} of ${plural(contract.quantity, 'pallet')} delivered</p>`
+        <p class="contract-note">${rush ? 'Best day: ' : ''}${count(fulfilled)} of ${plural(contract.quantity, 'pallet')} delivered</p>`
       : `<p class="contract-note">Offer expires Day ${count(contract.expiresDay)}</p>`}
-    ${(open || active) && (surplus || tomorrow < dailyTarget) ? `<p class="contract-note">Needs about ${dailyTarget} pallets per day. Tomorrow’s forecast is ${tomorrow}${surplus ? ' extra' : ''}.</p>` : ''}
-    ${withSpare !== null ? `<p class="contract-note">Putting one spare on the Cedar–Lakeside bypass would deliver ${plural(withSpare, 'extra pallet')} tomorrow.</p>` : ''}
+    ${(open || active) && !rush && (surplus || tomorrow < dailyTarget) ? `<p class="contract-note">Needs about ${dailyTarget} pallets per day. Tomorrow’s forecast is ${tomorrow}${surplus ? ' extra' : ''}.</p>` : ''}
+    ${rush && (open || active) ? `<p class="contract-note">Tomorrow’s forecast is ${plural(tomorrow, 'pallet')} toward the one-day target.</p>` : ''}
+    ${withSpare !== null ? `<p class="contract-note">Putting one spare on the ${route} would deliver ${plural(withSpare, shipment)} tomorrow.</p>` : ''}
     <div class="contract-actions">
       ${open ? control('accept', `Accept ${market.name} contract for ${cargo.name.toLowerCase()}`, `${icon('check')} Accept contract`, 'primary-button', `data-value="${escape(contract.id)}"`) : ''}
       ${related && (open || active) ? control('review-lane', '', `Review route ${icon('arrow-right')}`, 'text-button', `data-value="${related.id}"`) : ''}

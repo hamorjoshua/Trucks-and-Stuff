@@ -47,4 +47,22 @@ Run `npm run balance:sweep` to replay 16 different weather and supply sequences 
 
 One on-pace offer tied passing on cash. Across the paired offers, accepting only on pace earned $4,644 more in total than accepting every offer. This sum compares independent three-day windows. A continuous campaign would also carry forward changes in stock and reputation.
 
-**Decision.** Keep the fair terms and the forecast. The next freight experiment should give the same spare truck two competing uses, then compare continuous 60-day dispatch strategies using final cash and both markets’ reputations.
+**Decision.** Keep the fair terms and the forecast. The bridge contract below gives the same spare truck a competing use.
+
+
+## Northmarket bridge crew and the Lakeside fair
+
+Starting on day 4, the Northmarket bridge crew and Lakeside fair post offers together every six days. The crew needs 22 materials pallets on any **one** day through the deadline. Regular materials deliveries count. Northmarket buys the rest of that day’s load at its usual freight rate. Completing the order earns a $265 bonus and up to 6 customer confidence. Missing it costs $180 and up to 8 confidence. The order card records the best day so far. Previously saved cumulative orders retain their terms.
+
+On day 4 of the opening game, the cards forecast 14 materials for Northmarket and 3 extra food pallets for Lakeside. Putting the spare on the Northmarket materials lane raises that forecast to 22. Sending it to the Lakeside bypass instead raises the fair forecast to 15 extra pallets. The game allows both bookings if you want to manage both deadlines.
+
+Run `npm run balance` for the opening game or `npm run balance:sweep` for 16 seeds. The last table compares continuous 60-day campaigns with the same nine trucks. Each policy can book one special order per pair, holds the spare on that lane until settlement, then releases it. Ordinary offers are ignored. The forecast policy chooses an offer when tomorrow’s bridge load meets the one-day target or the fair’s extra food meets the required daily pace. If both qualify, it chooses the larger bonus. Offers still open can be reconsidered the next day. Only offers due by day 60 enter the comparison.
+
+| Booking policy | Mean final cash | Mean Northmarket confidence | Mean Lakeside confidence | Orders completed / booked |
+| --- | ---: | ---: | ---: | ---: |
+| Pass both | $41,358 | 12.7 | 82.3 | 0 / 0 |
+| Bridge only | $46,512 | 40.1 | 78.9 | 144 / 144 |
+| Fair only | $45,214 | 12.7 | 89.9 | 84 / 144 |
+| Use forecasts | $47,844 | 25.4 | 92.6 | 135 / 144 |
+
+**Decision.** Keep the paired orders. The forecast policy chose the bridge 53 times and the fair 91 times. It earned the most cash of the four tested policies, while consistent bridge service built the highest Northmarket confidence. The next freight question is whether reinvesting those earnings changes the tradeoff. Compare a truck purchase against keeping nine trucks over the same horizon before adding another type of order.
