@@ -1,18 +1,6 @@
 import assert from 'node:assert/strict';
-import { LANES, contractPallets, forecastDay, setPriority } from '../src/sim.js';
+import { LANES, forecastDay, projectedProgress, regularPallets, setPriority } from '../src/sim.js';
 import { capitalBudget, contractLanes, northFood, runFleet } from './fleet-investment.js';
-
-function regularPallets(report, market) {
-  const demand = report.demand[market];
-  const delivered = report.marketDeliveries[market];
-  return Math.min(demand.food, delivered.food) + Math.min(demand.materials, delivered.materials);
-}
-
-function projectedProgress(report, order) {
-  const pallets = contractPallets(report, order);
-  const progress = order.kind === 'rush' ? Math.max(order.delivered, pallets) : order.delivered + pallets;
-  return Math.min(order.quantity, progress);
-}
 
 function priorityCampaign(seed, lanes, secondDockDelay, rule) {
   let shortageDays = 0;
