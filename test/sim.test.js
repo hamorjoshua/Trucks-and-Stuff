@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   AWAY_BLOCK_MS, OFFLINE_LIMIT, LANES, LOADING_DOCK_COST, LOADING_DOCK_PALLETS, newGame, forecastDay, advanceDay,
   idleTrucks, assignTrucks, buyLoadingDock, buyTruck, setPriority, acceptContract, contractPallets, truckPrice,
-  buyReliefFood, reliefLot, catchUp, seasonalChange, forecastWeek, regularPallets, projectedProgress, signFairhaven, FAIRHAVEN_DAY, FAIRHAVEN_COST,
+  migrateFleet, moveTruck, roster, truckLane, STEEL_PER_BEAM, buyReliefFood, reliefLot, catchUp, seasonalChange, forecastWeek, regularPallets, projectedProgress, signFairhaven, FAIRHAVEN_DAY, FAIRHAVEN_COST,
 } from '../src/sim.js';
 
 const NORTH_FOOD = 'crossroads-northmarket-food';
@@ -280,7 +280,8 @@ test('the Lakeside fair takes only excess food, with normal market service and p
   const offering = until(newGame(0), 4);
   const offer = offering.offers.find(({ kind }) => kind === 'surplus');
   const contracted = acceptContract(offering, offer.id);
-  let state = assignTrucks(contracted, BYPASS, 1);
+  const equipped = buyTruck(contracted, 'refrigerated');
+  let state = moveTruck(equipped, equipped.fleet.at(-1).id, BYPASS);
   let extras = 0;
   while (state.day < offer.dueDay) {
     const previous = state;
@@ -344,12 +345,12 @@ test('bridge progress retains only the best day across reloads and the final day
   const opening = until(newGame(0), 4);
   const offer = opening.offers.find(({ kind }) => kind === 'rush');
   const partial = until(acceptContract(opening, offer.id), offer.dueDay - 1);
-  assert.equal(partial.contracts[0].delivered, 14);
+  assert.equal(partial.contracts[0].delivered, 18);
   assert.equal(partial.contracts[0].status, 'active');
   const restored = JSON.parse(JSON.stringify(partial));
   const missed = advanceDay(restored);
   assert.equal(missed.contracts[0].status, 'failed');
-  assert.equal(missed.contracts[0].delivered, 14);
+  assert.equal(missed.contracts[0].delivered, Math.max(partial.contracts[0].delivered, contractPallets(missed.report, offer)));
   assert.equal(missed.report.contracts, -offer.penalty);
   const saved = advanceDay(assignTrucks(restored, 'crossroads-northmarket-materials', 1));
   assert.equal(saved.contracts[0].status, 'completed');
@@ -425,17 +426,15 @@ test('a named shop slot comes from spares, the selected lane, then longest remai
   const eligible = until(newGame(0), FAIRHAVEN_DAY);
   const signed = { ...signFairhaven(eligible, 'idle'), serviceLane: NORTH_FOOD, serviceDue: 1 };
   const report = forecastDay(setPriority(signed, NORTH_FOOD));
-  assert.deepEqual(report.shop, [{ laneId: NORTH_FOOD, slot: 1 }]);
+  assert.deepEqual(report.shop.map(t => t.laneId), [NORTH_FOOD]);
+  assert.equal(truckLane(signed, report.shop[0].cover), NORTH_FOOD);
   assert.equal(report.lanes[NORTH_FOOD].blocked, 'maintenance');
   assert.equal(report.lanes['cedar-fairhaven'].inShop, 0);
   const donor = { ...signFairhaven(eligible, NORTH_FOOD), serviceDue: 1 };
-  assert.deepEqual(forecastDay(donor).shop, [{ laneId: 'idle', slot: 1 }]);
+  assert.deepEqual(forecastDay(donor).shop.map(t => t.laneId), ['idle']);
 
   const multiple = forecastDay({ ...signed, serviceLane: 'cedar-crossroads', serviceDue: 3 });
-  assert.deepEqual(multiple.shop, [
-    { laneId: 'cedar-crossroads', slot: 2 }, { laneId: 'cedar-crossroads', slot: 1 },
-    { laneId: NORTH_FOOD, slot: 1 },
-  ]);
+  assert.deepEqual(multiple.shop.map(t => t.laneId).sort(), ['cedar-crossroads', 'cedar-crossroads', NORTH_FOOD]);
   const partial = forecastDay({ ...signed, serviceLane: 'cedar-crossroads' });
   assert.equal(partial.lanes['cedar-crossroads'].inShop, 1);
   assert.ok(partial.lanes['cedar-crossroads'].quantity > 0);
@@ -609,6 +608,7 @@ test('weather-weighted week tracks deliveries and earnings over matched live fut
 
 test('a closure changes the best destination for a displaced truck with the spare placement', () => {
   const base = until(newGame(0), 8);
+  base.fleet.at(-1).type = 'refrigerated';
   const closed = { ...base, serviceDue: 0, disruptions: [{ kind: 'repairs-crossroads-lakeside-food', start: 9, end: 12 }] };
   function compare(spareLane) {
     const fleet = assignTrucks(assignTrucks(closed, spareLane, 1), LAKE_FOOD, -1);
@@ -693,4 +693,165 @@ test('an old single-notice save keeps its closure and a suspended market honors 
   assert.equal(regularPallets(next.report, 'northmarket'), 0);
   assert.ok(next.contracts[0].delivered > 0);
   assert.ok(next.report.withheld.northmarket > 0);
+});
+
+test('legacy fleets migrate once with stable standard IDs, including idle and Fairhaven trucks', () => {
+  const before = signFairhaven(until(newGame(0), 8), 'idle');
+  const legacy = JSON.parse(JSON.stringify(before));
+  delete legacy.fleet;
+  for (const lane of Object.values(legacy.lanes)) delete lane.ids;
+  delete legacy.lanes['steelworks-northmarket'];
+  delete legacy.lanes['steelworks-lakeside'];
+  legacy.trucks++;
+  const migrated = catchUp(legacy, legacy.savedAt).state;
+  assert.ok(migrated.fleet.every(t => t.type === 'standard'));
+  assert.equal(roster(migrated, 'idle').length, 1);
+  assert.equal(roster(migrated, 'cedar-fairhaven').length, 1);
+  assert.deepEqual(migrateFleet(migrated), migrated);
+  const id = roster(migrated, 'idle')[0].id;
+  const moved = moveTruck(migrated, id, NORTH_FOOD);
+  assert.equal(truckLane(moved, id), NORTH_FOOD);
+  assert.deepEqual(moved.lanes[NORTH_FOOD].ids, [...migrated.lanes[NORTH_FOOD].ids, id]);
+  assert.equal(moved.fleet.length, moved.trucks);
+  assert.deepEqual(advanceDay(moved).report, forecastDay(JSON.parse(JSON.stringify(moved))));
+  const purchased = buyTruck({ ...moved, cash: 9999 }, 'flatbed');
+  assert.equal(roster(purchased, 'idle')[0].type, 'flatbed');
+  assert.equal(purchased.cash, 9999 - truckPrice(moved, 'flatbed'));
+});
+
+test('a whole flatbed trades eight mill pallets for one seasonal beam; pricing and mass balance hold', () => {
+  const state = until(newGame(0), 14);
+  const lane = 'steelworks-northmarket';
+  const flat = state.fleet.find(t => t.type === 'flatbed');
+  const plan = { ...moveTruck(state, flat.id, lane), priority: lane, serviceDue: 0, disruptions: [] };
+  const closed = advanceDay({ ...plan, disruptions: [{ kind: 'beam-limit', start: 15, end: 19 }] });
+  const active = advanceDay(plan);
+  assert.equal(active.report.beams.northmarket.delivered, 1);
+  assert.deepEqual(active.report.lanes[lane].drivers, [flat.id]);
+  assert.equal(closed.report.beams.northmarket.blocked, 'closed');
+  assert.equal(closed.report.lanes[lane].capacity, 0);
+  assert.equal(active.report.revenue - closed.report.revenue, 440);
+  assert.equal(cargoHeld(plan, 'materials') + active.report.produced.materials - active.report.delivered.materials
+    - STEEL_PER_BEAM, cargoHeld(active, 'materials'));
+  const standard = roster(state, NORTH_FOOD)[0].id;
+  assert.equal(forecastDay({ ...moveTruck(state, standard, lane), serviceDue: 0 }).beams.northmarket.blocked, 'flatbed');
+
+});
+
+test('a standard spare cannot cover a serviced flatbed on beams; a second flatbed can', () => {
+  const lane = 'steelworks-northmarket';
+  let state = moveTruck(until(newGame(0), 14), 9, lane);
+  state = { ...state, priority: lane, serviceLane: NORTH_FOOD, serviceDue: 1, cash: 9999 };
+  state.fleet.find(t => t.id === 9).km = 9999;
+  for (const type of ['standard', 'flatbed']) {
+    const plan = buyTruck(state, type);
+    const report = forecastDay(plan);
+    assert.equal(report.shop[0].id, 9);
+    assert.equal(report.shop[0].type, 'flatbed');
+    assert.equal(report.beams.northmarket.delivered, type === 'flatbed' ? 1 : 0);
+    assert.equal(report.beams.northmarket.blocked, type === 'flatbed' ? null : 'specialistService');
+    const ids = Object.values(report.lanes).flatMap(run => run.drivers);
+    assert.equal(new Set(ids).size, ids.length);
+    assert.ok(!ids.includes(9));
+    assert.deepEqual(forecastWeek(plan)[0].beams.northmarket.reasons, type === 'flatbed' ? {} : { specialistService: 1 });
+  }
+});
+
+test('mixed fleets consolidate loose cargo according to body type and never fabricate beams during absence', () => {
+  const initial = until(newGame(0), 14);
+  const state = moveTruck(initial, 9, 'steelworks-crossroads');
+  state.nodes.steelworks.stock.materials = 30;
+  state.nodes.crossroads.stock.materials = 0;
+  state.nodes.bayport.stock.materials = 0;
+  const away = catchUp(state, state.savedAt + AWAY_BLOCK_MS);
+  assert.equal(away.away.moved.materials, 5);
+  assert.deepEqual(away.state.fleet, state.fleet);
+  assert.equal(away.state.day, 14);
+  assert.equal(away.state.report, state.report);
+});
+
+test('changing the body on the same food or materials run reverses its usable capacity', () => {
+  let state = newGame(0);
+  state = { ...state, serviceDue: 0 };
+  for (const [lane, difference] of [[NORTH_FOOD, -4], ['steelworks-crossroads', 4]]) {
+    const standardId = roster(state, lane)[0].id;
+    const baseline = forecastDay(state).lanes[lane].capacity;
+    const swap = moveTruck(moveTruck(state, standardId, 'idle'), 9, lane);
+    assert.equal(forecastDay(swap).lanes[lane].capacity - baseline, difference);
+  }
+});
+
+test('the same flatbed makes more on Northmarket beams with an open bridge and on mill materials under a weight limit', () => {
+  const state = { ...until(newGame(0), 14), serviceDue: 0 };
+  const beamLane = 'steelworks-northmarket';
+  const profit = (lane, disruptions) => forecastDay({
+    ...moveTruck(state, 9, lane), priority: lane, disruptions,
+  }).profit;
+  assert.ok(profit(beamLane, []) > profit('steelworks-crossroads', []));
+  const works = [{ kind: 'beam-limit', start: 15, end: 19 }];
+  assert.ok(profit(beamLane, works) < profit('steelworks-crossroads', works));
+});
+
+test('local receipts and confidence determine beam orders on the same day, with a seasonal threshold for expansion', () => {
+  const state = until(newGame(0), 14);
+  const market = 'northmarket';
+  function orders(day, pallets, confidence, pausedThrough = 0) {
+    const plan = structuredClone(state);
+    plan.day = day - 1;
+    plan.nodes[market].reputation = confidence;
+    plan.nodes[market].pausedThrough = pausedThrough;
+    plan.dispatchHistory = pallets.map(quantity => ({ lanes: { 'crossroads-northmarket-materials': { quantity } } }));
+    return forecastDay(plan).beams[market].ordered;
+  }
+  assert.equal(orders(15, [6, 6, 5], 70), 0);
+  assert.equal(orders(15, [6, 6, 6], 40), 1);
+  assert.equal(orders(15, [11, 11, 11], 39), 0);
+  assert.equal(orders(15, [11, 11, 11], 69), 1);
+  assert.equal(orders(15, [11, 11, 11], 70), 2);
+  assert.equal(orders(15, [11, 11, 11], 70, 15), 0);
+  assert.equal(orders(15, [9, 9, 9], 70), 1);
+  assert.equal(orders(25, [9, 9, 9], 70), 2);
+});
+
+test('on the same food lane a standard delivers more in clear weather and a refrigerated truck delivers more in heat', () => {
+  let state = buyTruck({ ...newGame(0), cash: 9999, serviceDue: 0 }, 'refrigerated');
+  state.priority = NORTH_FOOD;
+  state.nodes.crossroads.stock.food = 100;
+  const replacement = roster(state, 'idle').find(t => t.type === 'refrigerated');
+  const plan = moveTruck(moveTruck(state, roster(state, NORTH_FOOD)[0].id, 'idle'), replacement.id, NORTH_FOOD);
+  for (const [weather, standard, refrigerated] of [['clear', 12, 10], ['heatwave', 8, 10]]) {
+    const run = s => advanceDay(s, { projectedWeather: weather }).report.lanes[NORTH_FOOD];
+    assert.equal(run(state).quantity, standard);
+    assert.equal(run(plan).quantity, refrigerated);
+    assert.equal(run(state).coolingLoss, weather === 'heatwave' ? 4 : 0);
+    assert.deepEqual(run(plan).drivers, [replacement.id]);
+    assert.equal(run(plan).coolingLoss, 0);
+  }
+  const awayPlan = moveTruck(state, replacement.id, 'cedar-crossroads');
+  awayPlan.nodes.crossroads.stock.food = 0;
+  awayPlan.nodes.cedar.stock.food = 30;
+  assert.equal(catchUp(awayPlan, awayPlan.savedAt + AWAY_BLOCK_MS).away.moved.food,
+    2 * roster(awayPlan, 'cedar-crossroads').length);
+});
+
+test('a day-eight refrigerated purchase earns back its premium on the bypass while a standard wins on the shorter Lakeside lane', () => {
+  const opening = until(newGame(0), 8);
+  const network = moveTruck(opening, roster(opening, LAKE_FOOD)[0].id, NORTH_FOOD);
+  function campaign(type, lane) {
+    const purchased = buyTruck(network, type);
+    let state = moveTruck(purchased, purchased.fleet.at(-1).id, lane);
+    state = setPriority(state, lane);
+    const food = [];
+    while (state.day < 60) {
+      state = advanceDay(state);
+      food.push(state.report.lanes[lane].quantity);
+    }
+    return { cash: state.cash, food };
+  }
+  for (const [lane, winner, runnerUp] of [[BYPASS, 'refrigerated', 'standard'], [LAKE_FOOD, 'standard', 'refrigerated']]) {
+    const best = campaign(winner, lane);
+    const other = campaign(runnerUp, lane);
+    assert.ok(best.cash > other.cash, lane);
+    assert.ok(best.food.filter((n, day) => n > other.food[day]).length > best.food.length / 2, lane);
+  }
 });

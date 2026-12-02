@@ -26,7 +26,7 @@ On the opening day Northmarket needs 15 fresh-food pallets and receives 10 in he
 
 At 1×, an operating day passes every 18 seconds. Select **1×**, **4×**, or **10×**, pause and resume at the chosen speed, or step through one day at a time. Choose **Watch network** to keep freight and daily reports in view.
 
-**Away work** has a separate switch. It moves up to two pallets per assigned truck on each supplier-to-depot lane every five minutes away, within available supplier inventory and depot space. It credits at most eight hours per absence and carries partial batches between absences. The return report shows what reached Crossroads. Live operations resume on return, with the operating day, customer deliveries, contract deadlines, and daily accounts held at their last live values. A new game starts with away work on, and an older paused save starts with it off.
+**Away work** has a separate switch. Every five minutes away, each standard or refrigerated truck assigned to an inbound depot lane moves up to two pallets. A flatbed moves up to three materials or one food pallet. Available stock and depot space limit all trucks. It credits at most eight hours per absence and carries partial batches between absences. The return report shows what reached Crossroads. Live operations resume on return, with the operating day, customer deliveries, contract deadlines, and daily accounts held at their last live values. A new game starts with away work on, and an older paused save starts with it off.
 
 Run `npm run balance` for a 60-day comparison from the same opening, with nine trucks throughout. Compare doing nothing, accepting every contract, assigning the spare once, or moving it each day. Both dispatch strategies use the in-game forecast to maximize the next day’s fill rate and break ties on profit. The report samples cash, each market’s reputation, average fill rate and contract outcomes.
 
@@ -34,9 +34,23 @@ Run `npm run balance` for a 60-day comparison from the same opening, with nine t
 
 From operating day 8, Fairhaven Foods offers a permanent route under **Contracts**. Opening it costs $4,200 and assigns one existing truck. Choose an idle truck or move one from a named lane. Compare seven operating days of deliveries, farm pickups, spoilage, shop visits, confidence and closing cash with waiting. Tomorrow uses the dispatch forecast. Days two through seven average 16 scenarios drawn from the usual weather frequencies with average supplier variation. Both plans use the same scenarios and include announced disruptions. Later weather and production can change deliveries, confidence, cash and service dates.
 
-Under **Contracts**, choose which lane releases a truck when maintenance exceeds the idle fleet. Spares cover visits first. If the selected lane has too few trucks, the longest remaining routes supply the rest (ties follow lane ID alphabetically). Striped lanes on the map identify affected departures. The map caption names each shop truck by lane and assignment number.
+Under **Contracts**, choose which lane releases a truck when maintenance exceeds the idle fleet. Spares cover visits first. If the selected lane has too few trucks, the longest remaining routes supply the rest (ties follow lane ID alphabetically). Striped lanes on the map identify affected departures. The map caption names the truck in the shop, its replacement and the affected lane. The highest mileage since service determines which truck visits. Beam lanes need a flatbed to cover.
 
 Fairhaven buys food directly from Cedar Farms, 47 km away. Choose the first pickup at Cedar before signing and change it later in **Contracts**. The other pickups follow the order shown beside the selector. **Logbook** keeps seven completed days of lane results and forecasts the coming week using your standing assignments. Older saves start collecting lane details on their next operating day.
+
+## Trucks and construction orders
+
+Each truck keeps its fleet number when reassigned. New games start with eight standards and a spare flatbed. Earlier saves keep every truck and assignment as a standard. Fleet sells all three bodies. Both the network and fleet assignment controls let you choose a specific truck and preview tomorrow’s changes before moving it.
+
+| Body | Food | Materials | Steel beams |
+| --- | ---: | ---: | ---: |
+| Standard | 12 pallets | 14 pallets | — |
+| Refrigerated | 10 pallets | 10 pallets | — |
+| Flatbed | 8 pallets | 18 pallets | 1 whole beam |
+
+Steelworks cuts one beam from eight materials at loading. A flatbed delivers it directly to a market for $440. The mill’s ordinary depot pickup competes for the same stock. Giving the beam lane first dispatch can leave fewer materials for the depot. On food runs of at least 100 km, including the Cedar–Lakeside bypass, standards and flatbeds reserve five spaces for ice in all weather. Shorter food runs reserve four spaces only during heatwaves. A refrigerated truck still carries ten food pallets. Rain reduces loose-cargo capacity by two pallets. A beam always takes one full flatbed.
+
+Construction spot orders begin on day 15. A market with at least 40 confidence that received 18 materials over the last three operating days orders one beam. At 70 confidence, 33 materials earn a second beam. That threshold falls to 27 when seasonal materials demand adds at least two pallets. Spot revenue is separate from regular pallet service and confidence, and suspension stops spot orders too. An announced Northmarket bridge weight limit blocks loaded beams on that road. Contracts and Logbook show beam orders, deliveries and reasons for misses.
 
 ## Plan for a changing network
 

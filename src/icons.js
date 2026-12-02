@@ -1,3 +1,4 @@
+import snowflake from 'lucide-static/icons/snowflake.svg?raw';
 import anchor from 'lucide-static/icons/anchor.svg?raw';
 import arrowRight from 'lucide-static/icons/arrow-right.svg?raw';
 import arrowUpRight from 'lucide-static/icons/arrow-up-right.svg?raw';
@@ -39,7 +40,11 @@ import wheat from 'lucide-static/icons/wheat.svg?raw';
 import wrench from 'lucide-static/icons/wrench.svg?raw';
 import x from 'lucide-static/icons/x.svg?raw';
 
-const icons = {
+// Side view of an open-deck truck; the enclosed truck icon denotes a standard body.
+const flatbed = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 14h13V7h4l3 5v5h-2M2 14v3h2m4 0h8"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg>';
+const beam = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v3h-6v10h6v3H4v-3h6V7H4z"/></svg>';
+
+const icons = { snowflake, flatbed, beam,
   'anchor': anchor,
   'arrow-right': arrowRight,
   'arrow-up-right': arrowUpRight,
