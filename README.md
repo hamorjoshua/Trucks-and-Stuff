@@ -40,10 +40,12 @@ Fairhaven buys food directly from Cedar Farms, 47 km away. Choose the first pick
 
 ## Plan for a changing network
 
-Starting on day 10, watch the map for a notice two operating days before a five-day disruption. Bridge repairs close the Lakeside depot food lane, a dock strike slows Bayport, a harvest crew shortage cuts Cedar output, and a staffing shortage caps Crossroads outbound loading. Read the posted dates in the map or Logbook. Away work advances neither the notice period nor the disruption.
+From day 10, the map and Logbook announce incidents one or two operating days before they begin. Notices arrive at irregular intervals. Incidents last four to eight days and two can overlap. Road repairs can close food or materials lanes to either depot customer. Temporary receiving sites shift orders between markets and request an extra 10 pallets of the affected cargo each day. The Lakeside food bypass stays open during repairs on the depot route.
 
-After the first two weeks, regional food and materials orders follow a six-week seasonal cycle. Logbook shows recent orders by cargo, the seasonal change expected over the next week, and how deliveries and contracts affected confidence. Markets at 82 confidence expand their standing food order. At 25 or lower they cut orders until confidence recovers.
+A materials strike at either Bayport or Steelworks shifts pickup capacity to the other supplier. During Cedar harvest shortages, Contracts offers one wholesale food lot per day for Crossroads and previews the cash and deliveries with or without it. Crossroads crew shortages limit outbound loads. Away work advances neither notice periods nor disruptions.
 
-Run `node scripts/changing-network.js` for a matched 60-day campaign comparing a day-eight plan held fixed with dispatch reviews on announcement and reopening. Both use the same nine trucks and the published weekly outlook.
+After the first two weeks, regional orders follow a six-week seasonal cycle. At 82 confidence a market expands its standing food order. At 25 or lower it issues a warning. Three consecutive operating days below 85% service while at risk suspend regular orders for six days. Adequate service resets the count. Booked freight can still move. Logbook records the lost volume and the date ordering resumes.
+
+Run `node scripts/changing-network.js` for a matched 60-day campaign or supply a numeric seed. The comparison holds fleet size, Fairhaven signing, weather and incident draws constant. It reports actual deliveries, orders, cash and withheld business for the early plan, replanning, and the highest-delivery fixed plan among the configurations replayed in hindsight.
 
 The [balance experiments](docs/balance.md) document freight contracts, depot investments and dispatch tests.
