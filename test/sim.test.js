@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   AWAY_BLOCK_MS, OFFLINE_LIMIT, LANES, LOADING_DOCK_COST, LOADING_DOCK_PALLETS, newGame, forecastDay, advanceDay,
   idleTrucks, assignTrucks, buyLoadingDock, buyTruck, setPriority, acceptContract, contractPallets, truckPrice,
-  catchUp, forecastWeek, regularPallets, projectedProgress, signFairhaven, FAIRHAVEN_DAY, FAIRHAVEN_COST,
+  catchUp, seasonalChange, forecastWeek, regularPallets, projectedProgress, signFairhaven, FAIRHAVEN_DAY, FAIRHAVEN_COST,
 } from '../src/sim.js';
 
 const NORTH_FOOD = 'crossroads-northmarket-food';
@@ -408,7 +408,13 @@ test('rolling market records contain every regular shortfall and actual opening 
       const missed = next.report.shortage.filter(s => s.nodeId === id).reduce((sum, s) => sum + s.quantity, 0);
       const entries = next.marketHistory[id];
       assert.equal(entries.length, Math.min(7, i + 1));
-      assert.deepEqual(entries.at(-1), { day: next.day, missed, before: state.nodes[id].reputation, after: next.nodes[id].reputation });
+      const entry = entries.at(-1);
+      assert.deepEqual(entry.demand, next.report.demand[id]);
+      assert.equal(entry.missed, missed);
+      assert.equal(entry.day, next.day);
+      assert.equal(entry.before, state.nodes[id].reputation);
+      assert.equal(entry.after, next.nodes[id].reputation);
+      assert.equal(entry.before + entry.serviceChange, entry.after);
     }
     state = next;
   }
@@ -450,34 +456,29 @@ test('Cedar pickup order transfers scarce food independently of the shop and dep
   assert.deepEqual(depotFirst.shop, marketFirst.shop);
 });
 
-test('weekly estimates use the public next-day outlook and common normal conditions thereafter', () => {
+test('weekly estimates keep tomorrow exact and retain the shop and donor trade-offs', () => {
   const eligible = until(newGame(0), 8);
   const plans = [eligible, signFairhaven(eligible, 'idle'), signFairhaven(eligible, NORTH_FOOD)];
   const weeks = plans.map(plan => {
     const snapshot = structuredClone(plan);
     const week = forecastWeek(plan);
     assert.deepEqual(plan, snapshot);
-    let live = JSON.parse(JSON.stringify(plan));
-    assert.equal(week.length, 7);
-    for (const [index, day] of week.entries()) {
-      live = advanceDay(live, { normalConditions: index > 0 });
-      if (index > 0) assert.equal(day.report.weather, 'clear');
-      assert.deepEqual(day.report, live.report);
-      assert.equal(day.cash, live.cash);
-      assert.deepEqual(day.confidence, Object.fromEntries(Object.keys(live.report.demand)
-        .map(id => [id, live.nodes[id].reputation])));
-      assert.deepEqual(live.dispatchHistory.at(-1), { day: live.day, shop: live.report.shop, lanes: live.report.lanes });
+    assert.deepEqual(week.map(d => d.day), [9, 10, 11, 12, 13, 14, 15]);
+    const live = advanceDay(plan);
+    assert.equal(week[0].cash, live.cash);
+    for (const [id, market] of Object.entries(week[0].markets)) {
+      assert.equal(market.delivered, regularPallets(live.report, id));
+      assert.equal(market.confidence, live.nodes[id].reputation);
     }
-    assert.equal(live.dispatchHistory.length, 7);
+    assert.deepEqual(week[0].shop, live.report.shop.map(t => ({ ...t, chance: 1 })));
     return week;
   });
   const [wait, spare, donor] = weeks;
-  const laneLossDays = week => week.filter(day => day.report.shop.some(truck => truck.laneId !== 'idle')).length;
-  assert.deepEqual(weeks.map(laneLossDays), [0, 3, 0]);
+  assert.ok(wait.every(d => d.laneLoss === 0));
+  assert.ok(spare.some(d => d.laneLoss > 0));
+  assert.ok(donor.every(d => d.laneLoss === 0));
   assert.ok(wait.at(-1).cash > spare.at(-1).cash);
-  assert.ok(spare.at(-1).confidence.lakeside < wait.at(-1).confidence.lakeside);
-  assert.ok(donor.at(-1).confidence.lakeside > spare.at(-1).confidence.lakeside);
-  assert.ok(donor.at(-1).confidence.northmarket < spare.at(-1).confidence.northmarket);
+  assert.ok(donor.at(-1).markets.northmarket.confidence < spare.at(-1).markets.northmarket.confidence);
 });
 
 test('different hidden futures with the same tomorrow give identical weekly estimates', () => {
@@ -508,4 +509,87 @@ test('a saved 48-pallet food offer retains the order volume needed to complete i
   assert.equal(result.contracts[0].delivered, 48);
   assert.equal(result.report.contracts, offer.reward);
   assert.ok(forecastDay(result).demand.northmarket.food < 18);
+});
+
+test('all four disruptions get two live days of notice and expire on the posted date', () => {
+  const kinds = new Set();
+  let state = until(newGame(0), 9);
+  assert.ok(forecastWeek(state).every(d => !d.disruption));
+  while (state.day < 41) {
+    const previous = state;
+    state = advanceDay(state);
+    const notice = state.disruption;
+    if (notice && !previous.disruption) {
+      assert.equal(notice.start, state.day + 2);
+      assert.ok(state.report.events.some(e => e.detail.includes('Days ' + notice.start)));
+      assert.deepEqual(forecastWeek(state).filter(d => d.disruption).map(d => d.day),
+        Array.from({ length: 5 }, (_, i) => notice.start + i));
+      const away = catchUp(state, state.savedAt + 2 * OFFLINE_LIMIT);
+      assert.equal(away.away.capped, true);
+      assert.equal(away.state.day, state.day);
+      assert.deepEqual(away.state.disruption, notice);
+      assert.deepEqual(away.state.marketHistory, state.marketHistory);
+      kinds.add(notice.kind);
+    }
+    assert.deepEqual(state.report.disruption, notice && state.day >= notice.start ? notice : undefined);
+  }
+  assert.equal(kinds.size, 4);
+});
+
+test('closed bridges, limited loading crews and supplier stoppages change physical freight', () => {
+  const base = assignTrucks(newGame(0), BYPASS, 1);
+  const forecast = (kind, patch = {}) => forecastDay({ ...base, ...patch, disruption: { kind, start: 2, end: 6 } });
+  const bridge = forecast('bridge');
+  assert.equal(bridge.lanes[LAKE_FOOD].blocked, 'closed');
+  assert.equal(bridge.lanes[LAKE_FOOD].quantity, 0);
+  assert.ok(bridge.lanes[BYPASS].quantity > 0);
+  const staffed = forecast('depot');
+  assert.equal(staffed.shipments.filter(s => s.from === 'crossroads').reduce((n,s) => n + s.quantity, 0), 28);
+  assert.ok(Object.values(staffed.lanes).some(l => l.blocked === 'crew'));
+  assert.ok(forecast('depot', { priority: LAKE_FOOD }).lanes[LAKE_FOOD].quantity > staffed.lanes[LAKE_FOOD].quantity);
+  const ordinary = forecastDay(base);
+  assert.equal(ordinary.produced.food - forecast('harvest').produced.food, 14);
+  assert.equal(ordinary.produced.materials - forecast('port').produced.materials, Math.min(10, ordinary.lanes['bayport-crossroads'].stock - base.nodes.bayport.stock.materials));
+});
+
+test('standing orders expand, shrink and recover; seasonal cargo trends reverse', () => {
+  const base = signFairhaven(until(newGame(0), 8), 'idle');
+  const order = (reputation, terms) => {
+    const state = structuredClone(base);
+    Object.assign(state.nodes.fairhaven, { reputation, terms });
+    return advanceDay(state).marketHistory.fairhaven.at(-1);
+  };
+  assert.equal(order(82).terms, 'expanded');
+  assert.equal(order(75, 'expanded').demand.food - order(75, 'regular').demand.food, 4);
+  assert.equal(order(69, 'expanded').terms, 'regular');
+  assert.equal(order(25).terms, 'reduced');
+  assert.equal(order(36, 'regular').demand.food - order(36, 'reduced').demand.food, 4);
+  assert.equal(order(38, 'reduced').terms, 'regular');
+  assert.ok(seasonalChange(25, 'northmarket', 'food') < 0);
+  assert.ok(seasonalChange(46, 'northmarket', 'food') > 0);
+  assert.ok(seasonalChange(25, 'northmarket', 'materials') > 0);
+});
+
+test('weather-weighted week tracks deliveries and earnings over matched live futures', () => {
+  const start = until(signFairhaven(until(newGame(0), 8), 'idle'), 10);
+  let liveCash = 0, forecastCash = 0, clearCash = 0;
+  let livePallets = 0, forecastPallets = 0, clearPallets = 0;
+  const delivered = state => Object.keys(state.report.demand).reduce((n, id) => n + regularPallets(state.report, id), 0);
+  for (let i = 1; i <= 32; i++) {
+    let live = { ...start, seed: Math.imul(i, 2654435761) >>> 0 };
+    let clear = live;
+    const week = forecastWeek(live);
+    forecastCash += week.at(-1).cash;
+    for (const [index, day] of week.entries()) {
+      live = advanceDay(live);
+      clear = advanceDay(clear, index ? { projectedWeather: 'clear' } : {});
+      livePallets += delivered(live);
+      clearPallets += delivered(clear);
+      forecastPallets += Object.values(day.markets).reduce((n, m) => n + m.delivered, 0);
+    }
+    liveCash += live.cash;
+    clearCash += clear.cash;
+  }
+  assert.ok(Math.abs(forecastCash - liveCash) < Math.abs(clearCash - liveCash));
+  assert.ok(Math.abs(forecastPallets - livePallets) < Math.abs(clearPallets - livePallets));
 });

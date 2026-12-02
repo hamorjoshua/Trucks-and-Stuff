@@ -3,7 +3,7 @@ import '@fontsource-variable/space-grotesk';
 import './style.css';
 import { icon } from './icons.js';
 import {
-  CEDAR_ORDER, DEFAULT_SERVICE_LANE, firstCedarPickup, forecastWeek, FAIRHAVEN, FAIRHAVEN_COST, FAIRHAVEN_DAY, FAIRHAVEN_ROUTE, activeLanes, signFairhaven,
+  DISRUPTIONS, seasonalChange, CEDAR_ORDER, DEFAULT_SERVICE_LANE, firstCedarPickup, forecastWeek, FAIRHAVEN, FAIRHAVEN_COST, FAIRHAVEN_DAY, FAIRHAVEN_ROUTE, activeLanes, signFairhaven,
   AWAY_BLOCK_MS, CARGOS, CONDITIONS, DAY_MS, LANES, LIVE_RATES, LOADING_DOCK_COST, LOADING_DOCK_PALLETS, NODES,
   acceptContract, advanceDay, assignTrucks, buyLoadingDock, buyTruck, catchUp, contractPallets, forecastDay,
   idleTrucks, newGame, projectedProgress, regularPallets, setPriority, truckPrice,
@@ -162,6 +162,7 @@ function freightBoard(lane, forecast) {
           </div>`}
       </div>
     </div>
+    ${disruptionNotice(state.disruption, state.day)}
     ${showMap ? `<div class="network-map condition-${state.weather}${state.speed ? '' : ' clock-paused'}" role="group" aria-label="Freight network map">
       <div class="map-environment">
         ${activeLanes(state).map((item) => {
@@ -170,7 +171,7 @@ function freightBoard(lane, forecast) {
           const shortage = run?.assigned && (shortageAt(state.report, item.to, item.cargo) ||
             (run.stock < run.capacity && run.stock < run.remaining));
           return control('lane', laneDescription(item) + ' · ' + laneResult(item.id, run), '',
-            `map-lane cargo-${item.cargo}${laneReport(state.report, item.id)?.quantity ? ' active' : ''}${selected ? ' selected' : ''}${shortage ? ' urgent' : ''}${run?.inShop ? ' shop' : ''}`,
+            `map-lane cargo-${item.cargo}${laneReport(state.report, item.id)?.quantity ? ' active' : ''}${selected ? ' selected' : ''}${shortage ? ' urgent' : ''}${run?.inShop ? ' shop' : ''}${run?.blocked === 'closed' ? ' closed' : ''}`,
             `data-value="${item.id}" style="${routeStyle(item)}" aria-pressed="${selected}"`);
         }).join('')}
         ${shipments.map((shipment, index) => {
@@ -188,12 +189,12 @@ function freightBoard(lane, forecast) {
           `data-value="${node.id}" style="--x:${node.x}%;--y:${node.y}%"`);
       }).join('')}
     </div>
-    <div class="map-legend"><span><i class="legend-lane"></i> Selected lane</span><span><i class="legend-shipment"></i> Freight moved today</span><span><i class="legend-shortage"></i> Short lane</span><span><i class="legend-shop"></i> In service</span></div>
+    <div class="map-legend"><span><i class="legend-lane"></i> Selected lane</span><span><i class="legend-shipment"></i> Freight moved today</span><span><i class="legend-shortage"></i> Short lane</span><span><i class="legend-shop"></i> In service</span><span><i class="legend-closed"></i> Closed</span></div>
     <div class="shop-caption">${icon('wrench')} <strong>Day ${state.day}</strong> · ${state.report.shop ? shopText(state.report.shop) : plural(state.report.inService, 'truck in service')}<br><strong>Tomorrow</strong> · ${shopText(forecast.shop)}</div>`
     : `<div class="lane-ledger">${activeLanes(state).map((item) => {
       const latest = laneReport(state.report, item.id);
       return control('lane', laneDescription(item),
-        `<span class="lane-row-icon">${icon(CARGOS[item.cargo].icon)}</span><span class="lane-row-route"><strong>${NODE_NAMES[item.from].name} ${icon('arrow-right')} ${NODE_NAMES[item.to].name}</strong><small>${CARGOS[item.cargo].name} · ${item.km} km</small></span><span>${plural(latest?.quantity ?? 0, 'pallet')}</span><span>${plural(state.lanes[item.id].trucks, 'truck')}</span>`,
+        `<span class="lane-row-icon">${icon(CARGOS[item.cargo].icon)}</span><span class="lane-row-route"><strong>${NODE_NAMES[item.from].name} ${icon('arrow-right')} ${NODE_NAMES[item.to].name}</strong><small>${CARGOS[item.cargo].name} · ${item.km} km</small></span><span>${laneResult(item.id, latest)}</span><span>${plural(state.lanes[item.id].trucks, 'truck')}</span>`,
         `lane-row${lane.id === item.id ? ' selected' : ''}`, `data-value="${item.id}" aria-pressed="${lane.id === item.id}"`);
     }).join('')}</div>`}
     <div class="selected-lane">
@@ -260,6 +261,8 @@ function dispatchPanel(lane, forecast) {
   const stoppedBy = {
     unassigned: 'No trucks are booked for this lane.',
     maintenance: 'Maintenance leaves no trucks available for this departure.',
+    closed: 'Bridge repairs close this lane.',
+    crew: 'Crossroads has reached its daily loading limit.',
     stock: `There is no freight left to load at ${origin.name}.`,
     demand: market ? `${destination.name} has already filled these orders from another lane.` : `${destination.name} has no room for more pallets.`,
   }[nextLane?.blocked];
@@ -450,20 +453,32 @@ function laneName(id) {
   return laneDescription(LANE_NAMES[id]);
 }
 
+function disruptionNotice(notice, day) {
+  if (!notice) return '';
+  const info = DISRUPTIONS[notice.kind];
+  return `<aside class="disruption-notice"><strong>${day < notice.start ? 'Upcoming' : 'Active'} · ${info.name}</strong>
+    <span>Days ${notice.start}–${notice.end} inclusive</span><p>${info.detail}</p></aside>`;
+}
+
 function shopText(shop) {
   if (!shop?.length) return 'No service scheduled';
-  return shop.map(({ laneId, slot }) => laneId === 'idle' ? `Spare truck ${slot} in shop`
-    : `${laneName(laneId)} · truck ${slot} in shop`).join(' / ');
+  return shop.map(({ laneId, slot, chance = 1 }) => {
+    const label = laneId === 'idle' ? `Spare truck ${slot}` : `${laneName(laneId)} · truck ${slot}`;
+    return `${label} in shop${chance < 1 ? ' (' + Math.round(chance * 100) + '% of forecasts)' : ''}`;
+  }).join(' / ');
 }
 
 function laneResult(id, run) {
   if (!run) return 'Opens tomorrow';
   if (run.remaining === undefined) return `${plural(run.quantity, 'pallet')} moved`;
   const parts = [];
+  if (run.blocked === 'closed') parts.push('bridge closed');
+  if (run.blocked === 'crew') parts.push('Crossroads loading limit reached');
   if (run.inShop) parts.push(`${plural(run.inShop, 'truck')} in shop`);
+  if (run.blocked === 'stock') parts.push('no freight at loading');
   if (!run.assigned) parts.push('no assigned truck');
   if (!run.remaining) parts.push(LANE_NAMES[id].to === 'crossroads' ? 'depot full' : 'order filled');
-  if (run.remaining > run.quantity && run.assigned > run.inShop) {
+  if (!run.blocked && run.remaining > run.quantity && run.assigned > run.inShop) {
     if (run.quantity === run.stock) parts.push(`only ${run.stock} pallets at loading`);
     if (run.quantity === run.capacity) parts.push(`truck capacity ${run.capacity}`);
   }
@@ -471,38 +486,32 @@ function laneResult(id, run) {
 }
 
 function weekSummary(current, proposed, signing) {
-  const ids = Object.keys(proposed.at(-1).confidence);
-  const row = (label, values) => `<tr><th scope="row">${label}</th>${values.map(value => `<td>${value}</td>`).join('')}</tr>`;
+  const ids = Object.keys(proposed[0].markets);
   const plans = [current, proposed];
-  return `<div class="priority-outlook"><table><caption>Days ${current[0].report.day}–${current.at(-1).report.day} with these assignments</caption>
-    <thead><tr><th>Outcome</th><th>${signing ? 'Wait' : 'Current'}</th><th>${signing ? 'Sign' : 'Proposed'}</th></tr></thead><tbody>
-    ${ids.map(id => row(NODE_NAMES[id].name + ' · regular pallets', plans.map(days => {
-      if (!days[0].report.demand[id]) return '—';
-      let shipped = 0, ordered = 0;
-      for (const { report } of days) {
-        shipped += regularPallets(report, id);
-        ordered += report.demand[id].food + report.demand[id].materials;
-      }
-      return `${shipped} / ${ordered}`;
-    })) + row('Closing confidence', plans.map(days => days.at(-1).confidence[id] ?? '—'))).join('')}
-    ${CEDAR_ORDER.filter(id => plans.some(days => days[0].report.lanes[id]?.assigned)).map(id =>
-      row('Cedar → ' + NODE_NAMES[LANE_NAMES[id].to].name + ' · pickups', plans.map(days =>
-        days.reduce((total, day) => total + (day.report.lanes[id]?.quantity ?? 0), 0)))).join('')}
-    ${row('Food spoiled', plans.map(days => days.reduce((total, day) => total + day.report.spoiled.food, 0)))}
-    ${row('Days a lane loses a truck', plans.map(days => days.filter(({ report }) => report.shop.some(t => t.laneId !== 'idle')).length))}
-    ${row('Closing cash', plans.map(days => dollars(days.at(-1).cash)))}</tbody></table></div>`;
+  const row = (label, fn) => `<tr><th scope="row">${label}</th>${plans.map(days => `<td>${fn(days)}</td>`).join('')}</tr>`;
+  const sum = (days, fn) => Math.round(days.reduce((total, day) => total + fn(day), 0));
+  return `<div class="priority-outlook"><table><caption>Days ${current[0].day}–${current.at(-1).day} with these assignments</caption>
+    <thead><tr><th>Estimated outcome</th><th>${signing ? 'Wait' : 'Current'}</th><th>${signing ? 'Sign' : 'Proposed'}</th></tr></thead><tbody>
+    ${ids.map(id => row(NODE_NAMES[id].name + ' · regular pallets', days => days[0].markets[id]
+      ? sum(days, d => d.markets[id].delivered) + ' / ' + sum(days, d => d.markets[id].ordered) : '—')
+      + row('Closing confidence', days => days[0].markets[id] ? Math.round(days.at(-1).markets[id].confidence) : '—')).join('')}
+    ${CEDAR_ORDER.filter(id => plans.some(days => days.some(d => d.pickups[id]))).map(id => row('Cedar → ' + NODE_NAMES[LANE_NAMES[id].to].name + ' · pickups', days => sum(days, d => d.pickups[id]))).join('')}
+    ${row('Food spoiled', days => sum(days, d => d.spoiled))}
+    ${row('Days a lane loses a truck', days => days.reduce((n, d) => n + d.laneLoss, 0).toFixed(1))}
+    ${row('Closing cash', days => dollars(days.at(-1).cash))}</tbody></table></div>`;
 }
 
-const weekAssumptions = 'Tomorrow uses the dispatch forecast. The following six days assume clear roads and average supplier output. Weather and freight volumes can shift deliveries, confidence and shop dates.';
+const weekAssumptions = 'Tomorrow uses the exact dispatch forecast. Later days include announced disruptions and average 16 weather scenarios using the usual rain, heat, port and fuel risks. New disruptions are excluded until announced.';
 function dailyForecast(days, title) {
   return `<details class="week-detail"><summary>${title}</summary>
-    ${days.map(({ report, confidence }) => `<p><strong>Day ${report.day}</strong> · ${shopText(report.shop)}<br>
-      ${Object.entries(confidence).map(([id, value]) => `${NODE_NAMES[id].name} · ${regularPallets(report, id)} delivered · ${value} confidence`).join('<br>')}</p>`).join('')}</details>`;
+    ${days.map(day => `<p><strong>Day ${day.day}</strong> · ${shopText(day.shop)}<br>
+      ${day.disruption ? DISRUPTIONS[day.disruption.kind].name + ' through day ' + day.disruption.end + '<br>' : ''}
+      ${Object.entries(day.markets).map(([id, m]) => `${NODE_NAMES[id].name} · ${Math.round(m.delivered)} / ${Math.round(m.ordered)} pallets · ${Math.round(m.confidence)} confidence`).join('<br>')}</p>`).join('')}</details>`;
 }
 
 function serviceSchedule(days) {
-  const visits = days.filter(({ report }) => report.shop.length);
-  return visits.length ? visits.map(({ report }) => `Day ${report.day} · ${shopText(report.shop)}`).join('<br>') : 'No shop visits this week';
+  const visits = days.filter(day => day.shop.length);
+  return visits.length ? visits.map(day => `Day ${day.day} · ${shopText(day.shop)}`).join('<br>') : 'No shop visits this week';
 }
 
 function policyFor(candidate) {
@@ -534,6 +543,7 @@ function fairhavenOffer() {
     <p>Shop visits use spare trucks first, then trucks from your chosen lane. Additional visits use the longest staffed routes first, with food before materials on equal-length routes.</p>
     ${plan.nodes.fairhaven ? `<label>First pickup at Cedar <select id="cedar-first">${options(CEDAR_ORDER.map(id => [id, NODE_NAMES[LANE_NAMES[id].to].name]), plan.cedarFirst)}</select></label>
     <p>Cedar normally packs about 31 pallets a day and produces less in heatwaves. Remaining food loads in this order · ${CEDAR_ORDER.filter(id => id !== plan.cedarFirst).map(id => NODE_NAMES[LANE_NAMES[id].to].name).join(' → ')}.</p>` : ''}
+    ${disruptionNotice(state.disruption, state.day)}
     ${available ? `<p>${weekAssumptions}</p>${weekSummary(current, proposed, signing)}
     <p><strong>${signing ? 'If you wait' : 'Current shop schedule'}</strong><br>${serviceSchedule(current)}</p>
     <p><strong>${signing ? 'If you sign' : 'Estimated shop schedule'}</strong><br>${serviceSchedule(proposed)}</p>
@@ -548,7 +558,24 @@ function fairhavenOffer() {
 function marketHistory() {
   return Object.entries(state.marketHistory ?? {}).map(([id, days]) => {
     const missed = days.reduce((sum, day) => sum + day.missed, 0);
-    return `<p><strong>${NODE_NAMES[id].name}</strong> · Days ${days[0].day}–${days.at(-1).day}: ${missed} ordinary pallets unfilled. Confidence ${days[0].before} → ${days.at(-1).after}.</p>`;
+    const cargos = id === 'fairhaven' ? ['food'] : ['food', 'materials'];
+    const trend = cargos.map(cargo => {
+      const delta = seasonalChange(state.day + 7, id, cargo) - seasonalChange(state.day, id, cargo);
+      return `${cargo} ${delta > 0 ? '+' : ''}${delta}`;
+    }).join(', ');
+    const records = days.filter(d => d.demand).map(d => {
+      const contract = d.after - d.before - d.serviceChange;
+      const runs = state.dispatchHistory?.find(row => row.day === d.day)?.lanes ?? {};
+      const shortLanes = d.missed ? cargos.flatMap(cargo => {
+        const lanes = Object.entries(runs).filter(([lane]) => LANE_NAMES[lane].to === id && LANE_NAMES[lane].cargo === cargo);
+        if (lanes.reduce((n, [, run]) => n + run.quantity, 0) >= d.demand[cargo]) return [];
+        return lanes.map(([lane, run]) => laneName(lane) + ' · ' + laneResult(lane, run));
+      }) : [];
+      return `<p>Day ${d.day} · ${cargos.map(c => d.demand[c] + ' ' + c).join(', ')} ordered · ${d.missed} unfilled · ${d.terms} order.
+        Confidence ${d.before} → ${d.after} (service ${d.serviceChange >= 0 ? '+' : ''}${d.serviceChange}${contract ? ', contracts ' + contract : ''}).${shortLanes.length ? '<br>' + shortLanes.join('<br>') : ''}</p>`;
+    }).join('');
+    return `<p><strong>${NODE_NAMES[id].name}</strong> · Days ${days[0].day}–${days.at(-1).day}: ${missed} ordinary pallets unfilled. Confidence ${days[0].before} → ${days.at(-1).after}. Seasonal change by day ${state.day + 7} · ${trend} pallets per day.</p>
+      <details class="week-detail"><summary>${NODE_NAMES[id].name} order history</summary>${records || 'Detailed orders begin next day.'}</details>`;
   }).join('');
 }
 
@@ -601,8 +628,10 @@ function returnNotice() {
 function activeView() {
   if (tab === 'fleet') return fleetPanel();
   if (tab === 'contracts') return contractsPanel();
-  if (tab === 'logbook') return `${dailyAccounts()}<section class="panel fleet-body"><h2>Recent market service</h2>${marketHistory() || '<p>Service records begin with the next operating day.</p>'}
+  if (tab === 'logbook') return `${disruptionNotice(state.disruption, state.day)}${dailyAccounts()}<section class="panel fleet-body"><h2>Recent market service</h2>
+    <p>Filling every regular order earns 3 confidence. Filling at least 90% earns 1, and falling below 85% costs 2. At 82 confidence a market adds 4 daily food pallets until confidence falls below 70. At 25 or lower it cuts each daily order by 4 until confidence reaches 38 (minimum 4 pallets per cargo).</p>${marketHistory() || '<p>Service records begin with the next operating day.</p>'}
     ${(state.dispatchHistory ?? []).slice().reverse().map(day => `<details class="week-detail"><summary>Day ${day.day} · ${shopText(day.shop)}</summary>
+      ${disruptionNotice(day.disruption, day.day)}
       ${Object.entries(day.lanes).map(([id, run]) => `<p>${laneName(id)} · ${laneResult(id, run)}</p>`).join('')}</details>`).join('')}
     <p>${weekAssumptions}</p>
     ${dailyForecast(forecastWeek(state), 'Next seven days · deliveries, confidence and service')}</section>${logPanel(true)}`;

@@ -32,10 +32,18 @@ Run `npm run balance` for a 60-day comparison from the same opening, with nine t
 
 ## Open the Fairhaven route
 
-From operating day 8, Fairhaven Foods offers a permanent route under **Contracts**. Opening it costs $4,200 and assigns one existing truck. Choose an idle truck or move one from a named lane. Compare seven operating days of deliveries, farm pickups, spoilage, shop visits, confidence and closing cash with waiting. Tomorrow uses the dispatch forecast. Days two through seven assume clear roads and average supplier output in both plans. Later weather and production can change deliveries, confidence, cash and service dates.
+From operating day 8, Fairhaven Foods offers a permanent route under **Contracts**. Opening it costs $4,200 and assigns one existing truck. Choose an idle truck or move one from a named lane. Compare seven operating days of deliveries, farm pickups, spoilage, shop visits, confidence and closing cash with waiting. Tomorrow uses the dispatch forecast. Days two through seven average 16 scenarios drawn from the usual weather frequencies with average supplier variation. Both plans use the same scenarios and include announced disruptions. Later weather and production can change deliveries, confidence, cash and service dates.
 
 Under **Contracts**, choose which lane releases a truck when maintenance exceeds the idle fleet. Spares cover visits first. If the selected lane has too few trucks, the longest remaining routes supply the rest (ties follow lane ID alphabetically). Striped lanes on the map identify affected departures. The map caption names each shop truck by lane and assignment number.
 
 Fairhaven buys food directly from Cedar Farms, 47 km away. Choose the first pickup at Cedar before signing and change it later in **Contracts**. The other pickups follow the order shown beside the selector. **Logbook** keeps seven completed days of lane results and forecasts the coming week using your standing assignments. Older saves start collecting lane details on their next operating day.
+
+## Plan for a changing network
+
+Starting on day 10, watch the map for a notice two operating days before a five-day disruption. Bridge repairs close the Lakeside depot food lane, a dock strike slows Bayport, a harvest crew shortage cuts Cedar output, and a staffing shortage caps Crossroads outbound loading. Read the posted dates in the map or Logbook. Away work advances neither the notice period nor the disruption.
+
+After the first two weeks, regional food and materials orders follow a six-week seasonal cycle. Logbook shows recent orders by cargo, the seasonal change expected over the next week, and how deliveries and contracts affected confidence. Markets at 82 confidence expand their standing food order. At 25 or lower they cut orders until confidence recovers.
+
+Run `node scripts/changing-network.js` for a matched 60-day campaign comparing a day-eight plan held fixed with dispatch reviews on announcement and reopening. Both use the same nine trucks and the published weekly outlook.
 
 The [balance experiments](docs/balance.md) document freight contracts, depot investments and dispatch tests.
