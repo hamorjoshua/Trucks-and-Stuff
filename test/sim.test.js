@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   AWAY_BLOCK_MS, OFFLINE_LIMIT, LANES, LOADING_DOCK_COST, LOADING_DOCK_PALLETS, newGame, forecastDay, advanceDay,
   idleTrucks, assignTrucks, buyLoadingDock, buyTruck, setPriority, acceptContract, contractPallets, truckPrice,
-  catchUp,
+  catchUp, regularPallets, projectedProgress,
 } from '../src/sim.js';
 
 const NORTH_FOOD = 'crossroads-northmarket-food';
@@ -25,6 +25,31 @@ test('the opening map reflects actual dispatches and the next forecast is read-o
   assert.equal(idleTrucks(active), 1);
   assert.deepEqual(forecastDay(active), advanceDay(active).report);
   assert.deepEqual(active, original);
+});
+
+test('a priority preview matches regular market deliveries, profit and settled contract progress', () => {
+  let state = until(newGame(0), 4);
+  for (const offer of state.offers) state = acceptContract(state, offer.id);
+  state = assignTrucks(state, 'crossroads-northmarket-materials', 1);
+  const snapshot = structuredClone(state);
+  const lakeMaterials = 'crossroads-lakeside-materials';
+  const switched = setPriority(state, lakeMaterials);
+  const ordinary = forecastDay(state);
+  const proposed = forecastDay(switched);
+  const bridge = state.contracts.find(({ kind }) => kind === 'rush');
+  assert.deepEqual([regularPallets(ordinary, 'lakeside'), regularPallets(proposed, 'lakeside')], [13, 17]);
+  assert.deepEqual([projectedProgress(ordinary, bridge), projectedProgress(proposed, bridge)], [22, 18]);
+  assert.deepEqual(forecastDay(setPriority(switched, lakeMaterials)), ordinary);
+  const actual = advanceDay(switched);
+  assert.equal(actual.cash - state.cash, proposed.profit);
+  for (const [market, demand] of Object.entries(actual.report.demand)) {
+    const missed = actual.report.shortage.filter(({ nodeId }) => nodeId === market).reduce((sum, item) => sum + item.quantity, 0);
+    assert.equal(regularPallets(proposed, market), demand.food + demand.materials - missed);
+  }
+  for (const order of state.contracts) {
+    assert.equal(projectedProgress(proposed, order), actual.contracts.find(({ id }) => id === order.id).delivered);
+  }
+  assert.deepEqual(state, snapshot);
 });
 
 test('trucks, pallets, and daily accounts balance through shocks and service', () => {
@@ -53,6 +78,35 @@ test('trucks, pallets, and daily accounts balance through shocks and service', (
   assert.ok(conditions.size >= 4);
   assert.ok(serviceObserved);
   assert.ok(state.history.length <= 64);
+});
+
+test('depot cooling preserves only stored food after dispatch in ordinary weather and heatwaves', () => {
+  let state = newGame(0);
+  const seen = new Set();
+  for (let day = 0; day < 60; day++) {
+    const ordinary = advanceDay(state);
+    const stored = ordinary.nodes.crossroads.stock.food + ordinary.report.depotFoodSpoiled;
+    const rate = ordinary.weather === 'heatwave' ? 0.21 : 0.08;
+    assert.equal(ordinary.report.depotFoodSpoiled, Math.floor(stored * rate));
+    for (const factor of [0.5, 0]) {
+      const options = { depotFoodLossFactor: factor };
+      const cooled = advanceDay(state, options);
+      const expectedWaste = Math.floor(stored * rate * factor);
+      assert.equal(cooled.report.depotFoodSpoiled, expectedWaste);
+      assert.equal(cooled.nodes.crossroads.stock.food, stored - expectedWaste);
+      const saved = ordinary.report.depotFoodSpoiled - expectedWaste;
+      assert.equal(cooled.report.spoiled.food, ordinary.report.spoiled.food - saved);
+      assert.equal(cargoHeld(cooled, 'food'), cargoHeld(ordinary, 'food') + saved);
+      assert.equal(cooled.seed, ordinary.seed);
+      assert.equal(cooled.cash, ordinary.cash);
+      assert.deepEqual(cooled.report.shipments, ordinary.report.shipments);
+      assert.deepEqual(forecastDay(state, options), cooled.report);
+      if (saved > 0) seen.add(ordinary.weather === 'heatwave' ? 'heatwave' : 'ordinary');
+    }
+    state = ordinary;
+  }
+  assert.deepEqual(seen, new Set(['ordinary', 'heatwave']));
+  assert.throws(() => advanceDay(state, { depotFoodLossFactor: -1 }), RangeError);
 });
 
 test('assignment, routing priority, and a direct bypass change the distribution', () => {

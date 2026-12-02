@@ -189,6 +189,12 @@ function dispatch(state, order) {
   state.odometer %= SHOP_INTERVAL;
 }
 
+export function regularPallets(report, market) {
+  const demand = report.demand[market];
+  const delivered = report.marketDeliveries[market];
+  return Math.min(demand.food, delivered.food) + Math.min(demand.materials, delivered.materials);
+}
+
 function settleMarkets(state) {
   let requestedTotal = 0;
   let filledTotal = 0;
@@ -196,9 +202,8 @@ function settleMarkets(state) {
     const requested = state.nodes[market].demand;
     const delivered = state.report.marketDeliveries[market];
     const total = requested.food + requested.materials;
-    let filled = 0;
+    const filled = regularPallets(state.report, market);
     for (const cargo of CARGO_IDS) {
-      filled += Math.min(requested[cargo], delivered[cargo]);
       const missing = requested[cargo] - delivered[cargo];
       if (missing > 0) state.report.shortage.push({ nodeId: market, cargo, quantity: missing });
     }
@@ -217,12 +222,16 @@ export function contractPallets(report, contract) {
   return Math.max(0, shipped - report.demand[contract.nodeId][contract.cargo]);
 }
 
+export function projectedProgress(report, contract) {
+  const quantity = contractPallets(report, contract);
+  const progress = contract.kind === 'rush' ? Math.max(contract.delivered, quantity) : contract.delivered + quantity;
+  return Math.min(contract.quantity, progress);
+}
+
 function settleContracts(state) {
   for (const contract of state.contracts) {
     if (contract.status !== 'active') continue;
-    const quantity = contractPallets(state.report, contract);
-    const progress = contract.kind === 'rush' ? Math.max(contract.delivered, quantity) : contract.delivered + quantity;
-    contract.delivered = Math.min(contract.quantity, progress);
+    contract.delivered = projectedProgress(state.report, contract);
     const client = nodeName(contract.nodeId);
     if (contract.delivered === contract.quantity) {
       contract.status = 'completed';
@@ -266,9 +275,12 @@ function refreshOffers(state) {
   }
 }
 
-function closeDay(state) {
-  for (const node of Object.values(state.nodes)) {
-    const waste = Math.floor(node.stock.food * (state.weather === 'heatwave' ? 0.21 : 0.08));
+function closeDay(state, depotFoodLossFactor) {
+  const foodLossRate = state.weather === 'heatwave' ? 0.21 : 0.08;
+  for (const [id, node] of Object.entries(state.nodes)) {
+    const atDepot = id === 'crossroads';
+    const waste = Math.floor(node.stock.food * foodLossRate * (atDepot ? depotFoodLossFactor : 1));
+    if (atDepot) state.report.depotFoodSpoiled = waste;
     node.stock.food -= waste;
     state.report.spoiled.food += waste;
   }
@@ -300,7 +312,10 @@ function closeDay(state) {
   state.history = [...state.report.events, ...state.history].slice(0, 64);
 }
 
-export function advanceDay(previous) {
+export function advanceDay(previous, { depotFoodLossFactor = 1 } = {}) {
+  if (!Number.isFinite(depotFoodLossFactor) || depotFoodLossFactor < 0 || depotFoodLossFactor > 1) {
+    throw new RangeError('Depot food loss factor must be a number between 0 and 1.');
+  }
   const state = structuredClone(previous);
   state.day++;
   state.weather = weatherForDay(state);
@@ -326,7 +341,7 @@ export function advanceDay(previous) {
   settleMarkets(state);
   settleContracts(state);
   refreshOffers(state);
-  closeDay(state);
+  closeDay(state, depotFoodLossFactor);
   return state;
 }
 
@@ -363,8 +378,8 @@ export function acceptContract(state, offerId) {
   };
 }
 
-export function forecastDay(state) {
-  return advanceDay(state).report;
+export function forecastDay(state, options) {
+  return advanceDay(state, options).report;
 }
 
 export function catchUp(previous, now) {
