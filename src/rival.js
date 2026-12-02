@@ -10,7 +10,7 @@ export function splitOrders(state, orders) {
     const node = state.nodes[market];
     node.tideway ??= {};
     for (const cargo of cargos) {
-      if (market === 'fairhaven' && cargo === 'materials') continue;
+      if ((market === 'fairhaven' && cargo === 'materials') || (market === 'westbank' && cargo === 'food')) continue;
       const account = node.tideway[cargo] ??= initial();
       // Keep a trial consignment with the incumbent, even at minimum confidence.
       const standing = Math.min(account.allotment, Math.max(0, demand[cargo] - 3));
@@ -87,6 +87,18 @@ export function dispatchRival(state, incidents) {
         state.report.events.push({ day: state.day, type: 'shortage', nodeId: market, laneId: route.lane,
           title: 'Tideway missed a regular run', detail: `${route.delivered} of ${route.booked} ${route.cargo} pallets arrived · ${route.reason}. A fully served trial can win this business back sooner.` });
       }
+    }
+  }
+  // Before the player opens Westbank, it asks Tideway for samples from spare capacity.
+  if (state.growth?.offers.westbank && !state.nodes.westbank) {
+    const growth = state.growth;
+    const signed = Boolean(growth.tidewayFirst);
+    const ordered = signed ? 8 : 4;
+    rival.westbank = { signed, ordered, ...load('crossroads-westbank-materials', 'materials', ordered) };
+    if (!signed && rival.westbank.delivered === ordered && ++growth.samples === 3) {
+      growth.tidewayFirst = state.day;
+      state.report.events.push({ day: state.day, type: 'contract', title: 'Tideway signs Westbank first',
+        detail: 'Three full four-pallet samples earned eight daily materials pallets. You can still open the lane, serve the remaining orders and bid for trials.' });
     }
   }
   rival.used = rival.capacity - room;
