@@ -26,7 +26,7 @@ On the opening day Northmarket needs 15 fresh-food pallets and receives 10 in he
 
 At 1×, an operating day passes every 18 seconds. Select **1×**, **4×**, or **10×**, pause and resume at the chosen speed, or step through one day at a time. Choose **Watch network** to keep freight and daily reports in view.
 
-**Away work** has a separate switch. Every five minutes away, each standard truck assigned to an inbound depot lane moves up to two pallets. A flatbed moves up to three materials or one food pallet. Available stock and depot space limit both types. It credits at most eight hours per absence and carries partial batches between absences. The return report shows what reached Crossroads. Live operations resume on return, with the operating day, customer deliveries, contract deadlines, and daily accounts held at their last live values. A new game starts with away work on, and an older paused save starts with it off.
+**Away work** has a separate switch. Every five minutes away, each standard or refrigerated truck assigned to an inbound depot lane moves up to two pallets. A flatbed moves up to three materials or one food pallet. Available stock and depot space limit all trucks. It credits at most eight hours per absence and carries partial batches between absences. The return report shows what reached Crossroads. Live operations resume on return, with the operating day, customer deliveries, contract deadlines, and daily accounts held at their last live values. A new game starts with away work on, and an older paused save starts with it off.
 
 Run `npm run balance` for a 60-day comparison from the same opening, with nine trucks throughout. Compare doing nothing, accepting every contract, assigning the spare once, or moving it each day. Both dispatch strategies use the in-game forecast to maximize the next day’s fill rate and break ties on profit. The report samples cash, each market’s reputation, average fill rate and contract outcomes.
 
@@ -40,16 +40,17 @@ Fairhaven buys food directly from Cedar Farms, 47 km away. Choose the first pick
 
 ## Trucks and construction orders
 
-Each truck keeps its fleet number when reassigned. New games start with eight standards and a spare flatbed. Earlier saves keep every truck and assignment as a standard. Fleet sells either body. Both the network and fleet assignment controls let you choose a specific truck and preview tomorrow’s changes before moving it.
+Each truck keeps its fleet number when reassigned. New games start with eight standards and a spare flatbed. Earlier saves keep every truck and assignment as a standard. Fleet sells all three bodies. Both the network and fleet assignment controls let you choose a specific truck and preview tomorrow’s changes before moving it.
 
 | Body | Food | Materials | Steel beams |
 | --- | ---: | ---: | ---: |
 | Standard | 12 pallets | 14 pallets | — |
+| Refrigerated | 10 pallets | 10 pallets | — |
 | Flatbed | 8 pallets | 18 pallets | 1 whole beam |
 
-Steelworks cuts one beam from eight materials at loading. A flatbed delivers it directly to a market for $440. The mill’s ordinary depot pickup competes for the same stock. Giving the beam lane first dispatch can leave fewer materials for the depot. Rain reduces loose-cargo capacity by two pallets. A beam always takes one full flatbed.
+Steelworks cuts one beam from eight materials at loading. A flatbed delivers it directly to a market for $440. The mill’s ordinary depot pickup competes for the same stock. Giving the beam lane first dispatch can leave fewer materials for the depot. During heatwaves, ice takes four food spaces on standards and flatbeds. A refrigerated truck still carries ten food pallets. Rain reduces loose-cargo capacity by two pallets. A beam always takes one full flatbed.
 
-Construction spot orders begin on day 15. Over a repeating six-week cycle Northmarket requests 1, 2 and 1 beams per day in weeks 1–3. Lakeside requests 1, 2 and 1 in weeks 3–5. Week 6 has no orders. Spot revenue is separate from regular pallet service and confidence, and suspension stops spot orders too. An announced Northmarket bridge weight limit blocks loaded beams on that road. Contracts and Logbook show beam orders, deliveries and reasons for misses.
+Construction spot orders begin on day 15. A market with at least 40 confidence that received 18 materials over the last three operating days orders one beam. At 70 confidence, 33 materials earn a second beam. That threshold falls to 27 when seasonal materials demand adds at least two pallets. Spot revenue is separate from regular pallet service and confidence, and suspension stops spot orders too. An announced Northmarket bridge weight limit blocks loaded beams on that road. Contracts and Logbook show beam orders, deliveries and reasons for misses.
 
 ## Plan for a changing network
 

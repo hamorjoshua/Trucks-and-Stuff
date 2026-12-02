@@ -734,10 +734,7 @@ test('a whole flatbed trades eight mill pallets for one seasonal beam; pricing a
     - STEEL_PER_BEAM, cargoHeld(active, 'materials'));
   const standard = roster(state, NORTH_FOOD)[0].id;
   assert.equal(forecastDay({ ...moveTruck(state, standard, lane), serviceDue: 0 }).beams.northmarket.blocked, 'flatbed');
-  const off = forecastDay({ ...plan, day: 49 });
-  assert.equal(off.beams.northmarket.ordered, 0);
-  assert.equal(off.beams.lakeside.ordered, 0);
-  assert.equal(forecastDay({ ...plan, day: 35 }).beams.lakeside.ordered, 2);
+
 });
 
 test('a standard spare cannot cover a serviced flatbed on beams; a second flatbed can', () => {
@@ -792,4 +789,46 @@ test('the same flatbed makes more on Northmarket beams with an open bridge and o
   assert.ok(profit(beamLane, []) > profit(BYPASS, []));
   const works = [{ kind: 'beam-limit', start: 15, end: 19 }];
   assert.ok(profit(beamLane, works) < profit(BYPASS, works));
+});
+
+test('local receipts and confidence determine beam orders on the same day, with a seasonal threshold for expansion', () => {
+  const state = until(newGame(0), 14);
+  const market = 'northmarket';
+  function orders(day, pallets, confidence, pausedThrough = 0) {
+    const plan = structuredClone(state);
+    plan.day = day - 1;
+    plan.nodes[market].reputation = confidence;
+    plan.nodes[market].pausedThrough = pausedThrough;
+    plan.dispatchHistory = pallets.map(quantity => ({ lanes: { 'crossroads-northmarket-materials': { quantity } } }));
+    return forecastDay(plan).beams[market].ordered;
+  }
+  assert.equal(orders(15, [6, 6, 5], 70), 0);
+  assert.equal(orders(15, [6, 6, 6], 40), 1);
+  assert.equal(orders(15, [11, 11, 11], 39), 0);
+  assert.equal(orders(15, [11, 11, 11], 69), 1);
+  assert.equal(orders(15, [11, 11, 11], 70), 2);
+  assert.equal(orders(15, [11, 11, 11], 70, 15), 0);
+  assert.equal(orders(15, [9, 9, 9], 70), 1);
+  assert.equal(orders(25, [9, 9, 9], 70), 2);
+});
+
+test('on the same food lane a standard delivers more in clear weather and a refrigerated truck delivers more in heat', () => {
+  let state = buyTruck({ ...newGame(0), cash: 9999, serviceDue: 0 }, 'refrigerated');
+  state.priority = NORTH_FOOD;
+  state.nodes.crossroads.stock.food = 100;
+  const replacement = roster(state, 'idle').find(t => t.type === 'refrigerated');
+  const plan = moveTruck(moveTruck(state, roster(state, NORTH_FOOD)[0].id, 'idle'), replacement.id, NORTH_FOOD);
+  for (const [weather, standard, refrigerated] of [['clear', 12, 10], ['heatwave', 8, 10]]) {
+    const run = s => advanceDay(s, { projectedWeather: weather }).report.lanes[NORTH_FOOD];
+    assert.equal(run(state).quantity, standard);
+    assert.equal(run(plan).quantity, refrigerated);
+    assert.equal(run(state).coolingLoss, weather === 'heatwave' ? 4 : 0);
+    assert.deepEqual(run(plan).drivers, [replacement.id]);
+    assert.equal(run(plan).coolingLoss, 0);
+  }
+  const awayPlan = moveTruck(state, replacement.id, 'cedar-crossroads');
+  awayPlan.nodes.crossroads.stock.food = 0;
+  awayPlan.nodes.cedar.stock.food = 30;
+  assert.equal(catchUp(awayPlan, awayPlan.savedAt + AWAY_BLOCK_MS).away.moved.food,
+    2 * roster(awayPlan, 'cedar-crossroads').length);
 });

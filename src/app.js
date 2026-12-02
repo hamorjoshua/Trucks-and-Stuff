@@ -3,7 +3,7 @@ import '@fontsource-variable/space-grotesk';
 import './style.css';
 import { icon } from './icons.js';
 import {
-  TRUCK_TYPES, STEEL_PER_BEAM, roster, truckLane, moveTruck, buyReliefFood, reliefLot, RELIEF_PRICE, DISRUPTIONS, networkNotices, seasonalChange, CEDAR_ORDER, DEFAULT_SERVICE_LANE, firstCedarPickup, forecastWeek, FAIRHAVEN, FAIRHAVEN_COST, FAIRHAVEN_DAY, FAIRHAVEN_ROUTE, activeLanes, signFairhaven,
+  truckPayload, TRUCK_TYPES, STEEL_PER_BEAM, roster, truckLane, moveTruck, buyReliefFood, reliefLot, RELIEF_PRICE, DISRUPTIONS, networkNotices, seasonalChange, CEDAR_ORDER, DEFAULT_SERVICE_LANE, firstCedarPickup, forecastWeek, FAIRHAVEN, FAIRHAVEN_COST, FAIRHAVEN_DAY, FAIRHAVEN_ROUTE, activeLanes, signFairhaven,
   AWAY_BLOCK_MS, CARGOS, CONDITIONS, DAY_MS, LANES, LIVE_RATES, LOADING_DOCK_COST, LOADING_DOCK_PALLETS, NODES,
   acceptContract, advanceDay, assignTrucks, buyLoadingDock, buyTruck, catchUp, contractPallets, forecastDay,
   idleTrucks, newGame, projectedProgress, regularPallets, setPriority, truckPrice,
@@ -151,7 +151,7 @@ function beamRecord(beams) {
   if (!beams) return '';
   return Object.entries(beams).filter(([, job]) => job.ordered).map(([id, job]) => {
     const reason = job.blocked ?? (job.stock < job.ordered ? 'stock' : 'capacity');
-    return `<p>${icon('beam')} ${NODE_NAMES[id].name} · ${job.delivered} / ${job.ordered} beams${job.delivered < job.ordered ? ' · ' + (beamReasons[reason] ?? reason) : ''}</p>`;
+    return `<p>${icon('beam')} ${NODE_NAMES[id].name} · ${job.delivered} / ${job.ordered} beams${job.recentMaterials != null ? ` · ${job.recentMaterials} recent materials, ${job.confidence} opening confidence` : ''}${job.delivered < job.ordered ? ' · ' + (beamReasons[reason] ?? reason) : ''}</p>`;
   }).join('');
 }
 
@@ -222,7 +222,7 @@ function freightBoard(lane, forecast) {
 
 const truckName = t => `${TRUCK_TYPES[t.type].label} #${t.id}`;
 const cargoUnit = lane => lane.cargo === 'beams' ? 'beam' : 'pallet';
-const handling = `Steelworks uses ${STEEL_PER_BEAM} materials per beam. A beam earns ${dollars(CARGOS.beams.rate)} and fills a whole flatbed. A standard truck cannot load one. First dispatch gets first access to the mill’s stock.`;
+const handling = `Steelworks uses ${STEEL_PER_BEAM} materials per beam. A beam earns ${dollars(CARGOS.beams.rate)} and fills a whole flatbed. Only flatbeds can load beams. First dispatch gets first access to the mill’s stock.`;
 const beamReasons = { specialistService: 'flatbed in service; no compatible cover', flatbed: 'no available flatbed', capacity: 'one beam per available flatbed', stock: 'insufficient steel at loading', closed: 'bridge weight limit' };
 let pendingMove;
 
@@ -231,7 +231,7 @@ function truckBadges(lane) {
   return icon(CARGOS[lane.cargo].icon) + types.map(type => icon(TRUCK_TYPES[type].icon)).join('');
 }
 
-function truckPicker(lane) {
+function truckPicker(lane, weather) {
   const assigned = roster(state, lane.id);
   const selected = pendingMove?.lane === lane.id ? pendingMove.id : 0;
   const from = selected ? truckLane(state, selected) : null;
@@ -250,7 +250,7 @@ function truckPicker(lane) {
     <option value="">Choose a truck…</option>${state.fleet.map(t => {
       const location = truckLane(state, t.id);
       const action = location === lane.id ? 'release' : location === 'idle' ? 'idle' : laneName(location);
-      return `<option value="${t.id}" ${selected === t.id ? 'selected' : ''}>${truckName(t)} · ${plural(TRUCK_TYPES[t.type][lane.cargo], cargoUnit(lane))}/run · ${action}</option>`;
+      return `<option value="${t.id}" ${selected === t.id ? 'selected' : ''}>${truckName(t)} · ${plural(truckPayload(t.type, lane, weather, state.loadingDock), cargoUnit(lane))}/run tomorrow · ${action}</option>`;
     }).join('')}</select>${preview}</div>`;
 }
 
@@ -305,7 +305,7 @@ function dispatchPanel(lane, forecast) {
     crew: 'Crossroads has reached its daily loading limit.',
     stock: `There is no freight left to load at ${origin.name}.`,
     demand: market ? `${destination.name} has already filled these orders from another lane.` : `${destination.name} has no room for more pallets.`,
-  }[nextLane?.blocked];
+  }[nextLane?.blocked] ?? (nextLane?.coolingLoss && nextLane.quantity === nextLane.capacity && nextLane.quantity < Math.min(nextLane.stock, nextLane.remaining) ? `Ice takes ${plural(nextLane.coolingLoss, 'food space')} on uncooled trucks.` : '');
   const idleText = !allocated ? 'No trucks assigned to this lane.'
     : state.serviceDue ? `${plural(state.serviceDue, 'truck')} due for service tomorrow.`
     : spare() ? `${plural(spare(), 'truck')} available in the fleet.` : 'All trucks are assigned.';
@@ -324,10 +324,11 @@ function dispatchPanel(lane, forecast) {
         <div><dt>Capacity tomorrow</dt><dd>${count(nextLane?.capacity ?? 0)} <small>${cargoUnit(lane)}s</small></dd></div>
         <div><dt>Delivered today</dt><dd>${count(priorLane?.quantity ?? 0)} <small>${cargoUnit(lane)}s</small></dd></div>
       </dl>
+      ${lane.cargo === 'food' ? '<p>Heatwaves reserve four food spaces for ice on standards and flatbeds. Refrigerated trucks keep their full food capacity.</p>' : ''}
       ${beam ? `<p>${handling} Construction spot orders begin day 15. They earn cash separately from regular orders and confidence.</p>` : ''}
       <p>Today · ${laneResult(lane.id, priorLane)}</p>
       ${market ? `<p class="customer-confidence" title="Reliable service grows demand and the rate this customer pays.">Customer confidence <strong>${count(state.nodes[lane.to].reputation)}/100</strong> ${marketWarning(state.nodes[lane.to], state.day)}</p>` : ''}
-      <div class="assignment"><div><h3>Trucks assigned</h3><p>${idleText}</p></div>${truckPicker(lane)}</div>
+      <div class="assignment"><div><h3>Trucks assigned</h3><p>${idleText}</p></div>${truckPicker(lane, forecast.weather)}</div>
       <section class="dispatch-forecast" aria-label="Next day forecast">
         <div class="forecast-heading">${icon('chart-no-axes-combined')} <h3>Next day forecast</h3></div>
         <p><strong>${plural(nextQuantity, cargoUnit(lane))}</strong> expected on this lane.${stoppedBy ? ` ${stoppedBy}` : ''}${risk ? ` ${destination.name} could still be ${plural(risk, cargoUnit(lane))} short.` : ''}</p>
@@ -397,13 +398,13 @@ function dailyAccounts() {
   </section>`;
 }
 
-function fleetPanel() {
+function fleetPanel(forecast) {
   const price = truckPrice(state);
   const dockProposal = buyLoadingDock(state);
   const canBuildDock = dockProposal !== state;
   let dockOutlook = '';
   if (canBuildDock) {
-    const current = forecastDay(state);
+    const current = forecast;
     const upgraded = forecastDay(dockProposal);
     const deliveries = (report) => report.delivered.food + report.delivered.materials;
     dockOutlook = `Tomorrow’s forecast with the dock is ${plural(deliveries(upgraded), 'pallet')} delivered and ${dollars(upgraded.profit)} operating profit. The current plan is ${plural(deliveries(current), 'pallet')} and ${dollars(current.profit)}.`;
@@ -416,8 +417,9 @@ function fleetPanel() {
       <div class="panel-header"><div class="panel-heading"><span class="heading-icon">${icon('truck')}</span><h2 id="fleet-title">Fleet capacity</h2></div></div>
       <div class="fleet-body">
         <dl class="fleet-stats">${details.map(([label, value]) => `<div><dt>${label}</dt><dd>${count(value)}</dd></div>`).join('')}</dl>
-        <p>${icon('truck')} Standard · 12 food or 14 materials. ${icon('flatbed')} Flatbed · 8 food, 18 materials or one beam. Rain cuts pallet capacity by two. Trucks load in assignment order.</p>
+        <p>${icon('truck')} Standard · 12 food or 14 materials. ${icon('flatbed')} Flatbed · 8 food, 18 materials or one beam. ${icon('snowflake')} Refrigerated · 10 food or 10 materials. On heatwave days ice takes four food spaces on each standard or flatbed. Refrigerated trucks keep all ten. Rain cuts pallet capacity by two. Trucks load in assignment order.</p>
         <p>${handling}</p><p>Idle · ${roster(state, 'idle').map(truckName).join(', ') || 'none'}</p>
+        ${control('buy-refrigerated', '', icon('snowflake') + ' Buy refrigerated · ' + dollars(truckPrice(state, 'refrigerated')), 'secondary-button', state.cash < truckPrice(state, 'refrigerated') ? 'disabled' : '')}
         ${control('buy-flatbed', '', icon('flatbed') + ' Buy flatbed · ' + dollars(truckPrice(state, 'flatbed')), 'secondary-button', state.cash < truckPrice(state, 'flatbed') ? 'disabled' : '')}
         ${control('buy', '', `${icon('truck')} Buy standard for ${dollars(price)}`, 'primary-button', state.cash < price ? 'disabled' : '')}
         ${state.cash < price ? '<p class="form-note">Available cash is below the purchase price.</p>' : ''}
@@ -434,7 +436,7 @@ function fleetPanel() {
       <div class="panel-header"><div class="panel-heading"><span class="heading-icon">${icon('route')}</span><h2 id="fleet-assignment-title">Lane assignments</h2></div></div>
       <div class="fleet-lanes">${activeLanes(state).map((lane) => `<div class="fleet-lane">
         ${control('review-lane', '', `${icon(CARGOS[lane.cargo].icon)}<span><strong>${NODE_NAMES[lane.from].name} ${icon('arrow-right')} ${NODE_NAMES[lane.to].name}</strong><small>${CARGOS[lane.cargo].name} · ${lane.km} km</small></span>`, 'fleet-lane-name', `data-value="${lane.id}"`)}
-        ${truckPicker(lane)}
+        ${truckPicker(lane, forecast.weather)}
       </div>`).join('')}</div>
     </section>
   </div>`;
@@ -529,6 +531,7 @@ function laneResult(id, run) {
   const parts = [];
   const working = run.trucks?.filter(t => run.drivers?.includes(t.id));
   if (working?.length) parts.push(working.map(truckName).join(', '));
+  if (run.coolingLoss && run.quantity === run.capacity && run.capacity < Math.min(run.stock, run.remaining) && !run.blocked) parts.push(`heatwave ice used ${run.coolingLoss} food spaces on uncooled trucks`);
   if (run.blocked === 'flatbed') parts.push('no available flatbed');
   if (run.blocked === 'closed') parts.push(unit === 'beam' ? 'bridge weight limit' : 'road closed');
   if (run.blocked === 'crew') parts.push('Crossroads loading limit reached');
@@ -673,8 +676,8 @@ function contractsPanel() {
   return `<div class="detail-grid contracts-grid">
     <section class="panel"><div class="panel-header"><h2>${icon('beam')} Construction spot orders</h2></div><div class="fleet-body">
       <p>${handling} These orders pay separately from regular pallet orders. A suspended customer pauses both.</p>
-      <p>From day 15 each construction cycle lasts six weeks. Northmarket requests 1, 2, then 1 beam per day in weeks 1–3. Lakeside requests 1, 2, then 1 in weeks 3–5. Week 6 has no beam orders.</p>
-      ${['northmarket', 'lakeside'].map(id => control('review-lane', '', icon('beam') + ' ' + NODE_NAMES[id].name + ' · ' + plural(forecast.beams[id].ordered, 'beam') + ' tomorrow', 'text-button', `data-value="steelworks-${id}"`)).join(' ')}
+      <p>From day 15, a market orders one beam at 40 confidence after receiving 18 materials in the last three days. At 70 confidence it orders two after 33 materials, or 27 during strong seasonal materials demand.</p>
+      ${['northmarket', 'lakeside'].map(id => control('review-lane', '', icon('beam') + ' ' + NODE_NAMES[id].name + ' · ' + forecast.beams[id].confidence + ' confidence · ' + forecast.beams[id].recentMaterials + ' materials in 3 days · ' + plural(forecast.beams[id].ordered, 'beam') + ' tomorrow', 'text-button', `data-value="steelworks-${id}"`)).join(' ')}
     </div></section>
     ${reliefOffer(forecast)}
     ${fairhavenOffer()}
@@ -686,7 +689,7 @@ function contractsPanel() {
 function awaySettings() {
   const minutes = Math.ceil((AWAY_BLOCK_MS - state.awayElapsed) / 60_000);
   return `<section class="away-work" aria-label="Away work settings">
-    <div class="away-copy"><h2>Depot consolidation</h2><p id="away-rules">Inbound standards move 2 pallets per truck and flatbeds move 1 food or 3 materials into Crossroads every 5 minutes away, for up to 8 hours. Live days resume on return.</p>
+    <div class="away-copy"><h2>Depot consolidation</h2><p id="away-rules">Inbound standards and refrigerated trucks move 2 pallets per truck and flatbeds move 1 food or 3 materials into Crossroads every 5 minutes away, for up to 8 hours. Live days resume on return.</p>
       ${state.awayEnabled && state.awayElapsed ? `<p class="away-remainder">About ${plural(minutes, 'minute')} away until the next batch.</p>` : ''}
     </div>
     ${control('away', 'Away work', `${icon('warehouse')} Away work <strong>${state.awayEnabled ? 'On' : 'Off'}</strong>`, 'text-button away-toggle',
@@ -711,7 +714,7 @@ function returnNotice() {
 }
 
 function activeView() {
-  if (tab === 'fleet') return fleetPanel();
+  if (tab === 'fleet') return fleetPanel(forecastDay(state));
   if (tab === 'contracts') return contractsPanel();
   if (tab === 'logbook') return `${disruptionNotices(state, state.day)}${dailyAccounts()}<section class="panel fleet-body"><h2>Recent market service</h2>
     <p>Filling every regular order earns 3 confidence. Filling at least 90% earns 1, and falling below 85% costs 2. At 82 confidence a market adds 4 daily food pallets until confidence falls below 70. At 25 or lower, three consecutive days below 85% suspend regular orders for six operating days. Service at or above 85% resets the warning count.</p>${marketHistory() || '<p>Service records begin with the next operating day.</p>'}
@@ -822,6 +825,9 @@ app.addEventListener('click', (event) => {
     case 'move-truck':
       state = moveTruck(state, Number(target.dataset.truck), value);
       pendingMove = undefined;
+      break;
+    case 'buy-refrigerated':
+      state = buyTruck(state, 'refrigerated');
       break;
     case 'buy-flatbed':
       state = buyTruck(state, 'flatbed');
