@@ -7,12 +7,18 @@ import {
 const horizon = 60;
 const bridge = 'crossroads-northmarket-materials';
 const fair = 'cedar-lakeside';
+const contractLanes = [bridge, fair];
+const northFood = 'crossroads-northmarket-food';
+const capitalBudget = 2450;
 
-function dispatchPlans(state, spareTrucks) {
-  const north = assignTrucks(state, bridge, 1);
-  const lake = assignTrucks(state, fair, 1);
-  const plans = [state, north, lake];
-  if (spareTrucks === 2) plans.push(assignTrucks(north, fair, 1));
+function dispatchPlans(state, lanes) {
+  const singles = lanes.map((lane) => assignTrucks(state, lane, 1));
+  const plans = [state, ...singles];
+  if (idleTrucks(state) >= 2) {
+    for (const [index, single] of singles.entries()) {
+      for (const second of lanes.slice(index + 1)) plans.push(assignTrucks(single, second, 1));
+    }
+  }
   return plans;
 }
 
@@ -22,25 +28,27 @@ function onPace(state, report, order) {
   return tomorrow * (order.dueDay - state.day) >= order.quantity - order.delivered;
 }
 
-function chooseBookings(state, offers, spareTrucks) {
+function chooseBookings(state, offers, lanes, dayOptions) {
   const byBonus = [...offers].sort((a, b) => b.reward - a.reward);
   const candidates = byBonus.map((offer) => [offer]);
   if (offers.length === 2) candidates.unshift(offers);
   for (const candidate of candidates) {
     const booked = candidate.reduce((game, offer) => acceptContract(game, offer.id), state);
     const active = booked.contracts.filter(({ status }) => status === 'active');
-    for (const plan of dispatchPlans(booked, spareTrucks)) {
-      const report = forecastDay(plan);
+    for (const plan of dispatchPlans(booked, lanes)) {
+      const report = forecastDay(plan, dayOptions);
       if (active.every((order) => onPace(plan, report, order))) return candidate;
     }
   }
   return [];
 }
 
-function runFleet(seed, investment, bookAll) {
+function runFleet(seed, investment, bookAll, { lanes = contractLanes, startingCash } = {}) {
   let state = newGame(0);
   if (seed !== undefined) state.seed = seed;
+  if (startingCash !== undefined) state.cash = startingCash;
   const starting = state;
+  const dayOptions = {};
   if (investment === 'truck') {
     state = buyTruck(state);
     assert.equal(state.trucks, starting.trucks + 1);
@@ -50,38 +58,44 @@ function runFleet(seed, investment, bookAll) {
     state = buyLoadingDock(state);
     assert.equal(state.loadingDock, true);
     assert.equal(state.cash, starting.cash - LOADING_DOCK_COST);
+  } else if (investment === 'cold store' || investment === 'lossless store') {
+    assert.ok(state.cash >= capitalBudget);
+    state = { ...state, cash: state.cash - capitalBudget };
+    dayOptions.depotFoodLossFactor = investment === 'cold store' ? 0.5 : 0;
   }
-  const spareTrucks = idleTrucks(state);
+  if (startingCash === capitalBudget && investment !== 'hold') assert.equal(state.cash, 0);
   const cash = [state.cash]; // Index 0 is the close of day one, after the purchase decision.
   const orders = new Map();
   let unfilled = 0;
   let regularDemand = 0;
   let dockExtraPallets = 0;
   let dockUseDays = 0;
+  let depotFoodSpoiled = 0;
   while (state.day < horizon) {
     // Free the flexible trucks before comparing the same legal deployments for both fleets.
-    for (const lane of [bridge, fair]) {
+    for (const lane of lanes) {
       if (state.lanes[lane].trucks > starting.lanes[lane].trucks) state = assignTrucks(state, lane, -1);
     }
     const offers = state.offers.filter((offer) => ['rush', 'surplus'].includes(offer.kind) && offer.dueDay <= horizon);
-    const choices = bookAll ? offers : chooseBookings(state, offers, spareTrucks);
+    const choices = bookAll ? offers : chooseBookings(state, offers, lanes, dayOptions);
     for (const offer of choices) {
       state = acceptContract(state, offer.id);
       orders.set(offer.id, { due: offer.dueDay, completed: false });
     }
     let bestProfit = -Infinity;
     let dispatch = state;
-    for (const plan of dispatchPlans(state, spareTrucks)) {
-      const profit = forecastDay(plan).profit;
+    for (const plan of dispatchPlans(state, lanes)) {
+      const profit = forecastDay(plan, dayOptions).profit;
       if (profit > bestProfit) {
         dispatch = plan;
         bestProfit = profit;
       }
     }
-    state = advanceDay(dispatch);
+    state = advanceDay(dispatch, dayOptions);
     cash.push(state.cash);
     unfilled += state.report.shortage.reduce((sum, item) => sum + item.quantity, 0);
-    regularDemand += Object.values(state.report.demand).reduce((sum, { food, materials }) => sum + food + materials, 0);
+    regularDemand += Object.values(state.report.demand).reduce((sum, market) => sum + market.food + market.materials, 0);
+    depotFoodSpoiled += state.report.depotFoodSpoiled;
     dockExtraPallets += state.report.dockExtraPallets;
     if (state.report.dockExtraPallets) dockUseDays++;
     for (const contract of state.contracts) {
@@ -93,8 +107,9 @@ function runFleet(seed, investment, bookAll) {
   return { cash, missed: booked.filter((order) => !order.completed).length, booked: booked.length,
     bothBooked: pairs.filter((pair) => pair.length === 2).length,
     bothCompleted: pairs.filter((pair) => pair.length === 2 && pair.every((order) => order.completed)).length,
-    unfilled, regularFilled: regularDemand - unfilled, regularFillRate: (regularDemand - unfilled) / regularDemand * 100,
-    dockExtraPallets, dockUseDays, north: state.nodes.northmarket.reputation, lake: state.nodes.lakeside.reputation };
+    unfilled, depotFoodSpoiled, regularFilled: regularDemand - unfilled, regularFillRate: (regularDemand - unfilled) / regularDemand * 100,
+    dockExtraPallets, dockUseDays,
+    north: state.nodes.northmarket.reputation, lake: state.nodes.lakeside.reputation };
 }
 
 export function compareFleetInvestment(seeds) {
@@ -144,4 +159,27 @@ function compareDepotInvestment(matched) {
       meanRegularFillPct: mean((run) => run.regularFillRate), meanDockExtraPallets: mean((run) => run.dockExtraPallets),
       meanDockUseDays: mean((run) => run.dockUseDays) };
   }));
+}
+
+export function compareColdStorage(seeds) {
+  const investments = ['hold', 'truck', 'dock', 'cold store', 'lossless store'];
+  for (const lanes of [contractLanes, [...contractLanes, northFood]]) {
+    const campaigns = seeds.map((seed) => Object.fromEntries(investments.map((investment) =>
+      [investment, runFleet(seed, investment, false, { lanes, startingCash: capitalBudget })])));
+    console.log(`$2,450 opening budget · ${lanes.includes(northFood) ? 'bridge, fair and Northmarket food' : 'bridge and fair'}`);
+    const rows = investments.map((investment) => {
+      const runs = campaigns.map((campaign) => campaign[investment]);
+      const sum = (read) => runs.reduce((total, run) => total + read(run), 0);
+      const mean = (read) => Math.round(sum(read) / runs.length * 10) / 10;
+      return { investment, meanCash: mean((run) => run.cash.at(-1)),
+        regularServed: mean((run) => run.regularFilled), regularUnfilled: mean((run) => run.unfilled),
+        regularFillPct: mean((run) => run.regularFillRate),
+        depotFoodSpoiled: mean((run) => run.depotFoodSpoiled),
+        completed: sum((run) => run.booked - run.missed), booked: sum((run) => run.booked),
+        cashAboveHold: campaigns.filter((c) => c[investment].cash.at(-1) > c.hold.cash.at(-1)).length,
+        lessCashThanTruck: campaigns.filter((c) => c[investment].cash.at(-1) < c.truck.cash.at(-1)).length,
+        fewerUnfilledThanTruck: campaigns.filter((c) => c[investment].unfilled < c.truck.unfilled).length };
+    });
+    console.table(rows);
+  }
 }

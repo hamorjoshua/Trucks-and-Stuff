@@ -266,9 +266,12 @@ function refreshOffers(state) {
   }
 }
 
-function closeDay(state) {
-  for (const node of Object.values(state.nodes)) {
-    const waste = Math.floor(node.stock.food * (state.weather === 'heatwave' ? 0.21 : 0.08));
+function closeDay(state, depotFoodLossFactor) {
+  const foodLossRate = state.weather === 'heatwave' ? 0.21 : 0.08;
+  for (const [id, node] of Object.entries(state.nodes)) {
+    const atDepot = id === 'crossroads';
+    const waste = Math.floor(node.stock.food * foodLossRate * (atDepot ? depotFoodLossFactor : 1));
+    if (atDepot) state.report.depotFoodSpoiled = waste;
     node.stock.food -= waste;
     state.report.spoiled.food += waste;
   }
@@ -300,7 +303,10 @@ function closeDay(state) {
   state.history = [...state.report.events, ...state.history].slice(0, 64);
 }
 
-export function advanceDay(previous) {
+export function advanceDay(previous, { depotFoodLossFactor = 1 } = {}) {
+  if (!Number.isFinite(depotFoodLossFactor) || depotFoodLossFactor < 0 || depotFoodLossFactor > 1) {
+    throw new RangeError('Depot food loss factor must be a number between 0 and 1.');
+  }
   const state = structuredClone(previous);
   state.day++;
   state.weather = weatherForDay(state);
@@ -326,7 +332,7 @@ export function advanceDay(previous) {
   settleMarkets(state);
   settleContracts(state);
   refreshOffers(state);
-  closeDay(state);
+  closeDay(state, depotFoodLossFactor);
   return state;
 }
 
@@ -363,8 +369,8 @@ export function acceptContract(state, offerId) {
   };
 }
 
-export function forecastDay(state) {
-  return advanceDay(state).report;
+export function forecastDay(state, options) {
+  return advanceDay(state, options).report;
 }
 
 export function catchUp(previous, now) {

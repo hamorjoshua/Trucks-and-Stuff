@@ -55,6 +55,35 @@ test('trucks, pallets, and daily accounts balance through shocks and service', (
   assert.ok(state.history.length <= 64);
 });
 
+test('depot cooling preserves only stored food after dispatch in ordinary weather and heatwaves', () => {
+  let state = newGame(0);
+  const seen = new Set();
+  for (let day = 0; day < 60; day++) {
+    const ordinary = advanceDay(state);
+    const stored = ordinary.nodes.crossroads.stock.food + ordinary.report.depotFoodSpoiled;
+    const rate = ordinary.weather === 'heatwave' ? 0.21 : 0.08;
+    assert.equal(ordinary.report.depotFoodSpoiled, Math.floor(stored * rate));
+    for (const factor of [0.5, 0]) {
+      const options = { depotFoodLossFactor: factor };
+      const cooled = advanceDay(state, options);
+      const expectedWaste = Math.floor(stored * rate * factor);
+      assert.equal(cooled.report.depotFoodSpoiled, expectedWaste);
+      assert.equal(cooled.nodes.crossroads.stock.food, stored - expectedWaste);
+      const saved = ordinary.report.depotFoodSpoiled - expectedWaste;
+      assert.equal(cooled.report.spoiled.food, ordinary.report.spoiled.food - saved);
+      assert.equal(cargoHeld(cooled, 'food'), cargoHeld(ordinary, 'food') + saved);
+      assert.equal(cooled.seed, ordinary.seed);
+      assert.equal(cooled.cash, ordinary.cash);
+      assert.deepEqual(cooled.report.shipments, ordinary.report.shipments);
+      assert.deepEqual(forecastDay(state, options), cooled.report);
+      if (saved > 0) seen.add(ordinary.weather === 'heatwave' ? 'heatwave' : 'ordinary');
+    }
+    state = ordinary;
+  }
+  assert.deepEqual(seen, new Set(['ordinary', 'heatwave']));
+  assert.throws(() => advanceDay(state, { depotFoodLossFactor: -1 }), RangeError);
+});
+
 test('assignment, routing priority, and a direct bypass change the distribution', () => {
   const initial = newGame(0);
   const withSpare = assignTrucks(initial, NORTH_FOOD, 1);

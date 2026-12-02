@@ -101,3 +101,26 @@ The dock costs $2,450 once. Pre-staging adds up to two pallets to each ready tru
 With forecast booking, staged loads used the dock on all 59 measured days and carried a mean 156.1 pallets above the ordinary payload of the trucks actually dispatched. This counts gross dock-assisted freight, including special orders and freight that might otherwise have needed another truck. The matched increase in regular deliveries over keeping nine trucks was 90.3 pallets. The dock reached cash payback in six seeds and stayed ahead of keeping nine through day 60 in five. The truck closed with more cash than the dock in every seed under both booking rules.
 
 **Decision.** The tenth truck gives the strongest early cash return in these campaigns. The dock is a service investment. With forecast-based booking it delivered the most regular freight and filled the largest share of ordinary orders. Next, compare adding the dock after the tenth truck against holding cash, and track which market gains regular deliveries when both special orders can be covered.
+
+## Is refrigerated storage worth the first $2,450?
+
+**Buy the tenth truck first for cash and special orders.** The loading dock had the fewest missed regular pallets on average under both dispatch rules. Refrigeration cut spoilage, but even a store that preserved every depot pallet finished behind the truck on cash in every seed. Keep refrigeration as a simulation experiment. The next capital decision to test is when to add the loading dock to a ten-truck fleet.
+
+Run `npm run balance:sweep` for the matched 16-seed results below, or `npm run balance` for the opening seed. Each run takes the same day-one state and sets cash to exactly $2,450 (the normal opening has $3,012). Holding cash keeps the money. Each purchase spends it all immediately, with no later purchases. The truck and dock use their Fleet purchase rules. The nine-truck cold store halves the food spoilage rate at Crossroads after daily deliveries, from 8% to 4% in ordinary weather and 21% to 10.5% in heatwaves. Food loss rounds down to whole pallets. A second store prevents all depot spoilage as a best case for preservation. Both experimental stores have zero running cost. Supplier storage and truck payloads follow their usual rules.
+
+The first dispatch rule uses the bridge and fair lanes from the preceding experiment. The second also lets a spare truck reinforce Northmarket food. Both retain eight fixed assignments, use the same forecast-based booking rule and choose the highest projected operating profit for the next day. With two spare trucks, each can reinforce a different lane. Daily service and spoilage are counted from days 2–60. Regular demand changes with reputation, so the table reports both pallets served and pallets missed. Cash and pallets are means per campaign. The contract counts are totals over 16 campaigns.
+
+| Routes available to spare trucks | Day-one investment | Closing cash | Regular pallets served | Regular pallets missed | Food spoiled at depot | Special orders completed / booked |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Bridge and fair | Hold cash | $47,624 | 2,735.8 | 427.2 | 84.5 | 153 / 193 |
+| | Tenth truck | $51,788 | 2,804.8 | 424.8 | 84.1 | 278 / 280 |
+| | Loading dock | $47,005 | 2,826.1 | 387.5 | 81.1 | 130 / 168 |
+| | Refrigerated store | $47,313 | 2,788.4 | 402.9 | 23.7 | 153 / 202 |
+| | Lossless store | $47,555 | 2,793.6 | 398.9 | 0 | 154 / 204 |
+| Add Northmarket food | Hold cash | $46,920 | 2,733.6 | 427.9 | 82.6 | 140 / 191 |
+| | Tenth truck | $53,274 | 2,927.6 | 404.4 | 81.4 | 264 / 271 |
+| | Loading dock | $47,257 | 2,822.4 | 394.3 | 80.3 | 134 / 170 |
+| | Refrigerated store | $47,300 | 2,786.6 | 413.5 | 18.0 | 157 / 201 |
+| | Lossless store | $47,736 | 2,798.4 | 410.8 | 0 | 158 / 204 |
+
+With the original routes, the cold store recorded 60.8 fewer spoiled pallets at the depot than holding cash. It left 21.9 fewer regular pallets unfilled than the truck. The loading dock left 37.3 fewer than the truck. Allowing Northmarket food dispatch raised the truck’s mean cash by $1,485 and reduced its missed regular deliveries by 20.4 pallets. Under that rule the truck also served the most regular freight. The dock still left 10.1 fewer pallets unfilled on average, across a smaller volume of customer orders. These results cover the specified routes, eight fixed assignments, and one opening investment.
