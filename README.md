@@ -17,7 +17,7 @@ The production build works offline after its first full load. On a supported pho
 
 ## Run the network
 
-- **Network** shows depot stocks, freight in motion, and demand. Select a lane to assign trucks or give it first dispatch. Freight reaching Crossroads Depot becomes available to outbound lanes the next day. Use the forecast to see what tomorrow's operation can move.
+- **Network** shows depot stocks, freight in motion, and demand. Select a lane to assign trucks or give it first dispatch. Freight reaching Crossroads Depot becomes available to outbound lanes the next day. Before changing first dispatch, compare tomorrow’s regular deliveries to each market, operating profit and progress on each active contract in **First dispatch outlook**. The **Current** column uses your existing lane order. The other column previews giving the selected lane first dispatch or clearing its priority.
 - **Fleet** shows how trucks are allocated. Buy another truck or build the Crossroads loading dock to carry more on the depot’s outbound routes. The dock card compares tomorrow’s deliveries and operating profit under the current assignments.
 - **Contracts** let you commit freight to a customer by a deadline. Check the reward, penalty, and delivery outlook before accepting.
 - **Logbook** records disruptions, deliveries, and contract outcomes. The daily accounts show how delivery revenue, fuel, depot and maintenance costs, and contracts add up to profit.
@@ -144,4 +144,34 @@ Pallets are campaign means over days 2–60. Regular service counts each market 
 
 **Payback timing.** Payback is the first close on or after purchase when cash catches up to the matching ten-truck fleet holding cash. Lasting payback requires cash to stay at least level through day 60. With the original routes, the three immediate purchases that recovered their cost did so on days 45–60 (median 56). No delayed purchase paid back on those routes. With Northmarket food available, three immediate purchases first paid back on days 52–57 (median 55). One delayed purchase first paid back on day 52 and stayed ahead from day 55. Later horizons remain unmeasured.
 
-**Next dispatch experiment.** Keep the price and truck count fixed. When the forecast shows a Lakeside shortage, try giving its short cargo first dispatch using the existing lane-priority control. Compare that policy against ordinary dispatch with and without the dock. Track both markets, cash and completed contract pairs to see whether recovering Lakeside service costs Northmarket more than it gains.
+## When should Lakeside get first dispatch?
+
+**Keep ordinary dispatch as the default.** Giving Lakeside first choice on every forecast shortage increased its regular deliveries in all 16 seeds under each fleet setup. In none of those runs did it both preserve Northmarket volume and complete as many contract pairs as ordinary dispatch. A selective rule found occasional gains without either sacrifice.
+
+Run `npm run balance` for the opening seed or `npm run balance:sweep` for the 16 matched 60-day campaigns. Each fleet buys truck ten with its day-one $2,450. The priority comparison starts at the first close when it can afford the dock (day 4 or 5). One fleet keeps the cash and one buys the dock then. Ordinary and priority runs within each setup share that full starting state. They clear yesterday’s lane priority, book special orders and assign spare trucks by the existing forecast rules, then apply one of three rules for the next dispatch.
+
+- **Ordinary** uses the planned lane order.
+- **Lakeside first** takes the largest forecast shortage in Lakeside’s regular orders, with food first on a tie. It tries the existing first-dispatch control on each assigned lane carrying that cargo to Lakeside and selects the one forecast to serve the most regular Lakeside pallets. Crossroads wins a tie with the Cedar bypass. A clear forecast leaves dispatch in its ordinary order.
+- **Protect other deliveries** checks the same lanes. It changes priority only if tomorrow’s forecast improves Lakeside’s regular deliveries, preserves Northmarket’s regular deliveries and maintains projected progress for every active order. The comparison caps progress at the order target and respects the bridge crew’s best single day. Future stock, reputation and bookings can still diverge.
+
+The table gives changes from ordinary dispatch with the same routes and dock decision. Cash and regular pallets are changes in campaign means. Contract pairs are the change in total pairs completed across all 16 campaigns. A seed meets all goals when it delivers more regular Lakeside freight and matches or exceeds ordinary dispatch on Northmarket regular freight, closing cash, completed special orders and completed pairs.
+
+| Spare truck routes | Dock | Dispatch rule | Lakeside pallets | Northmarket pallets | Closing cash | Completed pairs | Seeds meeting all goals |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Bridge and fair | Hold cash | Lakeside first | +85.2 | −83.0 | −$2,856 | −60 | 0 / 16 |
+| | | Protect other deliveries | +0.2 | 0.0 | +$5 | 0 | 2 / 16 |
+| Bridge and fair | Buy | Lakeside first | +178.4 | −157.3 | −$4,243 | −60 | 0 / 16 |
+| | | Protect other deliveries | +1.4 | 0.0 | +$21 | 0 | 3 / 16 |
+| Add Northmarket food | Hold cash | Lakeside first | +86.3 | −143.7 | −$3,865 | −57 | 0 / 16 |
+| | | Protect other deliveries | +3.2 | +0.4 | −$11 | −2 | 5 / 16 |
+| Add Northmarket food | Buy | Lakeside first | +229.7 | −258.6 | −$5,004 | −48 | 0 / 16 |
+| | | Protect other deliveries | +2.2 | −0.2 | +$80 | 0 | 1 / 16 |
+
+With the original lanes and cash held, ordinary dispatch completed both orders in 135 of 136 booked pairs. Blanket Lakeside priority completed 75 of 129. The selective rule completed 135 of 136 and changed priority on only 0.1 days per campaign on average. Keep lane priority available as a deliberate customer-service choice. These results support using the two market forecasts and active-order outlook when making that choice. The sweep also prints the number of priority days, absolute deliveries, and bookings for each policy.
+
+
+### Verify the priority preview
+
+In a fresh game, pause and advance to day 4. Accept the Northmarket bridge and Lakeside fair orders. Assign the spare truck to Crossroads–Northmarket materials, then select Crossroads–Lakeside materials. For day 5 the outlook shows 13 regular pallets for Lakeside under current dispatch and 17 if its materials lane goes first. Northmarket stays at 26 regular pallets. The bridge crew’s best day drops from 22 of 22 to 18 of 22, and forecast operating profit falls from $1,057 to $796. The fair stays at 3 of 16 extra food pallets.
+
+The forecast updates when you change assignments or accept an order. A selected priority stays in effect across days and reloads until you clear it or select another lane. Selecting a lane to inspect its outlook leaves the current order in force. The simulation test checks the forecast against actual settlement. The mobile and desktop browser check covered inspecting, applying, replacing, clearing, reloading and advancing to day 5.

@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 import {
   AWAY_BLOCK_MS, CARGOS, CONDITIONS, DAY_MS, LANES, LIVE_RATES, LOADING_DOCK_COST, LOADING_DOCK_PALLETS, NODES,
   acceptContract, advanceDay, assignTrucks, buyLoadingDock, buyTruck, catchUp, contractPallets, forecastDay,
-  idleTrucks, newGame, setPriority, truckPrice,
+  idleTrucks, newGame, projectedProgress, regularPallets, setPriority, truckPrice,
 } from './sim.js';
 
 const SAVE_KEY = 'trucks-and-stuff-v1';
@@ -213,6 +213,31 @@ function stepper(lane) {
   </div>`;
 }
 
+function priorityOutlook(lane, current) {
+  const candidate = setPriority(state, lane.id);
+  const proposed = forecastDay(candidate);
+  function row(label, before, after, format = count) {
+    const change = after > before ? 'gain' : after < before ? 'loss' : '';
+    return `<tr><th scope="row">${escape(label)}</th><td>${format(before)}</td><td class="${change}">${format(after)}</td></tr>`;
+  }
+  const markets = ['northmarket', 'lakeside'].map((id) => row(`${NODE_NAMES[id].name} regular pallets`,
+    regularPallets(current, id), regularPallets(proposed, id)));
+  const orders = state.contracts.filter((order) => order.status === 'active').map((order) => {
+    const label = order.kind === 'rush' ? 'Bridge crew · best day' : order.kind === 'surplus' ? 'Lakeside fair · extra food'
+      : `${NODE_NAMES[order.nodeId].name} · ${CARGOS[order.cargo].name}`;
+    return row(`${label} · due day ${count(order.dueDay)}`, projectedProgress(current, order), projectedProgress(proposed, order),
+      (value) => `${count(value)} / ${count(order.quantity)}`);
+  });
+  const firstLane = LANE_NAMES[state.priority];
+  return `<div class="priority-outlook">
+    <table><caption>First dispatch outlook · Day ${count(current.day)}</caption>
+      <thead><tr><th scope="col">Outcome</th><th scope="col">Current</th><th scope="col">${candidate.priority ? 'Lane first' : 'Priority cleared'}</th></tr></thead>
+      <tbody>${markets.join('')}${row('Operating profit', current.profit, proposed.profit, dollars)}${orders.join('')}</tbody>
+    </table>
+    ${firstLane && firstLane.id !== lane.id ? `<p>${escape(laneDescription(firstLane))} currently goes first.</p>` : ''}
+  </div>`;
+}
+
 function dispatchPanel(lane, forecast) {
   const origin = NODE_NAMES[lane.from];
   const destination = NODE_NAMES[lane.to];
@@ -260,8 +285,9 @@ function dispatchPanel(lane, forecast) {
         ${addedQuantity ? `<p>Assigning another truck would move ${plural(addedQuantity, 'additional pallet')}${profitImpact ? ` and change projected profit by ${deltaCash(profitImpact)}` : ''}.</p>`
           : whatIf ? '<p>Another truck would not increase shipments on this lane tomorrow.</p>' : ''}
       </section>
+      ${priorityOutlook(lane, forecast)}
       <div class="dispatch-actions">${control('priority', priority ? 'Clear lane priority' : 'Prioritize lane',
-        `${icon(priority ? 'check' : 'route')} ${priority ? 'Lane prioritized' : 'Prioritize this lane'}`,
+        `${icon(priority ? 'check' : 'route')} ${priority ? 'Clear lane priority' : 'Prioritize this lane'}`,
         priority ? 'primary-button chosen' : 'primary-button', `data-value="${lane.id}" aria-pressed="${priority}"`)}</div>
       ${routes.length ? `<div class="dispatch-lanes"><h3>Other lanes to ${destination.name}</h3>${routes.map((item) =>
         control('lane', laneDescription(item),

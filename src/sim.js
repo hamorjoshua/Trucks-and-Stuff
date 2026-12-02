@@ -189,6 +189,12 @@ function dispatch(state, order) {
   state.odometer %= SHOP_INTERVAL;
 }
 
+export function regularPallets(report, market) {
+  const demand = report.demand[market];
+  const delivered = report.marketDeliveries[market];
+  return Math.min(demand.food, delivered.food) + Math.min(demand.materials, delivered.materials);
+}
+
 function settleMarkets(state) {
   let requestedTotal = 0;
   let filledTotal = 0;
@@ -196,9 +202,8 @@ function settleMarkets(state) {
     const requested = state.nodes[market].demand;
     const delivered = state.report.marketDeliveries[market];
     const total = requested.food + requested.materials;
-    let filled = 0;
+    const filled = regularPallets(state.report, market);
     for (const cargo of CARGO_IDS) {
-      filled += Math.min(requested[cargo], delivered[cargo]);
       const missing = requested[cargo] - delivered[cargo];
       if (missing > 0) state.report.shortage.push({ nodeId: market, cargo, quantity: missing });
     }
@@ -217,12 +222,16 @@ export function contractPallets(report, contract) {
   return Math.max(0, shipped - report.demand[contract.nodeId][contract.cargo]);
 }
 
+export function projectedProgress(report, contract) {
+  const quantity = contractPallets(report, contract);
+  const progress = contract.kind === 'rush' ? Math.max(contract.delivered, quantity) : contract.delivered + quantity;
+  return Math.min(contract.quantity, progress);
+}
+
 function settleContracts(state) {
   for (const contract of state.contracts) {
     if (contract.status !== 'active') continue;
-    const quantity = contractPallets(state.report, contract);
-    const progress = contract.kind === 'rush' ? Math.max(contract.delivered, quantity) : contract.delivered + quantity;
-    contract.delivered = Math.min(contract.quantity, progress);
+    contract.delivered = projectedProgress(state.report, contract);
     const client = nodeName(contract.nodeId);
     if (contract.delivered === contract.quantity) {
       contract.status = 'completed';
