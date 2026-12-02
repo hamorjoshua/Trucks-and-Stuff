@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   AWAY_BLOCK_MS, OFFLINE_LIMIT, LANES, LOADING_DOCK_COST, LOADING_DOCK_PALLETS, newGame, forecastDay, advanceDay,
   idleTrucks, assignTrucks, buyLoadingDock, buyTruck, setPriority, acceptContract, contractPallets, truckPrice,
-  catchUp,
+  catchUp, regularPallets, projectedProgress,
 } from '../src/sim.js';
 
 const NORTH_FOOD = 'crossroads-northmarket-food';
@@ -25,6 +25,31 @@ test('the opening map reflects actual dispatches and the next forecast is read-o
   assert.equal(idleTrucks(active), 1);
   assert.deepEqual(forecastDay(active), advanceDay(active).report);
   assert.deepEqual(active, original);
+});
+
+test('a priority preview matches regular market deliveries, profit and settled contract progress', () => {
+  let state = until(newGame(0), 4);
+  for (const offer of state.offers) state = acceptContract(state, offer.id);
+  state = assignTrucks(state, 'crossroads-northmarket-materials', 1);
+  const snapshot = structuredClone(state);
+  const lakeMaterials = 'crossroads-lakeside-materials';
+  const switched = setPriority(state, lakeMaterials);
+  const ordinary = forecastDay(state);
+  const proposed = forecastDay(switched);
+  const bridge = state.contracts.find(({ kind }) => kind === 'rush');
+  assert.deepEqual([regularPallets(ordinary, 'lakeside'), regularPallets(proposed, 'lakeside')], [13, 17]);
+  assert.deepEqual([projectedProgress(ordinary, bridge), projectedProgress(proposed, bridge)], [22, 18]);
+  assert.deepEqual(forecastDay(setPriority(switched, lakeMaterials)), ordinary);
+  const actual = advanceDay(switched);
+  assert.equal(actual.cash - state.cash, proposed.profit);
+  for (const [market, demand] of Object.entries(actual.report.demand)) {
+    const missed = actual.report.shortage.filter(({ nodeId }) => nodeId === market).reduce((sum, item) => sum + item.quantity, 0);
+    assert.equal(regularPallets(proposed, market), demand.food + demand.materials - missed);
+  }
+  for (const order of state.contracts) {
+    assert.equal(projectedProgress(proposed, order), actual.contracts.find(({ id }) => id === order.id).delivered);
+  }
+  assert.deepEqual(state, snapshot);
 });
 
 test('trucks, pallets, and daily accounts balance through shocks and service', () => {

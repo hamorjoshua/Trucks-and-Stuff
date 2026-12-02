@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import {
   LOADING_DOCK_COST, acceptContract, advanceDay, assignTrucks, buyLoadingDock, buyTruck, contractPallets, forecastDay,
-  idleTrucks, newGame, truckPrice,
+  idleTrucks, newGame, setPriority, truckPrice,
 } from '../src/sim.js';
 
 const horizon = 60;
 const bridge = 'crossroads-northmarket-materials';
 const fair = 'cedar-lakeside';
-const contractLanes = [bridge, fair];
-const northFood = 'crossroads-northmarket-food';
-const capitalBudget = 2450;
+export const contractLanes = [bridge, fair];
+export const northFood = 'crossroads-northmarket-food';
+export const capitalBudget = 2450;
 
 function dispatchPlans(state, lanes) {
   const singles = lanes.map((lane) => assignTrucks(state, lane, 1));
@@ -43,7 +43,7 @@ function chooseBookings(state, offers, lanes, dayOptions) {
   return [];
 }
 
-function runFleet(seed, investment, bookAll, { lanes = contractLanes, startingCash } = {}) {
+export function runFleet(seed, investment, bookAll, { lanes = contractLanes, startingCash, secondDockDelay, choosePriority } = {}) {
   let state = newGame(0);
   if (seed !== undefined) state.seed = seed;
   if (startingCash !== undefined) state.cash = startingCash;
@@ -71,8 +71,25 @@ function runFleet(seed, investment, bookAll, { lanes = contractLanes, startingCa
   let dockExtraPallets = 0;
   let dockUseDays = 0;
   let depotFoodSpoiled = 0;
+  let firstAffordable;
+  let dockPurchaseDay = null;
+  const marketFilled = { northmarket: 0, lakeside: 0 };
   while (state.day < horizon) {
+    // Record the decision point before booking or dispatch. A null delay marks the matched hold.
+    if (secondDockDelay !== undefined && !state.loadingDock && state.cash >= LOADING_DOCK_COST) {
+      firstAffordable ??= state;
+      if (secondDockDelay !== null && state.day >= firstAffordable.day + secondDockDelay) {
+        const built = buyLoadingDock(state);
+        assert.equal(built.loadingDock, true);
+        assert.equal(built.cash, state.cash - LOADING_DOCK_COST);
+        assert.equal(built.trucks, state.trucks);
+        dockPurchaseDay = state.day;
+        cash[cash.length - 1] = built.cash;
+        state = built;
+      }
+    }
     // Free the flexible trucks before comparing the same legal deployments for both fleets.
+    if (choosePriority && state.priority) state = setPriority(state, null);
     for (const lane of lanes) {
       if (state.lanes[lane].trucks > starting.lanes[lane].trucks) state = assignTrucks(state, lane, -1);
     }
@@ -82,19 +99,24 @@ function runFleet(seed, investment, bookAll, { lanes = contractLanes, startingCa
       state = acceptContract(state, offer.id);
       orders.set(offer.id, { due: offer.dueDay, completed: false });
     }
-    let bestProfit = -Infinity;
+    let bestReport;
     let dispatch = state;
     for (const plan of dispatchPlans(state, lanes)) {
-      const profit = forecastDay(plan, dayOptions).profit;
-      if (profit > bestProfit) {
+      const report = forecastDay(plan, dayOptions);
+      if (!bestReport || report.profit > bestReport.profit) {
         dispatch = plan;
-        bestProfit = profit;
+        bestReport = report;
       }
     }
+    if (choosePriority && firstAffordable) dispatch = choosePriority(dispatch, bestReport);
     state = advanceDay(dispatch, dayOptions);
     cash.push(state.cash);
     unfilled += state.report.shortage.reduce((sum, item) => sum + item.quantity, 0);
     regularDemand += Object.values(state.report.demand).reduce((sum, market) => sum + market.food + market.materials, 0);
+    for (const [market, demand] of Object.entries(state.report.demand)) {
+      const delivered = state.report.marketDeliveries[market];
+      marketFilled[market] += Math.min(demand.food, delivered.food) + Math.min(demand.materials, delivered.materials);
+    }
     depotFoodSpoiled += state.report.depotFoodSpoiled;
     dockExtraPallets += state.report.dockExtraPallets;
     if (state.report.dockExtraPallets) dockUseDays++;
@@ -103,12 +125,13 @@ function runFleet(seed, investment, bookAll, { lanes = contractLanes, startingCa
     }
   }
   const booked = [...orders.values()];
+  assert.equal(marketFilled.northmarket + marketFilled.lakeside, regularDemand - unfilled);
   const pairs = [...new Set(booked.map((order) => order.due))].map((due) => booked.filter((order) => order.due === due));
   return { cash, missed: booked.filter((order) => !order.completed).length, booked: booked.length,
     bothBooked: pairs.filter((pair) => pair.length === 2).length,
     bothCompleted: pairs.filter((pair) => pair.length === 2 && pair.every((order) => order.completed)).length,
     unfilled, depotFoodSpoiled, regularFilled: regularDemand - unfilled, regularFillRate: (regularDemand - unfilled) / regularDemand * 100,
-    dockExtraPallets, dockUseDays,
+    dockExtraPallets, dockUseDays, firstAffordable, dockPurchaseDay, marketFilled,
     north: state.nodes.northmarket.reputation, lake: state.nodes.lakeside.reputation };
 }
 
@@ -135,12 +158,12 @@ export function compareFleetInvestment(seeds) {
   }
 }
 
-function comparePayback(baseline, investment) {
-  const difference = investment.cash.map((cash, i) => cash - baseline.cash[i]);
+function comparePayback(baseline, investment, fromDay = 1) {
+  const difference = investment.cash.slice(fromDay - 1).map((cash, i) => cash - baseline.cash[fromDay - 1 + i]);
   const first = difference.findIndex((value) => value >= 0);
   const lastBehind = difference.findLastIndex((value) => value < 0);
-  return { gain: difference.at(-1), firstPaybackDay: first < 0 ? null : first + 1,
-    lastingPaybackDay: lastBehind + 2 <= horizon ? lastBehind + 2 : null };
+  return { gain: difference.at(-1), firstPaybackDay: first < 0 ? null : fromDay + first,
+    lastingPaybackDay: lastBehind + 1 < difference.length ? fromDay + lastBehind + 1 : null };
 }
 
 function compareDepotInvestment(matched) {
@@ -181,5 +204,46 @@ export function compareColdStorage(seeds) {
         fewerUnfilledThanTruck: campaigns.filter((c) => c[investment].unfilled < c.truck.unfilled).length };
     });
     console.table(rows);
+  }
+}
+
+export function compareSecondDock(seeds) {
+  for (const lanes of [contractLanes, [...contractLanes, northFood]]) {
+    const pairs = seeds.map((seed) => {
+      const run = (secondDockDelay) => runFleet(seed, 'truck', false, { lanes, startingCash: capitalBudget, secondDockDelay });
+      const hold = run(null);
+      const now = run(0);
+      const later = run(6);
+      for (const purchase of [now, later]) {
+        assert.deepEqual(purchase.firstAffordable, hold.firstAffordable);
+        if (purchase.dockPurchaseDay !== null) {
+          const index = purchase.dockPurchaseDay - 1;
+          assert.deepEqual(purchase.cash.slice(0, index), hold.cash.slice(0, index));
+          assert.equal(purchase.cash[index], hold.cash[index] - LOADING_DOCK_COST);
+        }
+      }
+      return { seed: seed ?? 'Opening', hold, now, later };
+    });
+
+    console.log(`Dock after the tenth truck · ${lanes.includes(northFood) ? 'bridge, fair and Northmarket food' : 'bridge and fair'}`);
+    const timings = [];
+    for (const { seed, hold, now, later } of pairs) {
+      for (const [rule, run] of [['Buy now', now], ['Wait six days', later]]) {
+        const paid = run.dockPurchaseDay;
+        const payback = paid === null ? { gain: 0, firstPaybackDay: null, lastingPaybackDay: null } : comparePayback(hold, run, paid);
+        timings.push({ seed, rule, affordable: hold.firstAffordable?.day ?? null, bought: paid, ...payback });
+      }
+    }
+    console.table(timings);
+    console.table(['hold', 'now', 'later'].map((rule) => {
+      const sum = (read) => pairs.reduce((total, pair) => total + read(pair[rule]), 0);
+      const mean = (read) => Math.round(sum(read) / pairs.length * 10) / 10;
+      return { rule, finalCash: mean((run) => run.cash.at(-1)),
+        aheadOfHold: pairs.filter((p) => p[rule].cash.at(-1) > p.hold.cash.at(-1)).length,
+        northRegular: mean((run) => run.marketFilled.northmarket), lakeRegular: mean((run) => run.marketFilled.lakeside),
+        regularUnfilled: mean((run) => run.unfilled), regularFillPct: mean((run) => run.regularFillRate),
+        completed: sum((run) => run.booked - run.missed), booked: sum((run) => run.booked),
+        bothCompleted: sum((run) => run.bothCompleted), bothBooked: sum((run) => run.bothBooked) };
+    }));
   }
 }
