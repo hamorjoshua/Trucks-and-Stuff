@@ -71,3 +71,11 @@ Tideway buys its own freight. It has 24 pallet spaces daily (20 in rain and 17 o
 Run `node scripts/changing-network.js` for a matched 60-day campaign or supply a numeric seed. The comparison holds fleet size, Fairhaven signing, weather and incident draws constant. It reports actual deliveries, orders, cash and withheld business for the early plan, replanning, and the highest-delivery fixed plan among the configurations replayed in hindsight.
 
 The [balance experiments](docs/balance.md) document freight contracts, depot investments and dispatch tests.
+
+## Network expansion
+
+In Contracts, Slate Quarry offers an exclusive 58 km materials run to Lakeside after your trucks collect 230 pallets at Steelworks. Opening costs $3,400. The quarry produces 12 pallets per operating day and stores 36. Dispatching the direct lane first can free depot stock and crew time for other customers.
+
+Westbank invites a bid after 620 materials pallets reach Northmarket and Lakeside and Lakeside confidence reaches 65. Opening costs $5,200. The 76 km Crossroads lane shares materials and outbound loading with the depot markets. Westbank starts with a base materials order of 14, adjusted for season, confidence, and rival share.
+
+Both invitations stay available. Select a numbered truck and compare seven operating days against waiting, including the donor lane, customer service, maintenance and closing cash. First dispatch is optional. While Westbank waits, Tideway can deliver four-pallet samples from capacity remaining after its other commitments. Three full samples win eight daily materials pallets. A late entrant can compete for that allocation through the normal trial process. Away work earns no samples or expansion credit. Older saves receive credit for retained dispatch records on their next operating day.
