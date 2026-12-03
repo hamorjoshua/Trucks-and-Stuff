@@ -24,9 +24,9 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
   )
     throw new Error("The specimen exceeds its 390 px viewport");
-  await page.screenshot({ path: join(dir, "round3-390-3x.png") });
+  await page.screenshot({ path: join(dir, "round4-390-3x.png") });
   await page.screenshot({
-    path: join(dir, "round3-full-3x.png"),
+    path: join(dir, "round4-full-3x.png"),
     fullPage: true,
   });
 
@@ -42,11 +42,11 @@ try {
       return { x, y, width: Math.min(innerWidth, box.right + pad) - x,
         height: Math.min(innerHeight, box.bottom + pad) - y };
     }, padding);
-    await page.screenshot({ path: join(dir, "round3-" + name + "-3x.png"), clip });
+    await page.screenshot({ path: join(dir, "round4-" + name + "-3x.png"), clip });
   }
   await detail(".wall", "header", 2);
   await detail(".keytag", "key-tag", 13);
-  await detail(".bill", "order-form");
+  await detail(".orders", "order-form");
   await detail(".wall-map", "map");
   await detail(".map-face", "markers", 2);
   async function checkPhone() {
@@ -59,6 +59,17 @@ try {
       const press = document.querySelector('[data-action="accept"]');
       if (!press || !getComputedStyle(press).backgroundImage.includes("/press.webp"))
         issues.push("Contract press is missing its painted face");
+      for (const sticker of document.querySelectorAll(".sticker")) {
+        const box = sticker.getBoundingClientRect();
+        for (const line of sticker.children) {
+          const range = document.createRange();
+          range.selectNodeContents(line);
+          const text = range.getBoundingClientRect();
+          if (text.left < box.left + 6 || text.right > box.right - 6 ||
+              text.top < box.top + 5 || text.bottom > box.bottom - 5)
+            issues.push("Sticker padding: " + line.textContent);
+        }
+      }
       const labels = [...document.querySelectorAll(".pin, .freight-tag")];
       for (const [i, el] of labels.entries()) {
         const a = el.getBoundingClientRect();
@@ -216,7 +227,7 @@ try {
     "64k",
     "-movflags",
     "+faststart",
-    join(dir, "round3-motion.mp4"),
+    join(dir, "round4-motion.mp4"),
   ]);
 } finally {
   await browser.close();

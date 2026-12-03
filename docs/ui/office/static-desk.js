@@ -8,7 +8,7 @@ for (const element of document.querySelectorAll("[data-mark]"))
   element.outerHTML = mark(element.dataset.mark);
 for (const [selector, symbol] of [
   [".keytag:first-of-type", "truck"], [".keytag.flatbed", "flatbed"],
-  [".keytag.refrigerated", "reefer"], [".warn", "warning"], [".risk", "risk"],
+  [".keytag.refrigerated", "reefer"], [".warn b", "warning"], [".risk b", "risk"],
   [".crest", "quarry"], [".memo", "vessel"], [".route .ticket-head span", "food"],
 ]) document.querySelector(selector)?.insertAdjacentHTML("afterbegin", mark(symbol));
 

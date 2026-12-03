@@ -91,7 +91,7 @@ atlas("stock", {
 })
 atlas("fixtures", {
     "clipboard-stock": (0, 0, 248, 249), "lever": (253, 0, 500, 249),
-    "press": (0, 251, 244, 500), "ledger-stock": (250, 250, 500, 500),
+    "press": (0, 251, 244, 500),
 })
 
 hardware = Image.open(sources / "hardware.webp")
@@ -129,3 +129,54 @@ finish(card, "time-card")
 clock.paste((0,0,0,0), (169,0,258,68))
 clock.paste(clock.crop((132,68,167,105)).resize((89,104)), (169,68))
 finish(clock, "clock")
+
+# Straight-on painted supplies on transparent ground.
+atlas("dispatch-supplies", {
+    "ignition-nickel": (40, 6, 205, 270), "ignition-brass": (272, 6, 455, 270),
+    "in-tray": (0, 280, 256, 479), "bond": (257, 281, 500, 473),
+})
+
+
+def stock(source, name, color, contrast, reference):
+    """Change the paper dye while retaining fibres, perforations and carbon edges."""
+    image = Image.open(dest / (source + ".webp")).convert("RGBA")
+    rgba = np.array(image)
+    density = np.asarray(image.convert("L"), dtype=float) - reference
+    rgb = color + contrast * density[:, :, None]
+    if source == "order-stock":
+        # Carbon copies below the top sheet retain their dark layered edges.
+        yy = np.arange(image.height)[:, None]
+        carbon = (yy > image.height * .90) & (density < -55)
+        rgb[carbon] = rgba[carbon, :3]
+    rgba[:, :, :3] = rgb.clip(0, 255).astype("uint8")
+    Image.fromarray(rgba).save(dest / (name + ".webp"), lossless=True)
+
+
+stock("order-stock", "carbon-blue", np.array([186, 217, 231]), .32, 218)
+stock("order-stock", "carbon-pink", np.array([239, 209, 215]), .32, 218)
+stock("order-stock", "order-stock", np.array([234, 209, 151]), .38, 218)
+stock("bond", "site-letter", np.array([248, 239, 213]), .60, 236)
+stock("bond", "tideway-letter", np.array([170, 213, 205]), .64, 236)
+stock("tally", "till-strip", np.array([239, 241, 226]), .24, 207)
+
+# Replicate the ledger's printed blue rules and red margin on fresh bond.
+ledger = Image.open(dest / "bond.webp").convert("RGBA")
+alpha = ledger.getchannel("A")
+pen = ImageDraw.Draw(ledger, "RGBA")
+for y in range(27, ledger.height, 24):
+    pen.line((0, y, ledger.width, y), fill=(192, 210, 218, 255), width=1)
+pen.line((43, 0, 43, ledger.height), fill=(216, 184, 187, 255), width=2)
+ledger.putalpha(alpha)
+finish(ledger, "ledger-stock")
+
+# Regrade the manual's top page in place, retaining ring contact shadows and tabs.
+book = Image.open(dest / "binder.webp").convert("RGBA")
+rgba = np.array(book)
+luma = np.asarray(book.convert("L"), dtype=float)
+yy, xx = np.indices(luma.shape)
+page = ((xx > book.width*.222) & (xx < book.width*.936) &
+        (yy > book.height*.035) & (yy < book.height*.917))
+weight = (page * np.clip((luma - 140)/55, 0, 1))[:, :, None]
+bond = np.array([248, 248, 243]) + (luma[:, :, None]-224)*.55
+rgba[:, :, :3] = np.clip(rgba[:, :, :3]*(1-weight) + bond*weight, 0, 255)
+Image.fromarray(rgba).save(dest / "binder.webp", lossless=True)

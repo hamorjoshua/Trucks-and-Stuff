@@ -30,7 +30,7 @@ class SurveyPrint extends HTMLElement {
     );
     this.insertAdjacentHTML(
       "beforeend",
-      '<footer class="survey-cartouche"><strong>Crossroads District</strong><span>Aerial survey · Sheet 01</span><span>Surveyed 14 Jun 1952</span></footer>',
+      '<footer class="survey-cartouche"><h2>Crossroads District</h2><span>Aerial survey · Sheet 01</span><span>Surveyed 14 Jun 1952</span></footer>',
     );
   }
 }

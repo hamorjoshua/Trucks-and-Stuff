@@ -8,5 +8,5 @@ export function clock(day) {
 
 export function speedBox(speed) {
   return `<div class="speed-box" role="group" aria-label="Simulation speed">${[1,4,10].map(rate =>
-    `<button type="button" data-action="speed-${rate}" aria-pressed="${rate === speed}" aria-label="${rate} times speed">${rate}×</button>`).join("")}</div>`;
+    `<button type="button" data-action="speed-${rate}" aria-pressed="${rate === speed}" aria-label="${rate} times speed"><span class="notch">${rate}×</span></button>`).join("")}${speed ? "" : '<span class="stop-window">Stop</span>'}</div>`;
 }
