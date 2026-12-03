@@ -1,3 +1,4 @@
+import { checkVisuals } from './visual-checks.mjs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -65,7 +66,7 @@ try {
     if (tended) assert(state.fleet.every(t => wearKm(t) <= WEAR_WARNING || t.shopJob === 'overhaul'));
     if (day === 30) assert(state.nodes.quarry && state.report.rival);
     const page = await openSave(browser, state);
-    const dir = new URL('./' + phase + '/' + saveName + '/', import.meta.url);
+    const dir = new URL('./visual/' + phase + '/' + saveName + '/', import.meta.url);
     if (phase !== 'measure') await mkdir(dir, { recursive: true });
     for (const tab of ['Network', 'Fleet', 'Contracts', 'Logbook']) {
       await page.getByRole('button', { name: tab, exact: true }).click();
@@ -74,6 +75,7 @@ try {
       if (phase === 'measure') continue;
       await page.screenshot({ path: dir.pathname + tab + '.png', fullPage: true });
       if (phase === 'before') continue;
+      await checkVisuals(page, saveName + ' ' + tab);
       const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
       assert(await fits(), tab + ' overflows');
       for (const panel of await page.locator('.panel').all()) {
@@ -115,6 +117,7 @@ try {
       }
       await page.getByRole('button', { name: 'Rules', exact: true }).click();
       assert(await fits(), tab + ' overflows with Rules open');
+      if (tab === 'Network') await checkVisuals(page, saveName + ' Rules');
       const misplaced = await page.evaluate(async () => {
         const { rules } = await import(document.querySelector('script[src*="/src/app.js"]').src);
         const fragment = document.createElement('div');

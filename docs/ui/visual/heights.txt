@@ -1,0 +1,16 @@
+Full document heights in CSS pixels at 390 × 844, Rules and disclosures closed.
+Baseline: main at adda59d. Day 30 has the quarry open.
+
+Save            Tab          Before    After   Change
+day-2           Network        2541     3271     +730
+day-2           Fleet          2773     3672     +899
+day-2           Contracts      1261     1424     +163
+day-2           Logbook        1652     2018     +366
+day-30          Network        3725     5172    +1447
+day-30          Fleet          2963     3962     +999
+day-30          Contracts       903     1114     +211
+day-30          Logbook        8108     9265    +1157
+day-30-tended   Network        3640     5076    +1436
+day-30-tended   Fleet          2963     3962     +999
+day-30-tended   Contracts       903     1114     +211
+day-30-tended   Logbook        8115     9326    +1211
