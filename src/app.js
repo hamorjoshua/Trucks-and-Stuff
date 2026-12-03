@@ -231,7 +231,7 @@ function freightBoard(lane, forecast) {
           `data-value="${node.id}" style="--x:${node.x}%;--y:${node.y}%"`);
       }).join('')}
     </div>
-    <div class="map-legend"><span><i class="legend-lane"></i> Selected lane</span><span><i class="legend-shipment"></i> Freight moved today</span><span><i class="legend-shortage"></i> Short lane</span><span><i class="legend-shop"></i> In service</span><span><i class="legend-closed"></i> Closed</span>${state.report.rival ? `<span><i class="tideway-key"></i> Tideway · ${state.report.rival.capacity} spaces today · ${(state.report.rival.trend ?? 0) > 0 ? '↑' : state.report.rival.trend < 0 ? '↓' : '→'} fleet trend</span><span>Market share · You / Tideway</span>` : ''}</div>
+    <div class="map-legend"><span><i class="legend-lane"></i> Selected lane</span><span><i class="legend-shipment"></i> Pallets moved today</span><span><i class="legend-shortage"></i> Short lane</span><span><i class="legend-shop"></i> In service</span><span><i class="legend-closed"></i> Closed</span>${state.report.rival ? `<span><i class="tideway-key"></i> Tideway · ${state.report.rival.capacity} spaces today · ${(state.report.rival.trend ?? 0) > 0 ? '↑' : state.report.rival.trend < 0 ? '↓' : '→'} fleet trend</span><span>Market share · You / Tideway</span>` : ''}</div>
     <div class="shop-caption">${icon('wrench')} <strong>Day ${state.day}</strong> · ${state.report.shop ? shopText(state.report.shop) : plural(state.report.inService, 'truck in service')}<br><strong>Tomorrow</strong> · ${shopText(forecast.shop)}${riskText(forecast.breakdownRisks) ? `<br>Breakdown risk after delivery · ${riskText(forecast.breakdownRisks)}` : ''}</div>`
     : `<div class="lane-ledger">${activeLanes(state).map((item) => {
       const latest = laneReport(state.report, item.id);
@@ -414,9 +414,9 @@ function logEntries(rows) {
   return `<div class="log-entries">
     ${rows.map((event) => `<article class="log-entry">
       <span class="log-icon ${escape(event.type)}">${icon(EVENT_ICONS[event.type] ?? 'route')}</span>
-      <div class="log-copy"><h3>${escape(event.title)}</h3><p>${escape(event.detail)}</p></div>
+      <div class="log-copy"><h3>${escape(event.title)} ${event.laneId && LANE_NAMES[event.laneId] ? control('review-lane', 'Open affected lane', icon('arrow-up-right'), 'text-button log-link', `data-value="${escape(event.laneId)}"`) : ''}</h3><p>${escape(event.detail)}</p></div>
       <time>Day ${count(event.day)}</time>
-      ${event.laneId && LANE_NAMES[event.laneId] ? control('review-lane', 'Open affected lane', icon('arrow-up-right'), 'text-button log-link', `data-value="${escape(event.laneId)}"`) : ''}
+      
     </article>`).join('')}
     ${!rows.length ? '<p class="empty-state">Dispatch events appear here as days pass.</p>' : ''}
   </div>`;
@@ -558,7 +558,7 @@ let draftService;
 let draftCedar;
 
 function laneName(id) {
-  return laneDescription(LANE_NAMES[id]);
+  return id === 'idle' ? 'Idle' : laneDescription(LANE_NAMES[id]);
 }
 
 function disruptionNotices(record, day) {
