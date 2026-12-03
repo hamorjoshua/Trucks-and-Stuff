@@ -753,3 +753,232 @@
 .office .inks li:nth-child(6) {
   border-color: var(--lime);
 }
+
+.office .motion-link,
+.motion-desk button,
+.motion-toolbar a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  background: var(--pine);
+  color: var(--lime);
+  border: 2px solid #0a251c;
+  border-radius: 3px;
+  font: 700 14px var(--display);
+  text-decoration: none;
+  cursor: pointer;
+}
+.motion-toolbar,
+.motion-desk .clock-line,
+.motion-desk .bench-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.motion-toolbar {
+  max-width: 500px;
+  margin: auto;
+  padding: 10px 15px;
+}
+.office .motion-toolbar h1 {
+  font-size: 25px;
+}
+.motion-desk #scene {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+}
+.motion-desk .clock-line {
+  background: #204737;
+  padding: 6px;
+  color: var(--paper);
+}
+.motion-desk .clock-line button[aria-pressed="true"] {
+  color: var(--pine);
+  background: var(--lime);
+}
+.motion-desk .timeclock {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 8px;
+}
+.motion-desk .timeclock strong {
+  font-size: 25px;
+}
+.motion-desk .tape {
+  grid-template-columns: 1fr 1fr;
+  padding: 8px 12px;
+}
+.motion-desk .tape dd {
+  font-size: 26px;
+}
+.motion-desk .route,
+.motion-desk .board,
+.motion-desk .bill,
+.motion-desk .ledger {
+  padding: 10px 14px;
+}
+.motion-desk .destination {
+  font-size: 22px;
+  margin: 5px 0;
+}
+.motion-desk .pallets {
+  margin: 6px 0;
+}
+.motion-desk .pallets i {
+  transform-origin: bottom;
+}
+.motion-desk .board h2 {
+  font-size: 15px;
+}
+.motion-desk .keytag {
+  margin: 8px 0 0;
+  padding-block: 6px;
+  transform-origin: 12px 12px;
+}
+.motion-desk .keytag h3 {
+  font-size: 19px;
+}
+.motion-desk .service {
+  margin-top: 3px;
+}
+.motion-desk .ticket-head h2,
+.motion-desk .ledger h2 {
+  font-size: 18px;
+}
+.motion-desk .bill-foot {
+  margin-top: 5px;
+  min-height: 44px;
+}
+.motion-desk .ledger-events li {
+  align-items: center;
+  font-size: 14px;
+}
+.motion-desk .ledger-events {
+  max-height: 9em;
+  overflow: auto;
+}
+.motion-desk .sticker {
+  transform-origin: left;
+}
+.motion-desk .workshop-hook {
+  background: #d0ad84;
+  border-color: var(--red);
+}
+.motion-desk .odometer {
+  display: inline-flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.motion-desk .digit-window {
+  display: inline-block;
+  vertical-align: baseline;
+  overflow: hidden;
+  height: 1em;
+  line-height: 1;
+  width: 0.65em;
+  text-align: center;
+}
+.motion-desk .digit-reel,
+.motion-desk .digit-reel b {
+  display: block;
+  height: 1em;
+  line-height: 1;
+  font: inherit;
+}
+.motion-desk .digit-reel b {
+  line-height: 1;
+}
+.motion-desk .odometer small {
+  margin-left: 4px;
+}
+.motion-desk .ink-loss {
+  color: var(--red);
+}
+.motion-desk .binder h2 {
+  color: var(--paper);
+  margin-bottom: 6px;
+}
+.motion-desk .trip {
+  position: absolute;
+  left: 47%;
+  top: 47%;
+  width: 18px;
+  height: 11px;
+  background: var(--lime);
+  border: 2px solid var(--pine);
+  border-radius: 3px;
+  pointer-events: none;
+}
+.motion-desk .trip::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  inset-inline: 1px;
+  height: 4px;
+  border-inline: 4px solid #28271c;
+}
+.office .away-stack {
+  padding: 14px;
+  background: #fff4cf;
+  box-shadow:
+    2px 3px #cfba88,
+    4px 6px #ac9568;
+}
+.office .map-cross {
+  position: absolute;
+  left: 62%;
+  top: 44%;
+  font: 700 30px var(--display);
+  color: var(--red);
+  background: var(--paper);
+}
+.motion-desk .pallets i {
+  position: relative;
+}
+.motion-desk .pallets i b {
+  position: absolute;
+  inset: -2px;
+  background: var(--green);
+  border-bottom: 4px double var(--paper);
+  transform-origin: bottom;
+}
+.motion-desk .pin.quarry {
+  left: 83%;
+  top: 76%;
+}
+.motion-desk .map-cross {
+  width: 24px;
+  height: 24px;
+}
+.motion-desk .map-cross i {
+  position: absolute;
+  left: 2px;
+  top: 10px;
+  width: 21px;
+  height: 4px;
+  background: var(--red);
+}
+.motion-desk .form-tray {
+  position: relative;
+  overflow: hidden;
+  background: var(--paper);
+}
+.motion-desk .form-tray .bill {
+  position: relative;
+}
+.motion-desk .filed {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 700 16px var(--display);
+}
+.motion-desk .map-cross {
+  left: 53%;
+  top: 61%;
+}
