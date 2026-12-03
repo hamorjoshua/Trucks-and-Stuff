@@ -12,7 +12,7 @@ export function mark(name) {
 }
 
 export function clock(day) {
-  return `<div class="timeclock"><div class="slot"><div class="card"><span>Day</span><strong>${String(day).padStart(2,"0")}</strong></div></div><i class="clock-lip" aria-hidden="true"></i></div>`;
+  return `<div class="timeclock"><div class="slot"><div class="card"><span>Day</span><strong>${String(day).padStart(2,"0")}</strong></div></div><i class="clock-lip" aria-hidden="true"></i><button class="punch-day" data-action="day" aria-label="Punch the next day"><span>Punch day</span></button></div>`;
 }
 
 export function speedBox(speed) {

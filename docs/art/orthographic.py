@@ -61,19 +61,21 @@ def letters(x,y,s,size,color=cream):
 
 
 # Front elevations. Dial indices and selector legends are part of the same worn ink layer.
-canvas(480,288)
-rect((4,4,475,283),"#414b44","#827954",5,18)
-rect((13,13,466,274),None,"#a49a75",2,14)
-for x in (26,454):
-    for y in (26,262): screw(x,y)
+# Retain the master’s rolled edge, screw heads and enamel. Close the old
+# switch slot with an adjacent strip of paint before lettering the hardware.
+housing = Image.open(art/"speed-box.webp").convert("RGBA")
+w,h = housing.size
+housing.paste(housing.crop((w//12,int(.55*h),w-w//12,int(.73*h))),
+              (w//12,int(.25*h)))
+housing.resize((540,150),Image.Resampling.LANCZOS).save(art/"title-sign.webp",lossless=True)
+im = housing.resize((480,288),Image.Resampling.LANCZOS)
+d = ImageDraw.Draw(im)
 for x,y,s in [(88,113,"1×"),(240,40,"4×"),(392,113,"10×")]:
     letters(x,y,s,43)
-cx,cy=240,179
 for angle in (-65,0,65):
     a=math.radians(angle)
-    d.line([(cx+r*math.sin(a),cy-r*math.cos(a)) for r in (70,88)],fill=cream,width=5)
-disc(cx,cy,70,"#8e876c",ink,5)
-finish("speed-box")
+    d.line([(240+r*math.sin(a),179-r*math.cos(a)) for r in (70,88)],fill=cream,width=5)
+im.save(art/"speed-box.webp",lossless=True)
 canvas(140,140)
 disc(70,70,66,"#272725","#575342",4)
 for angle in range(0,360,15):
@@ -82,54 +84,6 @@ for angle in range(0,360,15):
 disc(70,70,48,"#423c33","#171917",3)
 d.polygon([(65,52),(75,52),(74,13),(70,8),(66,13)],fill=cream)
 finish("knob",.48)
-
-canvas(456,354)
-rect((5,128,450,349),green,"#766e55",6,24)
-rect((15,139,440,339),None,"#a19872",2,16)
-for x in (29,426):
-    for y in (154,324): screw(x,y,5)
-disc(119,238,86,"#967c48",ink,4)
-disc(119,238,76,"#e4d6ac",ink,3)
-for tick in range(60):
-    a=tick*math.tau/60
-    d.line([(119+r*math.sin(a),238-r*math.cos(a)) for r in (64 if tick%5==0 else 69,72)],fill=ink,width=3 if tick%5==0 else 1)
-for n in range(1,13):
-    a=n*math.tau/12
-    letters(119+53*math.sin(a),238-53*math.cos(a),str(n),16,ink)
-d.line((83,214,119,238,162,202),fill=ink,width=6)
-disc(119,238,6,brass)
-rect((225,139,408,173),"#292c25","#736e52",3)
-letters(322,208,"TIME RECORDER",23)
-d.line((245,230,399,230),fill=brass,width=2)
-letters(322,256,"MODEL  04",16)
-finish("clock")
-canvas(456,354)
-rect((225,158,408,181),"#a08956","#625940",3)
-for x in (237,396): screw(x,170,4)
-finish("slot-lip")
-
-canvas(420,150)
-# Twin hanger straps attach the binder spine to the face of a wall peg.
-d.line((156,42,210,11,264,42),fill="#6e583b",width=9)
-disc(210,12,8,brass,"#70644b",2)
-rect((4,40,416,146),"#724338","#665041",4,10)
-rect((11,47,409,139),None,"#ab8662",2,8)
-rect((98,57,322,129),brass,"#4a3827",4,5)
-rect((109,66,311,120),"#e6d3a5")
-for x in (32,388): screw(x,92)
-finish("rules-spine")
-
-# Desk. The wall of a tray projects onto its rim. Its lip overlaps the sheet.
-canvas(566,573)
-rect((5,5,560,567),green,"#b0a27d",5,14)
-rect((16,16,549,556),None,"#839081",3,10)
-rect((25,25,540,547),"#3f5749","#232e27",4,8)
-finish("in-tray")
-canvas(566,573)
-rect((5,509,560,567),green,"#9a9774",4,8)
-rect((211,522,354,557),brass,"#5e5033",3)
-for x in (222,343): screw(x,540,4)
-finish("tray-lip")
 
 canvas(600,442)
 rect((4,5,595,437),"#3a5042","#7e775a",5,13)
@@ -176,12 +130,6 @@ for name,base,rule,seed in [("service-stock","#cbd2a0","#4d6542",0),
         d.line((x,y,x+int(rng.integers(1,6)),y+1),fill="#dccca6")
     finish(name,1.6)
 
-canvas(540,150)
-rect((4,5,535,144),"#394944","#918263",4,8)
-rect((13,14,526,135),None,"#ad9e7c",2)
-for x in (24,516): screw(x,75,5)
-finish("title-sign")
-
 for name,w,h,c,eye in [("standard",884,366,"#c18d4d",.094),
                         ("flatbed",1210,330,"#b9764d",.07),
                         ("reefer",1212,302,"#9b9b70",.077)]:
@@ -205,11 +153,6 @@ rect((17,19,394,194),"#393830","#ac9773",3,8)
 rect((41,44,370,170),"#2f2e28","#645e4c",4,5)
 for x in (28,384): screw(x,107,6)
 finish("meter")
-
-canvas(180,314)
-rect((4,4,175,309),"#e9d8ac","#ac9872",2,4)
-for y in range(135,303,23): d.line((12,y,167,y),fill="#a89977",width=2)
-finish("time-card")
 
 canvas(92,92)
 disc(46,46,42,brass,"#6f5a3c",4)

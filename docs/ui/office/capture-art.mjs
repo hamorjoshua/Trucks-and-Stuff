@@ -25,9 +25,9 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
   )
     throw new Error("The specimen exceeds its 390 px viewport");
-  await page.screenshot({ path: join(dir, "round8-390-3x.png") });
+  await page.screenshot({ path: join(dir, "round9-390-3x.png") });
   await page.screenshot({
-    path: join(dir, "round8-full-3x.png"),
+    path: join(dir, "round9-full-3x.png"),
     fullPage: true,
   });
 
@@ -43,7 +43,7 @@ try {
       return { x, y, width: Math.min(innerWidth, box.right + pad) - x,
         height: Math.min(innerHeight, box.bottom + pad + extra) - y };
     }, [padding, below]);
-    await page.screenshot({ path: join(dir, "round8-" + name + "-3x.png"), clip });
+    await page.screenshot({ path: join(dir, "round9-" + name + "-3x.png"), clip });
   }
   await detail(".wall-map","map",6);
   await detail(".board","board",6);
@@ -53,12 +53,20 @@ try {
   const board = page.locator(".clipboard");
   await board.evaluate(el => el.scrollIntoView({block:"center"}));
   const rect = await board.boundingBox();
-  await page.screenshot({path:join(dir,"round8-clipboard-clip-3x.png"), clip:{
+  await page.screenshot({path:join(dir,"round9-clipboard-clip-3x.png"), clip:{
     x:rect.x+rect.width*.23, y:rect.y, width:rect.width*.54, height:rect.height*.37}});
-  await detail(".hang-set","closed-ring",4,10);
-  for (const [i, type] of ["standard","flatbed","reefer"].entries())
-    await detail(`.hang-set:nth-of-type(${i+1})`,"thread-"+type,12,93);
-
+  for(const [selector,name] of [
+    ['[data-truck="5"]',"closed-ring"],['[data-truck="9"]',"thread-flatbed"],['[data-truck="5"]',"thread-standard"],
+    ['[data-lane="idle"]',"idle"],['[data-lane="crossroads-northmarket-food"]',"lane"],
+    [".bill","filled-form"],[".adding","tally"],[".spike","spike"],[".map-face","pins"],[".map-key","legend"],
+    [".dispatch-letter","quarry-letter"],[".tideway","tideway-letter"],[".book-tabs","binder-tabs"],[".binder","binder"]
+  ]) await detail(selector,name,6);
+  await page.locator(".assignments").screenshot({path:join(dir,"round9-board-3x.png")});
+  for(const id of ["network","fleet","contracts","logbook"]){
+    await page.locator('.file-drawer a[href="#'+id+'"]').click();
+    await page.waitForSelector('.file-drawer a[href="#'+id+'"][aria-current]');
+    await page.locator(".file-drawer").screenshot({path:join(dir,"round9-nav-"+id+"-3x.png")});
+  }
   async function boundaries(prefix) {
     const bands = page.locator(".surface-band");
     for(let i=0;i<await bands.count();i++){
@@ -68,7 +76,7 @@ try {
         scrollTo(0,seam-innerHeight/2);
         return el.getBoundingClientRect().top;
       });
-      await page.screenshot({path:join(dir,`round8-${prefix}-boundary-${i+1}-3x.png`),
+      await page.screenshot({path:join(dir,`round9-${prefix}-boundary-${i+1}-3x.png`),
         clip:{x:0,y:Math.round(y)-32,width:390,height:72}});
     }
   }
@@ -81,9 +89,22 @@ try {
     const band=samples.locator(`[data-plane="${plane}"]`).first();
     await band.evaluate(el=>el.scrollIntoView({block:"start"}));
     const box=await band.boundingBox();
-    await samples.screenshot({path:join(dir,`round8-${plane}-1x.png`),
+    await samples.screenshot({path:join(dir,`round9-${plane}-1x.png`),
       clip:{x:18,y:box.y+25,width:210,height:130}});
   }
+  // The opening fleet contains no reefer. Buy one with day-two cash in
+  // an isolated review roster to verify the third tag at the same scale.
+  const reefer = await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:3});
+  await reefer.goto(origin+"/docs/ui/office/specimen.html");
+  await reefer.evaluate(async()=>{
+    const sim=await import("../../../src/sim.js");
+    const {keyBoard}=await import("./stations.js");
+    const state=sim.buyTruck(sim.advanceDay(sim.newGame(0)),"refrigerated");
+    document.querySelector(".board").outerHTML=keyBoard(state,null);
+  });
+  await reefer.evaluate(()=>document.fonts.ready);
+  await reefer.locator('[data-truck="10"]').screenshot({path:join(dir,"round9-thread-reefer-3x.png")});
+  await reefer.close();
   await samples.close();
   async function checkPhone() {
     for (const width of [360, 430, 390]) {
@@ -176,6 +197,16 @@ try {
       );
     }
   }
+  // Move a working truck between staffed lanes; keep both plates in shot.
+  await page.locator('[data-truck="5"]').evaluate(el=>el.closest(".board").scrollIntoView({block:"start"}));
+  await frames(18);
+  await page.locator('[data-truck="5"]').evaluate(el=>el.click());
+  await frames(18);
+  await page.locator('[data-destination="bayport-crossroads"]').evaluate(el=>el.click());
+  await frames(43);
+  if (!await page.locator('[data-lane="bayport-crossroads"] [data-truck="5"]').count())
+    throw new Error("Recorded move did not reach its destination");
+  execFileSync("ffmpeg",["-loglevel","error","-y","-framerate","25","-i",join(temp,"%04d.jpg"),"-frames:v",String(frame),"-c:v","libx264","-threads","2","-pix_fmt","yuv420p","-movflags","+faststart",join(dir,"round9-reassignment.mp4")]);
   await frames(12);
   for (const [action, hold] of [
     ["speed-1", 6], ["speed-4", 6], ["speed-10", 6], ["speed-10", 6],
@@ -279,7 +310,7 @@ try {
     "64k",
     "-movflags",
     "+faststart",
-    join(dir, "round8-motion.mp4"),
+    join(dir, "round9-motion.mp4"),
   ]);
 } finally {
   await browser.close();

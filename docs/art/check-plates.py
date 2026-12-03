@@ -58,7 +58,7 @@ for i, path in enumerate(plates):
         block.alpha_composite(plate, ((block.width-plate.width)//2, (block.height-plate.height)//2))
         sheet.paste(block.convert("RGB"), (x+side*width//2, y+26))
 
-sheet.save(root / "docs/ui/office/round8-cutouts.png", optimize=True)
+sheet.save(root / "docs/ui/office/round9-cutouts.png", optimize=True)
 print(f"Checked {len(plates)} painted plates")
 if errors:
     raise SystemExit("\n".join(errors))

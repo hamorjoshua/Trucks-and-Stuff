@@ -1,30 +1,34 @@
-# Dispatch office objects
+# Dispatch office inventory
 
-The wall drawing brief is “orthographic, straight-on front elevation.” The desk drawing brief is “orthographic, directly overhead plan view, no perspective.” Each change of plane pairs a painted chair rail on the wall with a satin metal edge on the linoleum desk. Light comes from the upper left. Parts rise above their support through a shadow cast down and to the right.
+Both specimen doors open the same day-two dispatch book. The operator reads the last completed day on the tape and map, checks tomorrow's dispatch ticket, then moves truck keys or stamps a booking before advancing time.
 
-| Assembly | How it works | Drawing registration |
+| Office object | Game information | How the dispatcher uses it |
 | --- | --- | --- |
-| Punch clock and card | A card slides vertically between guides in the case. A punch inside the case advances the day imprint. The card can move while the fixed front lip covers its lower edge. | The card crosses the upper outline of the clock case, entering the dark receiver between guides. Its lower portion extends behind the brass front. The printed day stays visible above the lip. |
-| Speed control | A set screw fixes the Bakelite knob to a shaft through the plate. A spring detent indexes the shaft at each of three contacts. The pointer rotates with the shaft and the mechanism clicks into position. | The shaft is at the center of the circular bezel. The inked index strokes and 1×, 4× and 10× legends share the plate grain. The pointer traverses −65°, 0° and +65°. Tapping the active speed again pauses the motion specimen with the knob still at that detent. |
-| Title sign | Two screws through the ends hold the painted metal sign against the wall. | Both heads and the border lie on the sign face, clear of the title. |
-| Hanging rules binder | A loop fastened to both ends of the spine takes the binder's weight on a wall peg. A brass window holds its paper title. | The loop meets the peg above the spine. The Rules imprint sits inside the window. |
-| Pegboard hook | The mounted board accepts a forward-projecting hook in a drilled hole. A split ring rests on the shank behind the upturned nose. | The nose occludes the top of the ring. The fixed hook is the pivot for the entire hanging set. |
-| Ring, tag and key | The same split ring threads through the reinforced top corner of the tag and through the key bow. Gravity draws the tag downward. The key hangs along its left side. | Two registered plates carry the front and rear arcs of the same wire. The bow and grommet bear on adjacent points at the bottom of a closed circle. The bow slips partly behind the edge of the tag. A short segment of the lower arc is visible in the gap between the two pierced shoulders. At each bore the near wire emerges through the opening and crosses the front rim, with a short contact shadow. The name, mileage and sticker occupy the clear panel below. |
-| IN tray | A continuous rim surrounds a recessed floor. The form rests on the floor and slips under the fixed front lip. Two screws attach the IN plate to that lip. | The floor and rim have parallel rails. The lip paints over the lower form margin. The brass plate clears the next clipboard's spring. |
-| Clipboard | Rivets fasten the hinge to the board. A spring loads the wide jaw against the receipt, clamping its top margin to the board. | The curved steel lever and riveted hinge sit above the board. The jaw casts a contact shadow across the pink copy. The registered spring and jaw are in front of it and clear the heading. |
-| Open binder | A ring mechanism mounts along the hinge between the covers. Each closed wire crosses the gutter and returns through matching holes in the leaves. | The two leaves lie flat. Three arcs cross between paired punched holes with clear space on both sides for type. |
-| Rubber stamp | The round handle is fixed into the wooden block. Pressing the handle brings the rubber die on the underside into contact with the form. | At rest the stamp lies on its side, exposing its turned handle, neck, block and rubber strip. The operator lifts it, turns the die toward the sheet and presses. The printed ACCEPTED field and the tool share one tap target. At contact the handle cap is visible from above. After release the tool lies beside the field and the ink stays inside the printed rule. |
-| Odometer | A geared shaft carries numbered drums behind a fixed window. Each complete turn advances the next drum. The bezel and unit stay fixed. | Digits roll within the window. A space separates the reading from the fixed km mark, as in “02432 km”. |
-| Service stickers | Each die-cut paper decal adheres to the tag. Ink and wear sit on its fibres. The backing stays fixed when the reading changes. | SOUND has a green single rule, WEAR WARNING an ochre hatched rule, and BREAKDOWN RISK a red double rule. Each cut edge has its own worn profile. |
-| Tally | An adding machine advances a continuous roll beneath its print head. The operator tears off the printed strip and lays it on the desk. | Figures and separators sit within the same torn paper silhouette. |
-| Survey map | Four mitred rails surround the printed survey. Dispatch marks sit on a clear overlay registered to the grid. | The frame hangs on a centered picture wire. Its four rails, the printed grid and dispatch marks face the viewer in elevation. |
+| Enamel depot sign | Identifies Trucks & Stuff | Find the desk's time and shift controls below the sign. |
+| Time recorder, brass jaw and punch card | Current operating day | Read the day above the jaw. Press the case labelled Punch day to resolve the shift. |
+| Bakelite rotary switch on a steel plate | Simulation rate | Choose a detent. Press the active speed again to pause. |
+| Rules spine | Operations manual | Open the binder at the rear of the desk. |
+| Four folders in the desk-edge file | Network, Fleet, Contracts and Logbook | Pull a labelled folder forward to reach its station. The projecting folder shows the current section. |
+| Adding-machine tape | Opening cash, today's receipts and expenses, net and closing cash | Follow the signed figures down the strip and reconcile the closing balance. |
+| Brass filing spike and slips | Open exceptions and expiring offers | Read one slip per item before committing tomorrow's dispatch. |
+| Dispatch ticket and pallet checks | Northmarket food forecast, demand and shortfall | Compare coverage before and after reassigning a truck. |
+| Confidence register | Customer confidence, marked against the 60, 70 and 80 thresholds | Read the needle beside the typed score. |
+| District survey and acetate overlay | Open sites, roads, shipments and closures | Trace lanes to the site pins. Use the arrow, distance scale and keyed samples to interpret the sheet. |
+| Drilled key board and lane plates | One roster for every open lane plus idle equipment | Select a hanging truck tag, then the destination plate to reassign it. An unoccupied hook identifies an empty roster. |
+| Hook, split ring, key and numbered service tag | Truck type, fleet ID, lifetime odometer and service condition | Read the tag under its assignment. Lift the assembly from its hook and hang it at its new assignment. |
+| Shop reference card | Wear warning at 4,400 km, risk at 5,400 and high risk at 7,000 since overhaul | Compare the current sticker with the printed thresholds before booking shop work. |
+| Enamel IN tray and continuous order form | Consignee, freight, quantity, due date, bonus and expiration | Read the typed entries between the feed margins. |
+| Wooden hand stamp and acceptance field | Contract acceptance | Tap either the tool or the printed field. The die lands inside the rule, leaving the ink on the form. |
+| Clipboard, spring clip and filed receipt | Accepted orders and delivered quantities | Read the pink file copy held under the steel jaw. |
+| Quarry letterhead | Progress toward the quarry invitation and opening terms | Check the typed requirements. Open the site once eligible. |
+| Tideway memorandum | Rival capacity and current bid if issued | Read the carrier's dispatch advice alongside the incoming mail. |
+| Ruled accounts and dispatch log | Completed receipts, costs and dispatch events | Reconcile the tape and inspect stamped outcomes. |
+| Divided ring binder | Dispatch, loading and maintenance rules | Choose a projecting divider. Each topic begins on a fresh leaf across from the index. |
+| Workshop requisition and return docket | Overhaul eligibility and consolidated away deliveries | Book shop time for truck 5 or run the away-return specimen and inspect its docket. |
+| Sound switch | Audible feedback | Enable the punch, ratchet, slide, stamp and switch sounds. |
 
-## Checking the drawings
+The forms use printed sans-serif headings, field labels and rules. The clerk enters variable values in Courier Prime. Letterheads, cancellations and rubber impressions retain their own identifying marks. Postal addresses, exchanges and signatures are fictional period stationery.
 
-Run these commands from the repository root after installing the dependencies and serving the specimen. The art tools use Pillow, NumPy and SciPy.
+The hook stays fixed to the wall. A near arc and a rear arc register the split ring to the pierced tag and key bow. Selecting a new plate moves the assembly between mount points. The odometer records lifetime distance, while the shop thresholds use distance since overhaul.
 
-- `python docs/art/check-projection.py` checks all 47 distinct raster plates used by the two specimens. It fits opposing perimeter lines on straight-sided parts and separately measures the tray's inner seam. It compares interior boundaries with the reviewed face drawings in `docs/art/orthographic-faces.png`, so the check also covers curved parts. The latter is a regression check against a visually inspected drawing. Changes to the drawing brief require fresh visual inspection before replacing that reference.
-- `python docs/art/check-plates.py` checks all 50 WebP cutouts on light and dark grounds.
-- `OFFICE_URL=http://localhost:3195 node docs/ui/office/capture-art.mjs` checks both pages at 360, 390 and 430 CSS px. It checks face inventory, in-plane transforms, peg and ring contacts, pointer registration, hardware exclusions, paper margins, overflow and phone tap targets. It writes the review crops and the recording.
-- `MOTION_URL=http://localhost:3195/docs/ui/office/motion.html node docs/ui/office/motion-check.mjs` exercises the day punch, drum carry and motion preferences.
-- `OFFICE_URL=http://localhost:3195 node docs/ui/office/contrast-check.mjs` samples text ink against its rendered substrate at the 390 px layout. It compares registered screenshots with and without glyphs, taking the fifth percentile of the underlying contrast across each visible run. The thresholds are 4.5 for body type and 3 for large type.
+The [review set](round9-review.md) includes the starting roster, isolated tag studies and a live lane-to-lane move.

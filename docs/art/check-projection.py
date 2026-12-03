@@ -62,7 +62,7 @@ if sys.argv[1:] == ["--write-reviewed-reference"]:
 atlas = Image.open(reference)
 failures = []
 rectangles = {"in-tray","clipboard-stock","binder","speed-box","meter","time-card",
-              "title-sign","tray-lip","slot-lip","press","clock","service-stock",
+              "title-sign","tray-lip","slot-lip","press","service-stock",
               "wear-stock","risk-stock","hanging-standard","hanging-flatbed","hanging-reefer"}
 for i,name in enumerate(names):
     im = faces[name]
@@ -76,6 +76,10 @@ for i,name in enumerate(names):
         mask = mask[yy.min():yy.max()+1,xx.min():xx.max()+1]
         if not parallel(mask,.23,.77) or not parallel(mask.T,.25,.75):
             failures.append(name + " has converging perimeter edges")
+    if stem=="clock":
+        # The feet and crown protrude beyond the vertical sides of this casting.
+        mask=np.asarray(im.getchannel("A"))>160
+        if not parallel(mask,.40,.73): failures.append("clock case sides converge")
     if stem=="in-tray":
         # Independently follow the dark enamel seam between rim and floor.
         rgb = np.asarray(im)[:,:,:3].astype(float)

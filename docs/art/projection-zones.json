@@ -25,7 +25,10 @@
     "tally.webp",
     "time-card.webp",
     "title-sign.webp",
-    "wear-stock.webp"
+    "wear-stock.webp",
+    "fleet-tag.png",
+    "wire.webp",
+    "bond-grain.png"
   ],
   "desk": [
     "binder-rings.webp",
@@ -50,6 +53,8 @@
     "tear-3.png",
     "tideway-letter-grain.png",
     "till-strip-grain.png",
-    "tray-lip.webp"
+    "tray-lip.webp",
+    "receipt-spike.png",
+    "till-strip.webp"
   ]
 }

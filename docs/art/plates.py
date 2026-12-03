@@ -309,3 +309,27 @@ for name in ("tray-lip","slot-lip","spring-clip","binder-rings"):
     nearest = nd.distance_transform_edt(~interior, return_distances=False, return_indices=True)
     rgba[~interior,:3] = rgba[tuple(nearest[:,~interior])][:,:3]
     Image.fromarray(rgba).save(dest/(name+".webp"), lossless=True)
+
+# Flatten the two converging rails of the painted tray into plan. Keep its
+# registered lip on exactly the same sampling grid as the floor.
+for name in ("in-tray","tray-lip"):
+    image = np.asarray(Image.open(dest/(name+".webp")).convert("RGBA"))
+    h,w = image.shape[:2]
+    yy,xx = np.indices((h,w),dtype=float)
+    sy = np.interp(yy, [0,6,17,514,h-1], [0,6,77,514,h-1])
+    left = 25 - np.minimum(sy,512)*.042
+    right = w-24 + np.minimum(sy,512)*.040
+    inside_l = 54 - sy*.033
+    inside_r = w-53 + sy*.028
+    sx = np.vstack([np.interp(xx[row], [0,5,19,w-20,w-6,w-1],
+        [left[row,0]-5,left[row,0],inside_l[row,0],inside_r[row,0],right[row,0],right[row,0]+5])
+        for row in range(h)])
+    sampled=np.stack([nd.map_coordinates(image[:,:,i],[sy,sx],order=1,mode="constant") for i in range(4)],axis=-1)
+    # Trim any side wall beyond the outer bevel.
+    sampled[:,:8,3]=0
+    sampled[:,-8:,3]=0
+    # Pull clean enamel into the newly resampled matte at the edge.
+    interior=nd.distance_transform_edt(sampled[:,:,3]>=240)>=3
+    nearest=nd.distance_transform_edt(~interior,return_distances=False,return_indices=True)
+    sampled[~interior,:3]=sampled[tuple(nearest[:,~interior])][:,:3]
+    Image.fromarray(sampled).save(dest/(name+".webp"),lossless=True)

@@ -4,11 +4,10 @@ The 390 px specimen uses about 1.45 CSS px per millimetre of tabletop. These are
 
 | Object | Working dimension | Phone dimension at 390 px |
 | --- | ---: | ---: |
-| Stitched service tag | 121 × 152 mm | 176 × 220 px |
-| Flatbed and refrigerated tags | 80 × 91 mm | 116 × 132 px |
-| Ignition key | 77 mm long | 112 px |
-| Brass eyelet | 10 mm diameter | 15 px |
-| Split ring | 33 mm across | 48 px |
+| Fleet service tag, all truck types | 62 × 69 mm | 90 × 100 px |
+| Ignition key | 61 mm long | 88 px |
+| Brass eyelet | 8 mm diameter | 12 px |
+| Split ring | 28 mm across | 41 px |
 | End of mounting peg | 4.8 mm diameter | 7 px |
 | Contract hand stamp | about 41 mm from die to grip | 60 px long, on a 136 × 64 px shared control |
 | Clock case | 105 × 81 mm | 152 × 118 px |
@@ -17,4 +16,4 @@ The 390 px specimen uses about 1.45 CSS px per millimetre of tabletop. These are
 | Continuous order sheet | 210 mm across | about 308 px across inside the tray |
 | Bond leaf | two leaves about 110 mm wide | two leaves about 160 px wide |
 
-The tag eyelets are smaller than either key head. Three hook roots sit on 24 px grid intersections. Each ring swings about the shank behind the hook nose. The bow and eyelet hang below that pivot. The binder is over twice as wide as the clock. Responsive layouts reserve a safe margin and uniformly reduce rigid pieces when the desk narrows. Text and tap targets retain their own sizes.
+The tag eyelets are smaller than either key head. The labelled rows share the board’s 24 px drilling pitch. Each ring swings about the shank behind the hook nose. The bow and eyelet hang below that pivot. The binder is over twice as wide as the clock. Responsive layouts reserve a safe margin and uniformly reduce rigid pieces when the desk narrows. Text and tap targets retain their own sizes.

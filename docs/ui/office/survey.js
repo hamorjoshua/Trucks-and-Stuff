@@ -1,37 +1,35 @@
-import { mark } from "./desk-parts.js";
-// The print carries the survey grid. All marks made by dispatch sit on the
-// clear sheet above it, including the motion specimen's resolved truck trip.
-class SurveyPrint extends HTMLElement {
-  connectedCallback() {
-    if (this.querySelector(".acetate")) return;
-    const face = this.querySelector(".map-face");
-    if (!face) return;
-    const film = document.createElement("div");
-    film.className = "acetate";
-    const symbols = { cedar: "farm", steel: "mill", depot: "depot", market: "market",
-      lake: "lake", bayport: "port", quarry: "quarry", westbank: "bridge", fairhaven: "grain" };
-    for (const pin of face.querySelectorAll(".pin")) {
-      const place = [...pin.classList].find(name => symbols[name]);
-      pin.insertAdjacentHTML("afterbegin", mark(symbols[place]));
-    }
-    film.append(...face.childNodes);
-    face.append(film);
-    const margin = document.createElement("div");
-    margin.className = "survey-margin";
-    face.before(margin);
-    margin.append(face);
-    margin.insertAdjacentHTML(
-      "afterbegin",
-      '<div class="survey-columns" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span></div><div class="survey-rows" aria-hidden="true"><span>1</span><span>2</span><span>3</span></div>',
+import { activeLanes, allNodes, DISRUPTIONS } from "../../../src/sim.js";
+const names = {
+  northmarket: "Northmarket",
+  crossroads: "Crossroads",
+  steelworks: "Steelworks",
+  cedar: "Cedar Farms",
+  bayport: "Bayport",
+  lakeside: "Lakeside",
+};
+export function districtMap(state, delivery) {
+  const sites = allNodes.filter((n) => state.nodes[n.id]);
+  const nodes = Object.fromEntries(sites.map((n) => [n.id, n]));
+  const roads = new Map();
+  for (const l of activeLanes(state)) {
+    const key = l.from + "/" + l.to;
+    const road = roads.get(key) ?? {
+      a: nodes[l.from],
+      b: nodes[l.to],
+      busy: false,
+      closed: false,
+    };
+    road.busy ||= Boolean(state.report.lanes[l.id]?.quantity);
+    road.closed ||= state.report.disruptions.some(
+      (d) => DISRUPTIONS[d.kind]?.lane === l.id,
     );
-    margin.insertAdjacentHTML(
-      "beforeend",
-      '<div class="survey-index"><span class="compass">▲ N</span><span class="survey-scale">1 grid division</span></div>',
-    );
-    this.insertAdjacentHTML(
-      "beforeend",
-      '<footer class="survey-cartouche"><h2>Crossroads District</h2><span>Aerial survey · Sheet 01</span><span>Surveyed 14 Jun 1952</span></footer>',
-    );
+    roads.set(key, road);
   }
+  return `<section class="wall-map"><survey-print><div class="survey-margin"><div class="map-face"><div class="acetate">
+  <svg class="roads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${[...roads.values()].map(({ a, b, busy, closed }) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${busy ? "busy" : ""}"/>${closed ? `<text class="closure-mark" x="${(a.x + b.x) / 2}" y="${(a.y + b.y) / 2}" fill="#873321" font-size="7">×</text>` : ""}`).join("")}</svg>
+  ${sites.map((n) => `<span class="place-pin" data-site="${n.id}" style="left:${n.x}%;top:${n.y}%"><b>${names[n.id] ?? n.name}</b></span>`).join("")}
+  <span class="freight-tag">${delivery}</span><span class="trip" hidden>▰</span></div></div>
+  <div class="survey-index"><svg viewBox="0 0 40 23" width="40" height="23" aria-label="North"><path d="M8 1l6 18-6-4-6 4z" fill="#413d2e"/><text x="20" y="17">N</text></svg><span class="km-bar">25 km</span></div></div>
+  <footer class="survey-cartouche"><h2>Crossroads District</h2><span>Aerial survey · Sheet 01</span></footer></survey-print>
+  <p class="map-key"><span><i class="pin-sample"></i>Site</span><span><i class="road-sample"></i>Road</span><span><i class="haul-sample"></i>Hauling</span><span><b>×</b> Closed</span><span><i class="load-sample">12</i>Pallet count</span></p></section>`;
 }
-customElements.define("survey-print", SurveyPrint);

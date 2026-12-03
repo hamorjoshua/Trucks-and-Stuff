@@ -1,82 +1,29 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dispatch office specimen · Trucks &amp; Stuff</title>
-  <link rel="stylesheet" href="../../../src/office.css">
-</head>
-<body class="office">
-  <header class="wall" data-plane="wall">
-    <div class="wall-inner">
-      <h1>Trucks <em>&amp;</em> Stuff</h1>
-      <office-clock></office-clock>
-      <office-speed></office-speed>
-      <a class="manual-latch" href="#manual">Rules</a>
-    </div>
-  </header>
-  <main>
-    <div class="surface-band" data-plane="desk"><div class="band-inner">
-    <dl class="tape">
-      <div><dt>Cash</dt><dd>$3,802</dd></div><div><dt>Profit</dt><dd>+$790</dd></div>
-      <div><dt>Service</dt><dd>96%</dd></div><div><dt>Day</dt><dd>02</dd></div>
-    </dl>
-    <section class="slips">
-      <h2>Needs attention</h2>
-      <div class="slip"><b>Northmarket offer</b><span>Expires today</span></div>
-    </section>
-    <article class="route sheet">
-      <header class="ticket-head"><h2>Dispatch</h2><span>Fresh food</span></header>
-      <h3 class="destination">Crossroads <span aria-label="to">→</span><br>Northmarket</h3>
-      <div class="gap"><div><b>Tomorrow</b><strong>12 of 14 pallets</strong></div><span class="pencil">2 short</span></div>
-      <div class="pallets" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="empty"></i><i class="empty"></i></div>
-      <footer class="confidence"><div>Customer confidence <strong>59/100</strong></div>
-        <div class="ruler" aria-hidden="true"><i style="--at:59%"></i></div><div class="ticks"><span>60</span><span>70</span><span>80</span></div></footer>
-    </article>
-    </div></div>
-    <div class="surface-band" data-plane="wall"><div class="band-inner">
-    <section class="board">
-      <h2>Lane assignments</h2>
-      <peg-field>
-      <div class="keytag"><i class="eyelet" aria-hidden="true"></i><div><h3>Standard <b>#5</b></h3><p>Crossroads <span class="route-end">→ Northmarket</span></p></div>
-        <div class="service"><strong class="odometer">02432 <small>km</small></strong><span class="sticker"><b>Sound</b><span>Warn 4,400 km</span></span></div></div>
-      <div class="keytag flatbed"><i class="eyelet" aria-hidden="true"></i><h3>Flatbed</h3><p>Equipment key</p></div>
-      <div class="keytag refrigerated"><i class="eyelet" aria-hidden="true"></i><h3>Refrigerated</h3><p>Equipment key</p></div>
-      </peg-field>
-      <div class="sticker-samples"><span class="sticker warn"><b>Wear warning</b><span>Risk 5,400 km</span></span><span class="sticker risk"><b>Breakdown risk</b><span>High at 7,000 km</span></span></div>
-    </section>
-    <section class="wall-map">
-      <survey-print><div class="map-face" role="img" aria-label="Full-color aerial map. Cedar Farms and Steelworks supply Crossroads. Northmarket is short and the Lakeside lane is closed.">
-        <svg class="map-lines" viewBox="0 0 320 250" preserveAspectRatio="none" aria-hidden="true"><path d="M59 64L152 118L263 130 M228 53L152 118"/><path class="closure" d="M152 118L205 205"/><path class="cross" d="m173 155 16 10m-16 0 16-12"/></svg>
-        <span class="pin cedar">Cedar Farms</span><span class="pin steel">Steelworks</span><span class="pin depot">Crossroads</span><span class="pin market">Northmarket</span><span class="pin lake">Lakeside</span>
-        <span class="pin bayport">Bayport</span><span class="freight-tag">12</span>
-      </div></survey-print><p class="map-key"><i></i>Pallets moved today <b>×</b> Closed</p>
-    </section>
-    </div></div>
-    <div class="surface-band" data-plane="desk"><div class="band-inner">
-    <section class="orders" aria-label="Available offers"><h2 class="in-plate" aria-label="Incoming orders">IN</h2>
-      <article class="bill"><header class="ticket-head"><h3>Order form</h3><span>Fresh food</span></header>
-        <h4>Northmarket</h4><dl class="entries"><div><dt>Order</dt><dd>39 pallets</dd></div><div><dt>Due day</dt><dd>Day 4</dd></div><div><dt>Bonus</dt><dd>$543</dd></div></dl>
-        <div class="bill-foot"><span>Expires today</span><button type="button" data-action="accept"><span class="stamp-box">ACCEPTED<br>stamp here</span></button></div></article>
-    </section>
-    <section class="clipboard"><article class="receipt"><h2>Accepted contracts</h2>
-      <h3>Lakeside</h3><p>Fresh food</p><span class="stamp good">Accepted</span><p class="written">12 of 30 pallets delivered</p></article></section>
-    <article class="letter"><header><span class="crest" aria-hidden="true"></span><h2>Slate Quarry</h2></header><h3>Invitation requirements</h3>
-      <ul class="checklist"><li>25 of 230 pallets collected at Steelworks</li><li>1 of 3 qualifying Lakeside materials days in the last seven</li></ul></article>
-    <article class="memo"><header class="ticket-head"><h2>Tideway</h2><span>Bids</span></header><p>Northmarket · food</p><strong>6 daily pallets</strong><p>24 spaces today</p></article>
-    <section class="ledger"><header class="ticket-head"><h2>Daily accounts</h2><span>Day 2</span></header><dl class="entries"><div><dt>Delivery revenue</dt><dd>+$1,340</dd></div><div><dt>Fuel</dt><dd class="negative">−$486</dd></div><div><dt>Depot and maintenance</dt><dd class="negative">−$64</dd></div><div><dt>Daily profit</dt><dd>+$790</dd></div></dl>
-      <h3>Dispatch history</h3><ul class="ledger-events"><li>Fresh food <b class="stamp good">Delivered</b></li><li>Northmarket <b class="stamp bad">Short</b></li><li>Fresh food <b class="stamp bad">Spoiled</b></li><li>Standard #5 <b class="stamp bad">Broke down</b></li><li>Northmarket offer <b class="stamp bad">Expired</b></li></ul>
-    </section>
-    <section class="binder" id="manual"><div class="binder-leaf"><div><header><h2>Operations manual</h2></header><div class="divider">Loading and ice</div><div class="manual-page"><h3>Loading and ice</h3><p>Standards and flatbeds reserve five food spaces for ice on runs of 100 km or more, including the Cedar–Lakeside bypass.</p></div></div><div class="manual-page"><p>Shorter runs need four spaces only in heatwaves. Refrigerated trucks need no ice.</p></div></div></section>
-    <nav class="folders" aria-label="Sample drawer labels"><span>Network</span><span>Fleet</span><span>Contracts</span><span>Logbook</span></nav>
-    <a class="motion-link" href="motion.html">Open motion specimen</a>
-    <aside class="samples"><h2>Type &amp; ink</h2><p class="display-sample">Space Grotesk · 02432</p><p class="stencil-sample">Saira Stencil One</p><p>Courier Prime</p><p class="manual-sample">Manrope</p>
-      <ul class="inks"><li>Black ink</li><li>Urgent</li><li>Warning</li><li>Covered</li><li>Tideway</li><li>Office lime</li></ul>
-<div class="plate-strip letterheads"><span><i data-mark="grain"></i>Fairhaven Foods</span><span><i data-mark="bridge"></i>Westbank</span></div>
-<div class="plate-strip"><span><i data-mark="food"></i>Fresh food</span><span><i data-mark="materials"></i>Materials</span><span><i data-mark="beams"></i>Beams</span><span><i data-mark="quarry"></i>Slate Quarry</span></div>
-    </aside>
-    </div></div>
-  </main>
-  <script type="module" src="./static-desk.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Dispatch office · full specimen</title>
+    <link rel="stylesheet" href="../../../src/office.css" />
+    <link rel="stylesheet" href="./stations.css">
+  </head>
+  <body class="office motion-desk">
+    <header class="wall" data-plane="wall">
+      <div class="wall-inner">
+        <h1>Trucks <em>&amp;</em> Stuff</h1>
+        <office-clock></office-clock>
+        <office-speed></office-speed>
+        <a class="manual-latch" href="#manual">Rules</a>
+      </div>
+    </header>
+    <main>
+      <section id="scene" aria-label="Dispatch desk"></section>
+    </main>
+    <nav class="file-drawer" aria-label="Dispatch sections">
+      <a href="#network" aria-current="location">Network</a><a href="#fleet">Fleet</a><a href="#contracts">Contracts</a><a href="#logbook">Logbook</a>
+    </nav>
+    <footer class="desk-switches"><button data-action="sound" aria-pressed="false">Sound off</button><a href="motion.html">Motion specimen</a></footer>
+    <script type="module" src="./file-drawer.js"></script>
+    <script type="module" src="./motion.js"></script>
+  </body>
 </html>
