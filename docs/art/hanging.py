@@ -19,11 +19,27 @@ for name,w,h,color in [("standard",176,220,(191,144,83)),("flatbed",116,132,(193
         for y in (16,h-17): draw.line((x,y,x+8,y+1),fill="#e1bd90",width=2)
     for y in range(27,h-30,14):
         for x in (16,w-17): draw.line((x,y,x+1,y+8),fill="#dec19a",width=2)
-    draw.ellipse((41,29,67,55),fill=(0,0,0,0))
+    # Narrow shoulders leave a window between the two round load points.
+    draw.polygon([(0,0),(46,0),(22,16),(21,48),(0,73)],fill=(0,0,0,0))
+    draw.ellipse((25,19,47,41),fill=(0,0,0,0))
     pixels=np.array(face)
     grain=np.tile(swatch,(h//len(swatch)+1,w//swatch.shape[1]+1))[:h,:w]
     pixels[:,:,:3]=np.clip(pixels[:,:,:3].astype(float)+grain[:,:,None],0,255)
     Image.fromarray(pixels).save(art/("hanging-"+name+".webp"),lossless=True)
+
+# A pierced lug on the upper right of the bow carries the hanging key.
+for name,metal,edge in [("nickel","#c4bfac","#756f60"),("brass","#c5a46d","#836741")]:
+    key=Image.new("RGBA",(189,336))
+    d=ImageDraw.Draw(key)
+    d.polygon([(61,85),(89,85),(89,170),(78,180),(88,191),(78,202),(90,213),
+               (81,225),(87,236),(77,248),(81,264),(68,319),(59,308)],fill=metal,outline=edge,width=4)
+    d.line((68,103,68,292),fill=edge,width=3)
+    d.rounded_rectangle((26,54,150,125),radius=24,fill=metal,outline=edge,width=4)
+    d.polygon([(37,63),(99,19),(121,16),(132,34),(143,68)],fill=metal)
+    d.ellipse((98,9,136,47),fill=metal,outline=edge,width=3)
+    d.ellipse((108,18,126,36),fill=(0,0,0,0),outline=edge,width=2)
+    d.line((39,69,99,28),fill="#d5cbb1",width=3)
+    key.save(art/("hanging-key-"+name+".webp"),lossless=True)
 
 # A recessed bore catches light on its lower-right inner rim.
 tile=np.asarray(Image.open(art/"board-fibre.png").convert("RGB"),dtype=float)

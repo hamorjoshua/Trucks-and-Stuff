@@ -97,7 +97,7 @@ atlas("stock", {
 })
 atlas("fixtures", {
     "lever": (253, 0, 500, 249),
-    "press": (0, 251, 244, 500),
+    "press-side": (0, 251, 244, 500),
 })
 
 hardware = Image.open(sources / "hardware.webp")

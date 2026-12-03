@@ -98,13 +98,14 @@ for n in range(1,13):
     letters(119+53*math.sin(a),238-53*math.cos(a),str(n),16,ink)
 d.line((83,214,119,238,162,202),fill=ink,width=6)
 disc(119,238,6,brass)
+rect((225,139,408,173),"#292c25","#736e52",3)
 letters(322,208,"TIME RECORDER",23)
 d.line((245,230,399,230),fill=brass,width=2)
 letters(322,256,"MODEL  04",16)
 finish("clock")
 canvas(456,354)
-rect((225,127,408,148),"#a08956","#625940",3)
-for x in (237,396): screw(x,138,4)
+rect((225,158,408,181),"#a08956","#625940",3)
+for x in (237,396): screw(x,170,4)
 finish("slot-lip")
 
 canvas(420,150)
@@ -143,16 +144,19 @@ for y in (90,218,348):
     d.arc((272,y-13,328,y+11),170,367,fill="#ccb478",width=5)
 finish("binder-rings")
 
+# Two poses of one stamp share its photographed timber and varnished knob.
+# During the strike the die is flat on the sheet and the neck is occluded.
 canvas(270,288)
-rect((5,24,264,277),"#ae7950","#644b32",5,13)
-for y in range(34,268,5):
-    points=[(x,y+2*math.sin(x/35+y/12)) for x in range(14,257,4)]
-    d.line(points,fill=("#ab7649" if y%2 else "#bb8957"),width=2)
-disc(135,113,67,"#5a3b2b","#423326",5)
-disc(135,113,55,"#764b34","#9c7350",3)
-disc(135,113,41,None,"#65432f",2)
-rect((15,200,254,265),"#dbc295","#866c46",3)
-finish("press")
+side = Image.open(art/"press-side.webp").convert("RGB")
+rect((5,88,264,199),"#976136","#65442d",3,9)
+wood = side.crop((20,386,500,501)).resize((249,100))
+im.paste(wood,(11,94))
+disc(135,144,49,"#563a29")
+cap = side.crop((182,23,341,182)).resize((94,94))
+mask = Image.new("L",cap.size)
+ImageDraw.Draw(mask).ellipse((0,0,93,93),fill=255)
+im.paste(cap,(88,97),mask)
+finish("press",.28)
 
 for name,base,rule,seed in [("service-stock","#cbd2a0","#4d6542",0),
                             ("wear-stock","#e6b760","#855b28",1),

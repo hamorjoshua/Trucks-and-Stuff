@@ -1,7 +1,8 @@
-// Coordinates are CSS pixels in a 72 × 58 front elevation. The same oval
-// crosses the bow at (13,35), the tag at (52,45) and the hook at (36,8).
-const nearWire = "M13 35 C9 22 18 8 36 8 C60 8 68 31 52 45";
-const farWire = "M52 45 C40 55 19 50 13 35";
+// A 23 px radius circle is split at the two load points. Both bores are
+// ten pixels either side of the lowest point, on the same circumference.
+const bearingY = 31 + Math.sqrt(23**2 - 10**2);
+const nearWire = `M26 ${bearingY} A23 23 0 1 1 46 ${bearingY}`;
+const farWire = `M46 ${bearingY} A23 23 0 0 1 26 ${bearingY}`;
 
 function wire(path, side) {
   return `<svg class="thread ${side}" viewBox="0 0 72 58" aria-hidden="true" fill="none" stroke-linecap="round">
@@ -51,7 +52,7 @@ class PegField extends HTMLElement {
       set.style.top = y+6-8+"px";
       hooks[i].style.left = x+"px";
       hooks[i].style.top = y+"px";
-      bottom = Math.max(bottom,y+23+(small?132:220));
+      bottom = Math.max(bottom,y+40+(small?132:220));
     });
     this.style.height = Math.ceil((bottom+12)/24)*24+"px";
   }

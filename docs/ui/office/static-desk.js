@@ -1,8 +1,7 @@
 import "./survey.js";
 import { play, setSound } from "./sound.js";
 import { fitForms } from "./office-assembly.js";
-import { gestures } from "../../../src/office-motion.js";
-import { clock, speedBox, pointSelector, mark } from "./desk-parts.js";
+import { clock, speedBox, pointSelector, mark, acceptedStamp, paintStrike, strikeDuration } from "./desk-parts.js";
 
 document.querySelector("office-clock").outerHTML = clock(2);
 document.querySelector("office-speed").outerHTML = speedBox(1);
@@ -21,13 +20,19 @@ document.addEventListener("click", event => {
     pointSelector(button.parentElement, Number(button.dataset.action.slice(6)));
     setSound(true).then(() => play("click")).catch(() => {});
   } else if (button.dataset.action === "accept") {
-    const stamp = document.createElement("strong");
-    stamp.className = "stamp good";
-    stamp.setAttribute("role", "status");
-    stamp.textContent = "Accepted";
-    button.replaceWith(stamp);
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-      stamp.animate(Array.from({ length: 13 }, (_, i) => ({ transform: gestures.stamp(i / 12) })), 220);
+    button.insertAdjacentHTML("afterend",acceptedStamp());
+    const holder = button.nextElementSibling;
+    button.remove();
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const start = performance.now();
+    setSound(true).then(() => play("stamp", reduced ? 0 :
+      Math.max(0,(start + strikeDuration*.5 - performance.now())/1000))).catch(() => {});
+    function frame(now) {
+      const t = reduced ? 1 : Math.min(1,(now-start)/strikeDuration);
+      paintStrike(holder,t);
+      if (t < 1) requestAnimationFrame(frame);
+    }
+    frame(start);
   }
 });
 

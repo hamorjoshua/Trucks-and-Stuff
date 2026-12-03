@@ -2394,17 +2394,26 @@ body.office {
 .office .surface-band[data-plane="desk"] { background: #606747 var(--desk-skin) repeat 0 0 / 1254px 620px; }
 .office .surface-band > .band-inner { padding-bottom: 0; }
 .office .surface-band .band-inner > :last-child { margin-bottom: 0; }
-.office .surface-band::before {
-  content: ""; position: absolute; z-index: 2; pointer-events: none;
-  inset: -14px 0 auto; height: 22px;
-  /* Ogee rail on the painted side, rolled steel nosing on the worktop. */
-  background: linear-gradient(to bottom,
-    #9c886d 0, #dfceb0 1px, #ead9be 3px, #b5a184 5px,
-    #cebc9c 7px, #d9c6a8 10px, #95846b 12px, #655e4c 14px,
-    #d2d2bd 15px, #e4e2cc 16px, #a5a89b 17px, #72786e 19px, #464d43 21px);
-  box-shadow: 0 3px 3px #292d234a;
+/* Each surface carries its own trim. Both shadows fall down the page. */
+.office [data-plane] { position: relative; }
+.office [data-plane]::after, .office .surface-band::before {
+  position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none;
 }
-.office .surface-band[data-plane="wall"]::before { transform: scaleY(-1); top: -8px; }
+.office [data-plane="wall"]::after,
+.office .surface-band[data-plane="wall"]::before {
+  content: ""; height: 14px; background: linear-gradient(to bottom,
+    #9c886d, #ead9be 2px, #b5a184 4px, #dfceb0 7px, #cebc9c 10px, #95846b 13px, #655e4c);
+  box-shadow: 0 2px 2px #30281c47;
+}
+.office [data-plane="wall"]::after { bottom: 0; }
+.office .surface-band::before { top: 0; }
+.office .surface-band[data-plane="desk"]::before,
+.office .surface-band[data-plane="desk"]:has(+ [data-plane="wall"])::after {
+  content: ""; height: 7px; background: linear-gradient(to bottom,
+    #e5e3d1, #dedfce 1px, #b0b4a5 2px, #8d9589 4px, #596357 6px, #434b40);
+  box-shadow: 0 2px 2px #292d2355;
+}
+.office .surface-band[data-plane="desk"]::after { bottom: 0; }
 .office .wall-inner { padding-bottom: 27px; }
 .motion-desk #scene { display: block; padding: 0; }
 .motion-desk .surface-band .band-inner { gap: 10px; }
@@ -2426,12 +2435,12 @@ body.office {
 .office .thread.near { z-index: 3; filter: drop-shadow(.7px 1px .55px #362a2180); }
 .office .hang-set .key {
   position: absolute; z-index: 1; width: 63px; height: 112px;
-  left: -18.5px; top: 21.2px; background: url("../public/office/ignition-nickel.webp") center/contain no-repeat;
+  left: -13px; top: 42.712px; background: url("../public/office/hanging-key-nickel.webp") center/contain no-repeat;
   filter: var(--prop-shadow);
 }
-.office .hang-set:has(.flatbed) .key { background-image: url("../public/office/ignition-brass.webp"); }
+.office .hang-set:has(.flatbed) .key { background-image: url("../public/office/hanging-key-brass.webp"); }
 .office .board .hang-set .keytag {
-  display: block; z-index: 2; left: 34px; top: 31px; width: 176px; height: 220px;
+  display: block; z-index: 2; left: 34px; top: 41.712px; width: 176px; height: 220px;
   padding: 36px 14px 13px; --tag: url("../public/office/hanging-standard.webp"); rotate: 0deg;
 }
 .office .board .hang-set .flatbed,.office .board .hang-set .refrigerated {
@@ -2439,7 +2448,7 @@ body.office {
 }
 .office .board .hang-set .flatbed { --tag: url("../public/office/hanging-flatbed.webp"); }
 .office .board .hang-set .refrigerated { --tag: url("../public/office/hanging-reefer.webp"); }
-.office .board .hang-set .eyelet { left: 18px; top: 14px; width: 17px; height: 17px; }
+.office .board .hang-set .eyelet { left: 12px; top: 10px; width: 15px; height: 15px; }
 .office .board .hang-set .keytag h3 { padding: 0; }
 .office .board .hang-set :is(.flatbed,.refrigerated) h3 { font-size: 15px; }
 .office .board .hang-set .keytag > .ink-mark { top: 9px; right: 13px; width: 27px; height: 23px; }
@@ -2455,3 +2464,34 @@ body.office {
   border-radius: 50%; background: radial-gradient(at 33% 27%,#ebe0c1,#aba38e 45%,#686357 80%);
 }
 .office .board .hang-set .keytag h3 { color: #080a07; }
+
+.office .board .hang-set .keytag p { font-size: 13px; }
+.office .board .hang-set :is(.flatbed,.refrigerated) p { white-space: nowrap; letter-spacing: -.02em; }
+.office .keytag .route-end { white-space: nowrap; }
+.office .timeclock .slot { top: 2%; height: 48%; }
+.office .timeclock .card { height: 94px; aspect-ratio: auto; background-size: 100% 100%; }
+.office button[data-action="accept"] { background: transparent; filter: none; }
+.office button[data-action="accept"]::before, .office .strike::before, .office .strike::after {
+  content: ""; position: absolute; width: 60px; height: 60px; left: 15px; top: 3px;
+  background: url("../public/office/press-side.webp") center/contain no-repeat;
+  transform: translateY(var(--lift,0px)) rotate(var(--turn,-68deg)) scaleY(var(--side-height,1));
+  filter: drop-shadow(2px 3px var(--blur,1px) #3e322276);
+  opacity: var(--side,1); pointer-events: none;
+}
+.office button[data-action="accept"] span {
+  inset: auto 0 4px; height: 24px; font: 700 13px/1 var(--type); color: #181e18;
+}
+.office .strike { position: relative; width: 90px; height: 96px; display: inline-grid; place-items: center; }
+.office .strike::after {
+  background-image: url("../public/office/press.webp");
+  width: 72px; height: 72px; left: 9px; top: 8px;
+  transform: translateY(var(--lift,0px)) rotate(var(--turn,0deg)) scaleY(var(--top-height,1));
+  opacity: var(--top,0);
+}
+.office .strike[data-finished]::before, .office .strike[data-finished]::after { content: none; }
+
+.office .orders .bill { max-height: 88%; padding-bottom: 29px; }
+.office .strike .stamp {
+  padding: 1px 2px; border-width: 2px; font-size: 13px; line-height: 1;
+  letter-spacing: 0; transform: translateY(-4px) scaleX(.87);
+}

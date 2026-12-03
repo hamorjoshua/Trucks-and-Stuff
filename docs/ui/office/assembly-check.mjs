@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 const zones = JSON.parse(await readFile(new URL("../../art/projection-zones.json",import.meta.url)));
 
 export async function checkAssembly(page) {
-  const faults = await page.evaluate((zones) => {
+  const faults = await page.evaluate(async (zones) => {
     const faults = [];
     const rect = node => node.getBoundingClientRect();
     const collides = (a,b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -18,6 +18,24 @@ export async function checkAssembly(page) {
       const bounds = rect(point);
       point.remove();
       return bounds;
+    }
+    async function opacityAt(node) {
+      const url = getComputedStyle(node).backgroundImage.match(/^url\("(.*)"\)$/)[1];
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img,0,0);
+      const pixels = ctx.getImageData(0,0,img.width,img.height).data;
+      const box = rect(node);
+      return (x,y) => {
+        const col = Math.floor((x-box.left)*img.width/box.width);
+        const row = Math.floor((y-box.top)*img.height/box.height);
+        return col<0 || col>=img.width || row<0 || row>=img.height ? 0 : pixels[4*(row*img.width+col)+3];
+      };
     }
     function textRects(host) {
       const walker = document.createTreeWalker(host,NodeFilter.SHOW_TEXT);
@@ -81,11 +99,24 @@ export async function checkAssembly(page) {
       const farPath=far.querySelector("path");
       const at=(path, distance)=>path.getPointAtLength(distance).matrixTransform(path.getScreenCTM());
       const matches=(point,target)=>Math.hypot(point.x-target.left,point.y-target.top)<2;
-      const bow=landmark(key,50,12.35), bore=landmark(eye,50,50);
+      const bow=landmark(key,39/63*100,9/112*100), bore=landmark(eye,50,50);
       if(!matches(at(nearPath,0),bow) || !matches(at(farPath,farPath.getTotalLength()),bow))
         faults.push("wire ends miss key bow");
       if(!matches(at(nearPath,nearPath.getTotalLength()),bore) || !matches(at(farPath,0),bore))
         faults.push("wire ends miss tag eyelet");
+      const total=nearPath.getTotalLength()+farPath.getTotalLength();
+      if(Math.abs(total-2*Math.PI*23)>.25) faults.push("split ring circumference");
+      const low=at(farPath,farPath.getTotalLength()/2);
+      if(low.y-bow.top>4 || low.y-bore.top>4) faults.push("load above bottom of ring");
+      const note=el.querySelector("p");
+      if(note.textContent === "Equipment key" && textRects(note).length !== 1)
+        faults.push("equipment label wraps");
+      const [keyAlpha, tagAlpha] = await Promise.all([opacityAt(key),opacityAt(el)]);
+      if(keyAlpha(low.x,low.y)>32 || tagAlpha(low.x,low.y)>32)
+        faults.push("bottom wire hidden behind stock");
+      const overlapX=rect(el).left+1.6, overlapY=rect(key).top+31;
+      if(keyAlpha(overlapX,overlapY)<224 || tagAlpha(overlapX,overlapY)<224)
+        faults.push("key bow no longer overlaps tag edge");
       const contact=landmark(hook,50,72);
       let seated=false;
       for(let distance=0; distance<nearPath.getTotalLength();distance++)
@@ -122,7 +153,11 @@ export async function checkAssembly(page) {
     if(leaf.scrollHeight>leaf.clientHeight+1) faults.push("manual text clipped");
     const clock=document.querySelector(".timeclock");
     limit("day type outside card slot",textRects(clock),rect(clock.querySelector(".slot")));
-    exclude("clock lip against day imprint",textRects(clock),[landmark(clock,49,36,41,6)]);
+    exclude("clock lip against day imprint",textRects(clock),[landmark(clock,49,44.6,41,6.6)]);
+    const slotFront=landmark(clock,49,158/354*100,41,23/354*100);
+    if(!collides(rect(clock.querySelector(".slot")),slotFront) ||
+       rect(clock.querySelector(".card")).bottom<=slotFront.bottom)
+      faults.push("card does not enter receiver behind its front lip");
     const board=document.querySelector(".board");
     exclude("board stencil over drilled field",textRects(board.querySelector("h2")),[rect(board.querySelector("peg-field"))]);
     return [...new Set(faults)];

@@ -25,9 +25,9 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
   )
     throw new Error("The specimen exceeds its 390 px viewport");
-  await page.screenshot({ path: join(dir, "round7-390-3x.png") });
+  await page.screenshot({ path: join(dir, "round8-390-3x.png") });
   await page.screenshot({
-    path: join(dir, "round7-full-3x.png"),
+    path: join(dir, "round8-full-3x.png"),
     fullPage: true,
   });
 
@@ -43,10 +43,13 @@ try {
       return { x, y, width: Math.min(innerWidth, box.right + pad) - x,
         height: Math.min(innerHeight, box.bottom + pad + extra) - y };
     }, [padding, below]);
-    await page.screenshot({ path: join(dir, "round7-" + name + "-3x.png"), clip });
+    await page.screenshot({ path: join(dir, "round8-" + name + "-3x.png"), clip });
   }
   await detail(".wall-map","map",6);
   await detail(".board","board",6);
+  await detail(".timeclock","clock",6);
+  await detail('[data-action="accept"]',"stamp-rest",10);
+  await detail(".hang-set","closed-ring",4,10);
   for (const [i, type] of ["standard","flatbed","reefer"].entries())
     await detail(`.hang-set:nth-of-type(${i+1})`,"thread-"+type,12,93);
 
@@ -59,7 +62,7 @@ try {
         scrollTo(0,seam-innerHeight/2);
         return el.getBoundingClientRect().top;
       });
-      await page.screenshot({path:join(dir,`round7-${prefix}-boundary-${i+1}-3x.png`),
+      await page.screenshot({path:join(dir,`round8-${prefix}-boundary-${i+1}-3x.png`),
         clip:{x:0,y:Math.round(y)-32,width:390,height:72}});
     }
   }
@@ -72,7 +75,7 @@ try {
     const band=samples.locator(`[data-plane="${plane}"]`).first();
     await band.evaluate(el=>el.scrollIntoView({block:"start"}));
     const box=await band.boundingBox();
-    await samples.screenshot({path:join(dir,`round7-${plane}-1x.png`),
+    await samples.screenshot({path:join(dir,`round8-${plane}-1x.png`),
       clip:{x:18,y:box.y+25,width:210,height:130}});
   }
   await samples.close();
@@ -89,7 +92,7 @@ try {
         if (el.offsetWidth < 44 || el.offsetHeight < 44) issues.push(el.textContent);
       }
       const press = document.querySelector('[data-action="accept"]');
-      if (!press || !getComputedStyle(press).backgroundImage.includes("/press.webp"))
+      if (!press || !getComputedStyle(press,"::before").backgroundImage.includes("/press-side.webp"))
         issues.push("Contract press is missing its painted face");
       for (const sticker of document.querySelectorAll(".sticker")) {
         const box = sticker.getBoundingClientRect();
@@ -180,7 +183,16 @@ try {
     await control.evaluate(el => el.scrollIntoView({ block: "center" }));
     await frames(4);
     await control.evaluate(el => el.click());
-    await frames(hold);
+    if(action === "accept") {
+      await frames(6);
+      const pressing = await page.locator(".strike").evaluate(el =>
+        !el.hasAttribute("data-finished") && Number(el.style.getPropertyValue("--top")) === 1 &&
+        Math.abs(parseFloat(el.style.getPropertyValue("--lift"))) < 1);
+      if (!pressing) throw new Error("Capture missed stamp contact");
+      await detail(".strike","stamp-pressing",12);
+      await frames(hold-6);
+      await detail(".strike","stamp-imprint",12);
+    } else await frames(hold);
   }
   const cues = await page.evaluate(() => window.cues);
   // Hold still on the full board, mounted print and manual after the approved
@@ -261,7 +273,7 @@ try {
     "64k",
     "-movflags",
     "+faststart",
-    join(dir, "round7-motion.mp4"),
+    join(dir, "round8-motion.mp4"),
   ]);
 } finally {
   await browser.close();

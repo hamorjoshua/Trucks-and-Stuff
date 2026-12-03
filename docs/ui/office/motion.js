@@ -23,7 +23,7 @@ import { OfficeMotion, drums, gestures } from "../../../src/office-motion.js";
 
 import "./survey.js";
 import { fitForms } from "./office-assembly.js";
-import { clock as timeClock, speedBox, pointSelector, mark } from "./desk-parts.js";
+import { clock as timeClock, speedBox, pointSelector, mark, acceptedStamp, paintStrike, strikeDuration } from "./desk-parts.js";
 import { play, setSound } from "./sound.js";
 
 const scene = document.querySelector("#scene");
@@ -53,6 +53,8 @@ scene.addEventListener("office-motion-start", ({ detail: { key } }) => {
       play("punch");
       break;
     case "contract":
+      play("stamp", strikeDuration / 2 / 1000);
+      break;
     case "log-0":
       play("stamp", 0.045);
       break;
@@ -129,10 +131,10 @@ export function render() {
       <footer class="confidence"><div>Customer confidence <strong>${confidence}/100</strong></div><div class="ruler"><i style="--at:${confidence}%"></i></div><div class="ticks"><span>60</span><span>70</span><span>80</span></div></footer>
       ${button("assign", (assigned ? "Release" : "Assign") + " #" + spareId)}</article>
     </div></div><div class="surface-band" data-plane="wall"><div class="band-inner">
-    <section class="board"><h2>${truck.shopDays ? "Workshop hook" : "Lane assignments"}</h2><peg-field><div class="keytag ${truck.shopDays ? "workshop-hook" : ""}"><i class="eyelet"></i>${mark("truck")}<div><h3>Standard #5</h3><p>Crossroads → Northmarket</p></div>
+    <section class="board"><h2>${truck.shopDays ? "Workshop hook" : "Lane assignments"}</h2><peg-field><div class="keytag ${truck.shopDays ? "workshop-hook" : ""}"><i class="eyelet"></i>${mark("truck")}<div><h3>Standard #5</h3><p>Crossroads <span class="route-end">→ Northmarket</span></p></div>
       <div class="service"><strong class="odometer"><span id="wear"></span> <small>km</small></strong><span class="sticker ${truck.shopJob === "breakdown repair" || wear >= WEAR_RISK ? "risk" : wear >= WEAR_WARNING ? "warn" : ""}"><b title="${esc(service)}">${wear >= WEAR_WARNING ? mark(wear >= WEAR_RISK ? "risk" : "warning") : ""}${esc(service.replace("high breakdown risk", "high risk").replace("breakdown repair", "repair"))}</b><span>${wear < WEAR_WARNING ? "Warn 4,400 km" : wear < WEAR_RISK ? "Risk 5,400 km" : "High at 7,000 km"}</span></span></div></div></peg-field></section>
     </div></div><div class="surface-band" data-plane="desk"><div class="band-inner">
-    <div class="form-tray"><h2 class="in-plate" aria-label="Incoming orders">IN</h2>${status === "expired" ? '<span class="filed">Expired order filed</span>' : ""}<article class="bill"><header class="ticket-head"><h2>Order form</h2><span>${esc(form.nodeId)}</span></header><div class="bill-foot"><span>${form.quantity} ${esc(form.cargo)} pallets</span>${status === "open" ? button("accept", "<span>Accept contract</span>") : `<b class="stamp ${status === "accepted" ? "good" : "bad"}">${status}</b>`}</div></article></div>
+    <div class="form-tray"><h2 class="in-plate" aria-label="Incoming orders">IN</h2>${status === "expired" ? '<span class="filed">Expired order filed</span>' : ""}<article class="bill"><header class="ticket-head"><h2>Order form</h2><span>${esc(form.nodeId)}</span></header><div class="bill-foot"><span>${form.quantity} ${esc(form.cargo)} pallets</span>${status === "open" ? button("accept", "<span>Accept contract</span>") : status === "accepted" ? acceptedStamp() : `<b class="stamp bad">${status}</b>`}</div></article></div>
     <section class="ledger"><h2>Dispatch history</h2><ul class="ledger-events">${events.map((e) => `<li>${esc(e.title)}<b class="stamp ${stampFor(e) === "Delivered" ? "good" : "bad"}">${stampFor(e)}</b></li>`).join("")}</ul></section>
     </div></div><div class="surface-band" data-plane="wall"><div class="band-inner">
     <section class="wall-map"><survey-print><div class="map-face"><svg class="map-lines" viewBox="0 0 320 250" preserveAspectRatio="none"><path d="M152 118L263 130 M152 118L208 202"/></svg>
@@ -207,7 +209,10 @@ export function render() {
     },
     { duration: 580 },
   );
-  gesture("contract", form.id + "/" + status, el(".bill .stamp"), "stamp");
+  const strike = el(".bill .strike");
+  if (strike) bind("contract", form.id + "/" + status, strike, t => paintStrike(strike,t),
+    { duration: strikeDuration });
+  else gesture("contract", form.id + "/" + status, el(".bill .stamp"), "stamp");
   gesture("slip", short ? "short-" + short : "", el(".slip"), "slip");
   gesture("memo", bid ? state.day + "/" + bid.label : "", el(".memo"), "stamp");
   gesture("site-quarry", Boolean(state.nodes.quarry), el(".quarry"), "pin");
