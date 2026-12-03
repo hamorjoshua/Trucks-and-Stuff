@@ -268,6 +268,10 @@ function meter(value, max, ticks, label) {
   return `<span class="meter" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${Math.min(value,max)}"><i style="width:${Math.min(100,value/max*100)}%"></i>${ticks.map(n => `<b title="${count(n)}" style="left:${n/max*100}%"></b>`).join('')}</span>`;
 }
 
+function wearBar(t) {
+  return `<span class="wear">${meter(wearKm(t),7000,[4400,5400,7000],'Truck wear in km')} ${count(wearKm(t))} km · ${condition(t)}</span>`;
+}
+
 function truckPicker(lane, weather) {
   const assigned = roster(state, lane.id);
   const selected = pendingMove?.lane === lane.id ? pendingMove.id : 0;
@@ -282,7 +286,7 @@ function truckPicker(lane, weather) {
     preview = `<p>Tomorrow · ${rows.join('<br>')}<br>Profit ${dollars(current.profit)} → ${dollars(proposed.profit)}</p>
       ${control('move-truck', '', to === 'idle' ? 'Release truck' : 'Assign truck', 'secondary-button', `data-value="${to}" data-truck="${selected}"`)}`;
   }
-  return `<div class="truck-picker"><div>${assigned.map(t => `<span>${icon(TRUCK_TYPES[t.type].icon)} ${truckName(t)} <small>· ${count(wearKm(t))} km wear · ${condition(t)}</small></span>`).join(' ') || 'Unassigned'}</div>
+  return `<div class="truck-picker"><div>${assigned.map(t => `<span>${icon(TRUCK_TYPES[t.type].icon)} ${truckName(t)} ${wearBar(t)}</span>`).join(' ') || 'Unassigned'}</div>
     <select id="truck-${lane.id}" data-lane="${lane.id}" aria-label="Choose truck for ${laneDescription(lane)}">
     <option value="">Choose a truck…</option>${state.fleet.map(t => {
       const location = truckLane(state, t.id);
@@ -483,7 +487,7 @@ function fleetPanel(forecast) {
         ${truckPicker(lane, forecast.weather)}
       </div>`).join('')}</div>
     </section>
-    <section class="panel fleet-body"><h2>Trucks and wear</h2>${state.fleet.map(t => `<p>${truckName(t)} · ${count(wearKm(t))} km · ${condition(t)} · ${laneName(truckLane(state,t.id))}</p>`).join('')}</section>
+    <section class="panel fleet-body"><h2>Trucks and wear</h2>${state.fleet.map(t => `<p class="truck-row"><strong>${icon(TRUCK_TYPES[t.type].icon)} ${truckName(t)}</strong><span>${wearBar(t)} · ${laneName(truckLane(state,t.id))}</span></p>`).join('')}</section>
     <div class="panel fleet-body">${workshop(forecast)}</div>
     ${fairhavenOffer()}
     <section class="panel fleet-body"><h2>Purchases</h2>        ${control('buy-refrigerated', '', icon('snowflake') + ' Buy refrigerated · ' + dollars(truckPrice(state, 'refrigerated')), 'secondary-button', state.cash < truckPrice(state, 'refrigerated') ? 'disabled' : '')}
