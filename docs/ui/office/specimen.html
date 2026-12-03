@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="../../../src/office.css">
 </head>
 <body class="office">
-  <header class="wall">
+  <header class="wall" data-plane="wall">
     <div class="wall-inner">
       <h1>Trucks <em>&amp;</em> Stuff</h1>
       <office-clock></office-clock>
@@ -15,7 +15,8 @@
       <a class="manual-latch" href="#manual">Rules</a>
     </div>
   </header>
-  <main class="desk">
+  <main>
+    <div class="surface-band" data-plane="desk"><div class="band-inner">
     <dl class="tape">
       <div><dt>Cash</dt><dd>$3,802</dd></div><div><dt>Profit</dt><dd>+$790</dd></div>
       <div><dt>Service</dt><dd>96%</dd></div><div><dt>Day</dt><dd>02</dd></div>
@@ -32,6 +33,8 @@
       <footer class="confidence"><div>Customer confidence <strong>59/100</strong></div>
         <div class="ruler" aria-hidden="true"><i style="--at:59%"></i></div><div class="ticks"><span>60</span><span>70</span><span>80</span></div></footer>
     </article>
+    </div></div>
+    <div class="surface-band" data-plane="wall"><div class="band-inner">
     <section class="board">
       <h2>Lane assignments</h2>
       <peg-field>
@@ -49,6 +52,8 @@
         <span class="pin bayport">Bayport</span><span class="freight-tag">12</span>
       </div></survey-print><p class="map-key"><i></i>Pallets moved today <b>×</b> Closed</p>
     </section>
+    </div></div>
+    <div class="surface-band" data-plane="desk"><div class="band-inner">
     <section class="orders" aria-label="Available offers"><h2 class="in-plate" aria-label="Incoming orders">IN</h2>
       <article class="bill"><header class="ticket-head"><h3>Order form</h3><span>Fresh food</span></header>
         <h4>Northmarket</h4><dl class="entries"><div><dt>Order</dt><dd>39 pallets</dd></div><div><dt>Due day</dt><dd>Day 4</dd></div><div><dt>Bonus</dt><dd>$543</dd></div></dl>
@@ -70,6 +75,7 @@
 <div class="plate-strip letterheads"><span><i data-mark="grain"></i>Fairhaven Foods</span><span><i data-mark="bridge"></i>Westbank</span></div>
 <div class="plate-strip"><span><i data-mark="food"></i>Fresh food</span><span><i data-mark="materials"></i>Materials</span><span><i data-mark="beams"></i>Beams</span><span><i data-mark="quarry"></i>Slate Quarry</span></div>
     </aside>
+    </div></div>
   </main>
   <script type="module" src="./static-desk.js"></script>
 </body>

@@ -128,7 +128,7 @@ export const gestures = {
   slip: (t) =>
     `translate(${-18 * (1 - t) ** 2}px,${-10 * (1 - t) ** 2}px) rotate(${-4 * (1 - t)}deg)`,
   jolt: (t) =>
-    `translateX(${Math.sin(t * 6 * Math.PI) * (1 - t) * 10}px) rotate(${(1 - t) * -9}deg)`,
+    `rotate(${Math.sin(t * 6 * Math.PI) * (1 - t) * 12}deg)`,
   swing: (t) => `rotate(${Math.sin(t * 3 * Math.PI) * (1 - t) * 8}deg)`,
   peel: (t) =>
     `translateY(${-4 * (1 - t) ** 2}px) rotate(${2 * (1 - t)}deg)`,

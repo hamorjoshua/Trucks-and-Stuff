@@ -25,9 +25,9 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
   )
     throw new Error("The specimen exceeds its 390 px viewport");
-  await page.screenshot({ path: join(dir, "round6-390-3x.png") });
+  await page.screenshot({ path: join(dir, "round7-390-3x.png") });
   await page.screenshot({
-    path: join(dir, "round6-full-3x.png"),
+    path: join(dir, "round7-full-3x.png"),
     fullPage: true,
   });
 
@@ -43,31 +43,39 @@ try {
       return { x, y, width: Math.min(innerWidth, box.right + pad) - x,
         height: Math.min(innerHeight, box.bottom + pad + extra) - y };
     }, [padding, below]);
-    await page.screenshot({ path: join(dir, "round6-" + name + "-3x.png"), clip });
+    await page.screenshot({ path: join(dir, "round7-" + name + "-3x.png"), clip });
   }
-  for (const args of [
-    [".wall","header"], [".timeclock","clock"], [".speed-box","speed"],
-    [".manual-latch","rules"], [".wall h1","title"], [".tape","tally"],
-    [".slips","attention"], [".route","dispatch"], [".board","board"],
-    [".keytag","key-tag",12,48], [".flatbed","flatbed",12,64],
-    [".refrigerated","reefer",12,64], [".sticker-samples","stickers"],
-    [".odometer","odometer"], [".orders","order-form"], ['[data-action="accept"]',"stamp"],
-    [".clipboard","clipboard"], [".binder","binder"], [".wall-map","map"],
-    [".map-face","markers"], [".letter","site-letter"], [".memo","tideway"],
-    [".ledger","accounts"], [".folders","folders"], [".samples","ink-samples"],
-  ]) await detail(...args);
-  for (const rate of [1,4,10]) {
-    await page.locator(`[data-action="speed-${rate}"]`).click();
-    await page.waitForTimeout(200);
-    await detail(".speed-box","speed-"+rate);
+  await detail(".wall-map","map",6);
+  await detail(".board","board",6);
+  for (const [i, type] of ["standard","flatbed","reefer"].entries())
+    await detail(`.hang-set:nth-of-type(${i+1})`,"thread-"+type,12,93);
+
+  async function boundaries(prefix) {
+    const bands = page.locator(".surface-band");
+    for(let i=0;i<await bands.count();i++){
+      const band=bands.nth(i);
+      const y=await band.evaluate(el=>{
+        const seam=el.getBoundingClientRect().top+scrollY;
+        scrollTo(0,seam-innerHeight/2);
+        return el.getBoundingClientRect().top;
+      });
+      await page.screenshot({path:join(dir,`round7-${prefix}-boundary-${i+1}-3x.png`),
+        clip:{x:0,y:Math.round(y)-32,width:390,height:72}});
+    }
   }
-  await detail(".keytag .eyelet","hook-eyelet",24);
-  await detail(".keytag .key","key-ring",24);
-  await detail(".service .sticker","sound-sticker");
-  await page.evaluate(() => scrollTo(0,0));
-  const seam = await page.locator(".wall").boundingBox();
-  await page.screenshot({path: join(dir,"round6-boundary-3x.png"),
-    clip: {x:0,y:seam.y+seam.height-32,width:390,height:64}});
+  await boundaries("static");
+  // Exposed material beside the phone-width composition. One source texel
+  // maps to one CSS pixel and one output pixel in this viewport.
+  const samples=await browser.newPage({viewport:{width:1000,height:844},deviceScaleFactor:1});
+  await samples.goto(origin+"/docs/ui/office/specimen.html");
+  for(const plane of ["wall","desk"]){
+    const band=samples.locator(`[data-plane="${plane}"]`).first();
+    await band.evaluate(el=>el.scrollIntoView({block:"start"}));
+    const box=await band.boundingBox();
+    await samples.screenshot({path:join(dir,`round7-${plane}-1x.png`),
+      clip:{x:18,y:box.y+25,width:210,height:130}});
+  }
+  await samples.close();
   async function checkPhone() {
     for (const width of [360, 430, 390]) {
       await page.setViewportSize({ width, height: 844 });
@@ -134,6 +142,7 @@ try {
   await page.goto(origin + "/docs/ui/office/motion.html");
   await page.evaluate(() => document.fonts.ready);
   await checkPhone();
+  await boundaries("motion");
   await page.clock.pauseAt(new Date("2026-12-03T00:01:00Z"));
   await page.locator('[data-action="sound"]').click();
   await page.waitForFunction(() => window.cues.length > 0);
@@ -252,9 +261,8 @@ try {
     "64k",
     "-movflags",
     "+faststart",
-    join(dir, "round6-motion.mp4"),
+    join(dir, "round7-motion.mp4"),
   ]);
-  execFileSync("python", [join(dir, "../../art/review-sheets.py")]);
 } finally {
   await browser.close();
   await rm(temp, { recursive: true, force: true });

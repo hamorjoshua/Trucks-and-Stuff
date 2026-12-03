@@ -63,7 +63,7 @@ atlas = Image.open(reference)
 failures = []
 rectangles = {"in-tray","clipboard-stock","binder","speed-box","meter","time-card",
               "title-sign","tray-lip","slot-lip","press","clock","service-stock",
-              "wear-stock","risk-stock","tag-standard","tag-flatbed","tag-reefer"}
+              "wear-stock","risk-stock","hanging-standard","hanging-flatbed","hanging-reefer"}
 for i,name in enumerate(names):
     im = faces[name]
     x,y = i%columns*cell,i//columns*cell
@@ -74,9 +74,7 @@ for i,name in enumerate(names):
         mask = np.asarray(im.getchannel("A"))>160
         yy,xx = np.nonzero(mask)
         mask = mask[yy.min():yy.max()+1,xx.min():xx.max()+1]
-        # Ignore the eyelet lug halfway down the side of a tag.
-        lo,hi = (.20,.37) if stem.startswith("tag-") else (.23,.77)
-        if not parallel(mask,lo,hi) or not parallel(mask.T,.25,.75):
+        if not parallel(mask,.23,.77) or not parallel(mask.T,.25,.75):
             failures.append(name + " has converging perimeter edges")
     if stem=="in-tray":
         # Independently follow the dark enamel seam between rim and floor.

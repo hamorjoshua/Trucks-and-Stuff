@@ -138,7 +138,7 @@
   outline: 3px solid var(--lime);
   outline-offset: 2px;
 }
-.office .desk {
+.office :is(.desk,.band-inner) {
   max-width: 500px;
   margin: auto;
   padding: 0 15px 32px;
@@ -1246,7 +1246,7 @@
 .office {
   --cast: 2px 4px 4px #30201465, 1px 1px 1px #31251675;
 }
-.office .desk {
+.office :is(.desk,.band-inner) {
   gap: 25px;
 }
 .office
@@ -2099,7 +2099,7 @@
 
 /* A narrow attention slip catches the ticket. The tray and clipboard sit
    across each other's corners, with the letter tucked under the board. */
-.office:not(.motion-desk) .desk { gap: 19px; }
+.office:not(.motion-desk) :is(.desk,.band-inner) { gap: 19px; }
 .office:not(.motion-desk) .tape { margin: -3px 5% 0 0; rotate: -.9deg; }
 .office .slips { width: 80%; margin: 0 3% -24px auto; rotate: 1.5deg; z-index: 2; }
 .office:not(.motion-desk) .sheet { margin: 0 4% -24px 0; padding-top: 14px; rotate: -1.6deg; }
@@ -2382,3 +2382,76 @@
 .office .binder::after { background-size: 100% 100%; }
 .office .binder .manual-page { display: block; }
 .office .board h2, .office .keytag p { color: #080a07; }
+
+/* The bands occupy the wall's full span. Their contents retain the phone scale. */
+body.office {
+  --wall-skin: url("../public/office/painted-wall.webp");
+  --desk-skin: url("../public/office/linoleum.webp");
+  background: #606747 var(--desk-skin) repeat 0 0 / 1254px 620px;
+}
+.office [data-plane="wall"] { background: #d8c6a4 var(--wall-skin) repeat 0 0 / 1254px 620px; border: 0; }
+.office .surface-band { position: relative; padding: 26px 0 24px; }
+.office .surface-band[data-plane="desk"] { background: #606747 var(--desk-skin) repeat 0 0 / 1254px 620px; }
+.office .surface-band > .band-inner { padding-bottom: 0; }
+.office .surface-band .band-inner > :last-child { margin-bottom: 0; }
+.office .surface-band::before {
+  content: ""; position: absolute; z-index: 2; pointer-events: none;
+  inset: -14px 0 auto; height: 22px;
+  /* Ogee rail on the painted side, rolled steel nosing on the worktop. */
+  background: linear-gradient(to bottom,
+    #9c886d 0, #dfceb0 1px, #ead9be 3px, #b5a184 5px,
+    #cebc9c 7px, #d9c6a8 10px, #95846b 12px, #655e4c 14px,
+    #d2d2bd 15px, #e4e2cc 16px, #a5a89b 17px, #72786e 19px, #464d43 21px);
+  box-shadow: 0 3px 3px #292d234a;
+}
+.office .surface-band[data-plane="wall"]::before { transform: scaleY(-1); top: -8px; }
+.office .wall-inner { padding-bottom: 27px; }
+.motion-desk #scene { display: block; padding: 0; }
+.motion-desk .surface-band .band-inner { gap: 10px; }
+.office .surface-band .board { rotate: 0deg; margin: 0; }
+.office .board { position: relative; border-radius: 3px; box-shadow: 2px 4px 4px #372e2566; }
+.office .board h2 {
+  background: radial-gradient(circle at 6px 7px,#a69b81 1px,#675b45 1.7px,transparent 2.7px),
+    radial-gradient(circle at calc(100% - 7px) 7px,#ab9d80 1px,#675b45 1.7px,transparent 2.7px);
+}
+.office .surface-band .wall-map { margin-top: 25px; rotate: 0deg; }
+.office .wall-map::before {
+  content: ""; position: absolute; left: 22%; width: 56%; top: -32px; height: 27px;
+  border: 0; border-radius: 0; z-index: -1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 27' preserveAspectRatio='none'%3E%3Cpath d='M1 27L100 4 199 27' fill='none' stroke='%236e624b' stroke-width='1.7'/%3E%3Ccircle cx='100' cy='4' r='3.2' fill='%23816e4e' stroke='%234d493d'/%3E%3C/svg%3E") center/100% 100%;
+}
+.office .hang-set { position: absolute; width: 72px; height: 58px; transform-origin: 36px 8px; }
+.office .thread { position: absolute; inset: 0; width: 72px; height: 58px; pointer-events: none; }
+.office .thread.far { z-index: 0; filter: drop-shadow(1px 1.5px .8px #32291888); }
+.office .thread.near { z-index: 3; filter: drop-shadow(.7px 1px .55px #362a2180); }
+.office .hang-set .key {
+  position: absolute; z-index: 1; width: 63px; height: 112px;
+  left: -18.5px; top: 21.2px; background: url("../public/office/ignition-nickel.webp") center/contain no-repeat;
+  filter: var(--prop-shadow);
+}
+.office .hang-set:has(.flatbed) .key { background-image: url("../public/office/ignition-brass.webp"); }
+.office .board .hang-set .keytag {
+  display: block; z-index: 2; left: 34px; top: 31px; width: 176px; height: 220px;
+  padding: 36px 14px 13px; --tag: url("../public/office/hanging-standard.webp"); rotate: 0deg;
+}
+.office .board .hang-set .flatbed,.office .board .hang-set .refrigerated {
+  width: 116px; height: 132px; padding: 55px 10px 10px;
+}
+.office .board .hang-set .flatbed { --tag: url("../public/office/hanging-flatbed.webp"); }
+.office .board .hang-set .refrigerated { --tag: url("../public/office/hanging-reefer.webp"); }
+.office .board .hang-set .eyelet { left: 18px; top: 14px; width: 17px; height: 17px; }
+.office .board .hang-set .keytag h3 { padding: 0; }
+.office .board .hang-set :is(.flatbed,.refrigerated) h3 { font-size: 15px; }
+.office .board .hang-set .keytag > .ink-mark { top: 9px; right: 13px; width: 27px; height: 23px; }
+.office .board .hang-set .service { display: grid; grid-template-columns: 1fr; margin: 8px 0 0; gap: 5px; }
+.office .board .hang-set .sticker { width: 100%; }
+.office .board .wire-hook {
+  z-index: 4; width: 6px; height: 11px; transform: translate(-50%, -2px);
+  border-radius: 3px; background: #928a74; border: 1px solid #625c4e;
+  filter: drop-shadow(1px 2px 1px #312b2580);
+}
+.office .board .wire-hook::after {
+  content: ""; position: absolute; top: 4px; left: -1.5px; width: 7px; height: 7px;
+  border-radius: 50%; background: radial-gradient(at 33% 27%,#ebe0c1,#aba38e 45%,#686357 80%);
+}
+.office .board .hang-set .keytag h3 { color: #080a07; }

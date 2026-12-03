@@ -6,8 +6,8 @@ from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as nd
 
 root = Path(__file__).resolve().parents[2]
-# Desk is a deliberately seamless substrate. All remaining WebPs are cutouts.
-plates = sorted(p for p in (root / "public/office").glob("*.webp") if p.stem != "desk")
+# Full-bleed material tiles have no cut edge.
+plates = sorted(p for p in (root / "public/office").glob("*.webp") if p.stem not in {"desk","linoleum","painted-wall"})
 width, height, columns = 400, 164, 3
 rows = (len(plates) + columns - 1) // columns
 sheet = Image.new("RGB", (columns * width, rows * height), "#ddd6c7")
@@ -58,7 +58,7 @@ for i, path in enumerate(plates):
         block.alpha_composite(plate, ((block.width-plate.width)//2, (block.height-plate.height)//2))
         sheet.paste(block.convert("RGB"), (x+side*width//2, y+26))
 
-sheet.save(root / "docs/ui/office/round6-cutouts.png", optimize=True)
+sheet.save(root / "docs/ui/office/round7-cutouts.png", optimize=True)
 print(f"Checked {len(plates)} painted plates")
 if errors:
     raise SystemExit("\n".join(errors))

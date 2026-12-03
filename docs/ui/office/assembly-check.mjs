@@ -37,9 +37,9 @@ export async function checkAssembly(page) {
     function limit(name,labels,area) {
       if (labels.some(label => !within(label,area))) faults.push(name);
     }
-    for (const node of document.querySelectorAll(".wall *, .desk *")) {
+    for (const node of document.querySelectorAll("[data-plane], [data-plane] *")) {
       const style = getComputedStyle(node);
-      const zone = node.closest(".wall") ? "wall" : "desk";
+      const zone = node.closest("[data-plane]").dataset.plane;
       for (const pseudo of [null,"::before","::after"]) {
         const paint = pseudo ? getComputedStyle(node,pseudo) : style;
         if (pseudo && ["none","normal"].includes(paint.content)) continue;
@@ -63,32 +63,41 @@ export async function checkAssembly(page) {
     for (const el of document.querySelectorAll(".keytag")) {
       const labels = textRects(el);
       const eye = el.querySelector(".eyelet");
-      exclude("tag print against eyelet, key or ring",labels,
-        [eye,eye.querySelector(".ring"),eye.querySelector(".key")].map(rect));
-      exclude("key against stitched tag face", [rect(eye.querySelector(".key"))], [landmark(el,15,6,79,88)]);
-      exclude("ring or key against odometer", [...el.querySelectorAll(".odometer")].map(rect),
-        [eye.querySelector(".ring"),eye.querySelector(".key")].map(rect));
-      exclude("truck mark against live text",labels,[rect(el.querySelector(":scope > .ink-mark"))]);
-      limit("tag contents inside stitching",[...labels,rect(el.querySelector(":scope > .ink-mark")),
-        ...[...el.querySelectorAll(".service > *")].map(rect)],landmark(el,4,5,92,90));
-      const i = [...el.parentNode.querySelectorAll(".keytag")].indexOf(el);
-      const hook = el.parentNode.querySelectorAll(".wire-hook")[i];
+      const set = el.closest(".hang-set");
+      const key = set.querySelector(".key");
+      const near = set.querySelector(".near");
+      const far = set.querySelector(".far");
+      const hook = el.closest("peg-field").querySelectorAll(".wire-hook")[
+        [...set.parentNode.querySelectorAll(".hang-set")].indexOf(set)];
+      const mark = el.querySelector(":scope > .ink-mark");
+      const printed = [...labels, rect(mark), ...[...el.querySelectorAll(".service > *")].map(rect)];
+      exclude("key or ring across print", printed, [landmark(key,12,2,76,33), landmark(key,40,30,20,66), rect(near)]);
+      exclude("truck mark against live text",labels,[rect(mark)]);
+      limit("tag contents inside stitching",printed,landmark(el,600/el.offsetWidth,600/el.offsetHeight,100-1200/el.offsetWidth,100-1200/el.offsetHeight));
       const rootX = parseFloat(hook.style.left),rootY = parseFloat(hook.style.top);
-      if ((rootX-12)%24 || (rootY-12)%24) faults.push("hook misses board grid");
-      const ring = eye.querySelector(".ring");
-      const key = eye.querySelector(".key");
-      const ringAtBow = landmark(ring,4,50);
-      const bow = landmark(key,50,12);
-      if (Math.hypot(ringAtBow.left-bow.left,ringAtBow.top-bow.top)>4)
-        faults.push("split ring misses key bow");
-      const ringAtEye = landmark(ring,97,50);
-      const bore = landmark(eye,50,50);
-      if (Math.hypot(ringAtEye.left-bore.left,ringAtEye.top-bore.top)>3)
-        faults.push("split ring misses tag eyelet");
-      const end = landmark(hook,50,50);
-      const target = rect(eye);
-      if (Math.hypot(end.left-(target.left+target.width/2),end.top-(target.top+target.height/2))>4)
-        faults.push("hook tip misses eyelet");
+      if ((rootX-12)%24 || (rootY-12)%24) faults.push("hook misses drilled hole");
+      if (el.offsetHeight <= el.offsetWidth) faults.push("tag must hang vertically");
+      const nearPath=near.querySelector("path");
+      const farPath=far.querySelector("path");
+      const at=(path, distance)=>path.getPointAtLength(distance).matrixTransform(path.getScreenCTM());
+      const matches=(point,target)=>Math.hypot(point.x-target.left,point.y-target.top)<2;
+      const bow=landmark(key,50,12.35), bore=landmark(eye,50,50);
+      if(!matches(at(nearPath,0),bow) || !matches(at(farPath,farPath.getTotalLength()),bow))
+        faults.push("wire ends miss key bow");
+      if(!matches(at(nearPath,nearPath.getTotalLength()),bore) || !matches(at(farPath,0),bore))
+        faults.push("wire ends miss tag eyelet");
+      const contact=landmark(hook,50,72);
+      let seated=false;
+      for(let distance=0; distance<nearPath.getTotalLength();distance++)
+        if(matches(at(nearPath,distance),contact)) seated=true;
+      if(!seated) faults.push("ring misses hook nose");
+      const order=[far,key,el,near,hook].map(part=>Number(getComputedStyle(part).zIndex));
+      if(order.some((z,i)=>i && z<=order[i-1])) faults.push("threading layer order");
+      if(getComputedStyle(set).transformOrigin !== "36px 8px") faults.push("swing pivot misses hook");
+    }
+    for(const el of document.querySelectorAll(".board,.wall-map,.sheet,.binder,.tape,.orders,.clipboard,.form-tray,.ledger")){
+      const expected=el.matches(".board,.wall-map") ? "wall" : "desk";
+      if(el.closest("[data-plane]")?.dataset.plane!==expected) faults.push(el.className+" off its support");
     }
     for (const form of document.querySelectorAll(".sheet,.bill,.receipt,.away-stack")) {
       const lines = textRects(form);
