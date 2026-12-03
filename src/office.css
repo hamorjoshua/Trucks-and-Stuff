@@ -982,3 +982,299 @@
   left: 53%;
   top: 61%;
 }
+
+/* Material plates used only by the two review desks. */
+.office {
+  --fibre: url("../public/office/fibre.png");
+  background: #674932 url("../public/office/desk.webp") repeat;
+}
+.office .wall {
+  background-image: linear-gradient(90deg, #162f2400, #34594466, #162f2400);
+  border-bottom: 5px ridge #957f56;
+}
+.office .timeclock {
+  background: transparent url("../public/office/clock.svg") center / 100% 100%;
+  border: 0;
+  box-shadow: none;
+  padding: 10px 13px;
+}
+.motion-desk .timeclock {
+  padding: 8px 10px;
+}
+.office
+  :is(
+    .slip,
+    .sheet,
+    .bill,
+    .receipt,
+    .manual-page,
+    .memo,
+    .tape,
+    .samples,
+    .away-stack
+  ) {
+  background-image: var(--fibre);
+}
+.office .tape {
+  border: 0;
+  padding-bottom: 18px;
+  mask:
+    linear-gradient(black 0 0) top / 100% calc(100% - 4px) no-repeat,
+    conic-gradient(from -45deg at 50% 100%, black 90deg, transparent 0) bottom /
+      9px 5px repeat-x;
+}
+.office .slip {
+  padding-right: 36px;
+}
+.office .slip::before {
+  border: 0;
+  border-radius: 0;
+  right: 2px;
+  top: -9px;
+  width: 31px;
+  height: 37px;
+  background: url("../public/office/spike.svg") center / contain;
+}
+.office .sheet {
+  border-top: 5px solid #284236;
+  border-bottom: 4px double #8f8064;
+  padding-left: 23px;
+}
+.office .route::before {
+  background: radial-gradient(
+      ellipse at 5px 9px,
+      #382c20 0 2px,
+      #9a8665 2.6px,
+      #fff8e1 3.6px,
+      transparent 4px
+    )
+    left top / 11px 17px repeat-y;
+}
+.office .route .ticket-head > span {
+  padding-left: 29px;
+  min-height: 23px;
+  display: inline-flex;
+  align-items: center;
+  background: url("../public/office/cargo-food.svg") left center / 25px 25px
+    no-repeat;
+}
+.office .board {
+  background:
+    radial-gradient(
+        circle at 7px 7px,
+        #392f25 0 1.7px,
+        #846747 2.2px,
+        #d1b991 3px,
+        transparent 3.3px
+      )
+      0 0 / 16px 16px,
+    var(--fibre),
+    #b39573;
+  box-shadow:
+    inset 0 0 0 3px #8e7254,
+    1px 3px 2px #34291b88;
+}
+.office .keytag {
+  --tag: url("../public/office/tag-standard.svg");
+  --vehicle: url("../public/office/truck-standard.svg");
+  background: var(--tag) center / 100% 100% no-repeat;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 12px 12px 12px 32px;
+  isolation: isolate;
+}
+.office .keytag.flatbed {
+  --tag: url("../public/office/tag-flatbed.svg");
+  --vehicle: url("../public/office/truck-flatbed.svg");
+}
+.office .keytag.refrigerated {
+  --tag: url("../public/office/tag-refrigerated.svg");
+  --vehicle: url("../public/office/truck-refrigerated.svg");
+}
+.office .keytag::before {
+  content: "";
+  position: absolute;
+  inset: 7px 8px 7px 24px;
+  background: var(--fibre);
+  z-index: -1;
+}
+.office .keytag::after {
+  content: "";
+  position: absolute;
+  right: 13px;
+  top: 8px;
+  width: 75px;
+  height: 36px;
+  background: var(--vehicle) center / contain no-repeat;
+  pointer-events: none;
+}
+.office .keytag h3 {
+  padding-right: 77px;
+}
+.office .keytag p {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+}
+.office .eyelet {
+  left: 2px;
+  top: 8px;
+  width: 26px;
+  height: 38px;
+  border: 0;
+  background: url("../public/office/hook.svg") center / contain;
+}
+.office .eyelet::before {
+  display: none;
+}
+.office .odometer {
+  background: url("../public/office/frame.svg") center / 100% 100%;
+  padding: 6px 10px;
+  text-shadow: 0 1px #0f1513;
+}
+.office .sticker {
+  border: 1px solid currentColor;
+  border-left-width: 5px;
+  border-radius: 2px 2px 5px 2px;
+  background-image:
+    var(--fibre),
+    linear-gradient(135deg, transparent 93%, #8b805a 94%, #e9e4ce 100%);
+}
+.office .stamp {
+  mask-image: url("../public/office/ink.png");
+  mask-size: 86px 36px;
+  border-width: 4px;
+}
+.office .pin {
+  padding-left: 22px;
+  background-size: 18px;
+  background-position: 2px center;
+  background-repeat: no-repeat;
+}
+.office .pin:is(.cedar, .steel) {
+  background-image: url("../public/office/mark-supplier.svg");
+}
+.office .pin.depot {
+  background-image: url("../public/office/mark-depot.svg");
+}
+.office .pin:is(.market, .lake) {
+  background-image: url("../public/office/mark-market.svg");
+}
+.office .pin.quarry {
+  background-image: url("../public/office/mark-site.svg");
+}
+.office .pin::before {
+  width: 20px;
+  height: 23px;
+  top: -17px;
+  left: 40%;
+  border: 0;
+  background: url("../public/office/pin.svg") center / contain;
+}
+.office .map-face::after {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 8px;
+  width: 57px;
+  height: 15px;
+  transform: rotate(-32deg);
+  background: var(--fibre), #e0c784cc;
+  border-block: 1px solid #bba876;
+  pointer-events: none;
+}
+.office .clipboard {
+  background-image: var(--fibre);
+  padding-top: 27px;
+}
+.office .clipboard::before {
+  height: 28px;
+  top: -11px;
+  background: url("../public/office/clip.svg") center / 100% 100%;
+  border: 0;
+}
+.office .folders span,
+.office .divider {
+  background-image: var(--fibre);
+  clip-path: polygon(0 100%, 0 16%, 7% 0, 84% 0, 92% 10%, 100% 100%);
+}
+.office .letter {
+  background-image:
+    var(--fibre),
+    linear-gradient(178deg, transparent 57%, #e2dac4 57.5%, transparent 58%);
+}
+.office .letter .crest {
+  width: 43px;
+  height: 40px;
+  background: #e5dbc0 url("../public/office/seal-quarry.svg") center/90%
+    no-repeat;
+}
+.office .memo {
+  background:
+    url("../public/office/seal-tideway.svg") right 12px bottom 12px / 37px
+      no-repeat,
+    var(--fibre),
+    #cddfe9;
+  padding-right: 53px;
+}
+.office .ledger {
+  background-image:
+    var(--fibre),
+    repeating-linear-gradient(0deg, transparent 0 23px, #637e8916 23px 24px);
+}
+.office .plate-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding-top: 12px;
+  border-top: 1px solid #a49877;
+  margin-top: 12px;
+}
+.office .plate-strip span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 700 14px var(--type);
+}
+.office .plate-strip img {
+  width: 34px;
+  height: 31px;
+}
+.motion-desk .workshop-hook .eyelet {
+  border-bottom: 3px solid var(--red);
+}
+.motion-desk .trip {
+  background: url("../public/office/truck-standard.svg") center/contain;
+  width: 40px;
+  height: 22px;
+  border: 0;
+}
+.motion-desk .trip::after {
+  display: none;
+}
+.office .orders > h2 {
+  display: table;
+  padding: 4px 10px;
+  color: #fff7df;
+  background: #3d3327;
+  border-left: 4px solid #c5ac73;
+}
+.office .letterheads {
+  display: grid;
+  gap: 8px;
+}
+.office .letterheads span {
+  min-height: 48px;
+  padding: 4px 8px;
+  background: var(--fibre), #eee5cf;
+  border-block: 3px double #596657;
+  font-family: var(--stencil);
+  letter-spacing: 0.05em;
+}
+.office .letterheads span:first-child {
+  color: #364c32;
+}
+.office .letterheads span:nth-child(2) {
+  color: #54402e;
+}

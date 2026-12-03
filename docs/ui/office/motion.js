@@ -21,6 +21,8 @@ import {
 } from "../../../src/upkeep.js";
 import { OfficeMotion, drums, gestures } from "../../../src/office-motion.js";
 
+import { play, setSound } from "./sound.js";
+
 const scene = document.querySelector("#scene");
 const motion = new OfficeMotion(scene);
 const lane = "crossroads-northmarket-food";
@@ -33,36 +35,34 @@ let speed = 0,
   away = null;
 let form = state.offers[0],
   status = "open",
-  audio,
   muted = true;
 let outlookState,
   outlook,
   summarize = false;
 
-function tickSound(kind) {
-  if (muted || audio?.state !== "running") return;
-  const oscillator = audio.createOscillator(),
-    gain = audio.createGain();
-  const start = audio.currentTime;
-  const [hz, duration] =
-    kind === "day"
-      ? [110, 0.085]
-      : kind === "accept"
-        ? [75, 0.065]
-        : [320, 0.028];
-  oscillator.type = "triangle";
-  oscillator.frequency.setValueAtTime(hz, start);
-  oscillator.frequency.exponentialRampToValueAtTime(hz / 3, start + duration);
-  gain.gain.setValueAtTime(0.1, start);
-  gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
-  oscillator.connect(gain).connect(audio.destination);
-  oscillator.start();
-  oscillator.stop(start + duration);
-  oscillator.onended = () => {
-    oscillator.disconnect();
-    gain.disconnect();
-  };
-}
+scene.addEventListener("office-motion-start", ({ detail: { key } }) => {
+  switch (key) {
+    case "clock":
+    case "fast-day":
+      play("punch");
+      break;
+    case "contract":
+    case "log-0":
+      play("stamp", 0.045);
+      break;
+    case "wear":
+      play("click", 0.11);
+      break;
+    case "cash":
+      play("ratchet", 0.16);
+      break;
+    case "pallets":
+    case "return":
+    case "memo":
+      play("slide");
+      break;
+  }
+});
 
 const esc = (s) =>
   String(s).replace(
@@ -274,7 +274,6 @@ function resolveDay(count = 1) {
   summarize = count > 1;
   render();
   summarize = false;
-  tickSound("day");
 }
 document.addEventListener("click", (e) => {
   const buttonEl = e.target.closest("[data-action]");
@@ -282,10 +281,15 @@ document.addEventListener("click", (e) => {
   const action = buttonEl.dataset.action;
   if (action === "sound") {
     muted = !muted;
-    if (!muted) {
-      audio ??= new (window.AudioContext || window.webkitAudioContext)();
-      audio.resume().then(() => tickSound("click"));
-    }
+    setSound(!muted)
+      .then(() => {
+        if (!muted) play("click");
+      })
+      .catch(() => {
+        muted = true;
+        buttonEl.textContent = "Sound unavailable";
+        buttonEl.setAttribute("aria-pressed", "false");
+      });
     buttonEl.textContent = muted ? "Sound off" : "Sound on";
     buttonEl.setAttribute("aria-pressed", String(muted));
     return;
@@ -321,7 +325,6 @@ document.addEventListener("click", (e) => {
   summarize = action === "away";
   render();
   summarize = false;
-  tickSound(action);
 });
 document.addEventListener("visibilitychange", () => {
   last = performance.now();
