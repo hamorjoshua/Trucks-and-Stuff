@@ -139,6 +139,24 @@ export function dispatchRival(state, incidents) {
   for (const route of rival.routes) route.closed = incidents.some(d => d.lane === route.lane);
 }
 
+function transferThreshold(state, market) {
+  const normal = state.nodes[market].reputation <= 60 ? 3 : 5;
+  const wary = (state.tidewayLoads ?? []).slice(-3).filter(day => day.missed.some(id => id !== market)).length >= 2;
+  return { normal, wary, required: normal + (wary ? 3 : 0) };
+}
+
+function transferablePallets(route) {
+  if (route.closed || route.delivered !== route.booked) return 0;
+  return Math.min(6, Math.max(0, route.player - route.trial - 3));
+}
+
+// Remaining short-service days if the current terms and route eligibility persist.
+export function daysUntilTransfer(state, route) {
+  const misses = state.nodes[route.market]?.tideway?.[route.cargo]?.misses;
+  if (state.day < RIVAL_DAY || !misses || !transferablePallets(route)) return null;
+  return Math.max(0, transferThreshold(state, route.market).required - misses);
+}
+
 export function reviewShares(state, name) {
   for (const r of state.report.rival?.routes ?? []) {
     const { market, cargo, player } = r;
@@ -152,18 +170,16 @@ export function reviewShares(state, name) {
     account.misses = fill < player * 0.75 ? account.misses + 1 : 0;
     account.full = fill >= player && r.trial ? account.full + 1 : 0;
     account.opening = Boolean(account.full && (account.opening || r.delivered < r.booked));
-    const wary = state.tidewayLoads.slice(-3).filter(day => day.missed.some(id => id !== market)).length >= 2;
-    const normal = state.nodes[market].reputation <= 60 ? 3 : 5;
-    const loseAfter = normal + (wary ? 3 : 0);
+    const { normal, wary, required: loseAfter } = transferThreshold(state, market);
     r.wary = wary;
-    if (wary && account.misses === normal && !r.closed && r.delivered === r.booked && player - r.trial > 3) {
+    if (wary && account.misses === normal && transferablePallets(r)) {
       state.report.events.push({ day: state.day, type: 'contract', nodeId: market, title: name(market) + ' defers a transfer',
         detail: `Tideway missed other markets on at least two of three days. The customer now requires ${loseAfter} short ${cargo} days to transfer freight.` });
     }
     const winAfter = account.opening ? 3 : 5;
     let change = 0, why;
     if (account.misses >= loseAfter && !r.closed && r.delivered === r.booked) {
-      change = Math.min(6, Math.max(0, player - r.trial - 3));
+      change = transferablePallets(r);
       why = `${account.misses} short days`;
     } else if (account.full >= winAfter) {
       change = -Math.min(6, account.allotment);

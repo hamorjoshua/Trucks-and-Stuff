@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { advanceDay, forecastWeek, buyTruck, newGame, signFairhaven, openSite, moveTruck, roster, forecastDay, catchUp, OFFLINE_LIMIT } from '../src/sim.js';
 import { overhaulTruck, wearKm } from '../src/upkeep.js';
 
+import { daysUntilTransfer } from '../src/rival.js';
+
 function until(state, day) {
   while (state.day < day) state = advanceDay(state);
   return state;
@@ -41,6 +43,32 @@ test('otherwise identical missed shipments transfer later when Tideway has misse
   const wary = run(['lakeside']);
   assert.equal(wary.nodes.northmarket.tideway.food.allotment, 0);
   assert.ok(wary.report.events.some(e => e.title.includes('defers')));
+});
+
+test('transfer countdown reaches the day the customer shifts freight', () => {
+  for (const [reputation, wary, remaining] of [[40, false, 2], [90, false, 4], [40, true, 5]]) {
+    let state = until(newGame(0), 18);
+    for (const truck of roster(state, 'crossroads-northmarket-food')) {
+      state = moveTruck(state, truck.id, 'idle');
+    }
+    state.nodes.northmarket.reputation = reputation;
+    Object.assign(state.nodes.northmarket.tideway.food, { misses: 1, allotment: 0 });
+    state.tidewayLoads = wary ? [1, 2].map(() => ({carried: 0, base: 24, missed: ['lakeside']})) : [];
+    state.disruptions = wary ? [{kind: 'bridge', start: state.day, end: state.day + remaining}] : [];
+    if (wary) state.nodes.lakeside.tideway.food.allotment = 6;
+    const route = () => state.report.rival.routes.find(r => r.market === 'northmarket' && r.cargo === 'food');
+    const snapshot = structuredClone(state);
+    const days = daysUntilTransfer(state, route());
+    assert.equal(days, remaining);
+    assert.deepEqual(state, snapshot);
+    assert.equal(daysUntilTransfer(state, { ...route(), closed: true }), null);
+    const expected = state.day + days;
+    while (state.day < expected) {
+      assert.equal(daysUntilTransfer(state, route()), expected - state.day);
+      state = advanceDay(state, { projectedWeather: 'clear', announce: false });
+      assert.equal(route().change, state.day === expected ? 6 : 0);
+    }
+  }
 });
 
 test('workshop timing reverses the seven-day cash result for the same working truck', () => {
