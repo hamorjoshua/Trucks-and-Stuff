@@ -56,6 +56,9 @@ try {
       for (const el of document.querySelectorAll("button, a")) {
         if (el.offsetWidth < 44 || el.offsetHeight < 44) issues.push(el.textContent);
       }
+      const press = document.querySelector('[data-action="accept"]');
+      if (!press || !getComputedStyle(press).backgroundImage.includes("/press.webp"))
+        issues.push("Contract press is missing its painted face");
       const labels = [...document.querySelectorAll(".pin, .freight-tag")];
       for (const [i, el] of labels.entries()) {
         const a = el.getBoundingClientRect();

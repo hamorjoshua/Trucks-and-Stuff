@@ -1920,7 +1920,7 @@
 .office .receipt { rotate: -.9deg; }
 .office .binder { rotate: -.6deg; }
 .office .folders span, .office .inks li, .office .folder,
-.office .motion-link, .motion-desk button:not(.speed-box button) {
+.office .motion-link, .motion-desk button:where(:not(.speed-box button)) {
   background: var(--strip) center / 100% 100% no-repeat;
   border: 0;
   color: #342919;
