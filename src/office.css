@@ -1769,12 +1769,6 @@
   font: 700 15px var(--type);
   cursor: pointer;
 }
-.office .speed-box button[aria-pressed="true"]::before {
-  content: "";
-  position: absolute;
-  inset: 1px 0 15px;
-  background: url("../public/office/lever.webp") center / contain no-repeat;
-}
 .office :is(button,a):focus-visible { outline: 3px solid #c34c21; outline-offset: 2px; }
 .office .tape, .office .sheet, .office .bill, .office .receipt,
 .office .clipboard, .office .ledger, .office .letter, .office .samples,
@@ -1996,18 +1990,6 @@
   .office .keytag .service { grid-template-columns: 1fr; }
 }
 .office .speed-box { position: relative; }
-.office .speed-box:not(:has([aria-pressed="true"]))::after {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-  top: 12%;
-  left: 13%;
-  width: 15%;
-  height: 47%;
-  opacity: .8;
-  background: url("../public/office/lever.webp") center / contain no-repeat;
-  transform: rotate(-62deg);
-}
 .motion-desk button:is([data-action="day"], [data-action="assign"], [data-action="overhaul"], [data-action="quarry"]) {
   color: #fff3d1;
   background: url("../public/office/meter.webp") center / 100% 100% no-repeat;
@@ -2114,28 +2096,6 @@
 .office .sticker b, .office .sticker span { white-space: nowrap; }
 .office .sticker b .ink-mark { width: 13px; height: 13px; }
 .office .sticker-samples { gap: 4px; }
-.office .notch {
-  display: block;
-  padding: 2px 4px;
-  font: 700 16px/1 var(--type);
-}
-.office .speed-box button[aria-pressed="true"] .notch {
-  color: #282817;
-  background: url("../public/office/service-stock.webp") center / 100% 100%;
-  text-decoration: underline 2px;
-  text-underline-offset: 1px;
-}
-.office .stop-window {
-  position: absolute;
-  top: 39%;
-  left: 50%;
-  translate: -50% -50%;
-  color: #f3d298;
-  background: #30291e;
-  font: 700 13px/1.15 var(--type);
-  text-transform: uppercase;
-  pointer-events: none;
-}
 
 /* A narrow attention slip catches the ticket. The tray and clipboard sit
    across each other's corners, with the letter tucked under the board. */
@@ -2188,14 +2148,6 @@
 .office .speed-box button, .motion-desk .speed-box button[aria-pressed="true"] {
   height: 78%; padding-bottom: 6px; width: 32%;
 }
-.office .speed-box button[aria-pressed="true"]::before {
-  inset: -4% 12% 35%; background-position: center bottom;
-}
-.office .speed-box button[aria-pressed="true"] .notch {
-  background: none; color: #ffe6a1; text-shadow: 0 0 3px #c39653;
-}
-.office .speed-box:not(:has([aria-pressed="true"]))::after { top: 19%; left: 12%; height: 38%; }
-.office .stop-window { top: 37%; font-size: 13px; }
 
 .office .ink-mark { mask: none; }
 .office .board, .office:not(.motion-desk) .board, .motion-desk .board {
@@ -2365,3 +2317,68 @@
   .office .binder .manual-page p { font-size: 13.5px; line-height: 1.22; }
   .office .binder-leaf h2 { font-size: 16px; }
 }
+
+/* The plaster field ends at the timber seam. Each object stays in its plane. */
+.office .wall {
+  background: linear-gradient(#d6cdb9dc,#d6cdb9dc),url("../public/office/bond-grain.png") 0 0/64px;
+  border-bottom: 5px solid #544b39;
+}
+.office .wall-inner { display: grid; padding-bottom: 12px; }
+.office .wall h1 { background: url("../public/office/title-sign.webp") center/100% 100% no-repeat; }
+.office .manual-latch { height: 51px; padding: 14px 0 0; rotate: 0deg; }
+.office .timeclock { aspect-ratio: 456/354; }
+.office .timeclock .slot { left: 52%; width: 34%; top: 0; height: 40%; }
+.office .timeclock .card { padding: 3px 0 0; }
+.office .timeclock .card strong { font-size: 19px; }
+.office .speed-box {
+  width: min(100%,160px); aspect-ratio: 480/288; padding: 0; align-items: stretch;
+}
+.office .speed-box button, .motion-desk .speed-box button[aria-pressed=true] {
+  z-index: 1; width: 33.33%; height: 100%; padding: 0; box-shadow: none; background: transparent;
+}
+.office .selector-knob {
+  position: absolute; width: 29.167%; aspect-ratio: 1; left: 50%; top: 62.15%;
+  translate: -50% -50%;
+  background: url("../public/office/knob.webp") center/contain no-repeat;
+  transition: rotate 160ms ease-out;
+}
+.office [data-rate="1"] .selector-knob { rotate: -65deg; }
+.office [data-rate="4"] .selector-knob { rotate: 0deg; }
+.office [data-rate="10"] .selector-knob { rotate: 65deg; }
+@media (prefers-reduced-motion: reduce) { .office .selector-knob { transition: none; } }
+.office .wire-hook {
+  width: 4px; height: 4px; transform: translate(-50%,-50%); border-radius: 50%;
+  background: radial-gradient(at 35% 30%,#dacbaa,#84765c 58%,#413b2e);
+}
+.office .eyelet .ring { left: -19px; top: -2px; width: 26px; height: 19px; rotate: -30deg; transform-origin: right center; }
+.office .eyelet .key { aspect-ratio: 180/320; left: -14px; top: calc(21px - var(--key-length)*.12); rotate: 0deg; }
+.office .flatbed .key { aspect-ratio: 180/320; top: calc(21px - var(--key-length)*.12); }
+.office .odometer small { margin-left: .32em; }
+.office .orders { margin-bottom: 8px; }
+.office .keytag > .ink-mark use { filter: none; }
+.office .board .keytag { padding-left: 50px; }
+.office .board .flatbed,.office .board .refrigerated { padding-left: 48px; }
+.office .board .keytag .sticker { justify-self: start; }
+.office .sticker { background-size: 100% 100%; }
+@media (max-width:365px) {
+  .office .keytag > .ink-mark { right: 12px; width: 26px; height: 23px; top: 9px; }
+}
+.motion-desk .day-control { display: flex; align-items: center; gap: 12px; justify-self: end; }
+.motion-desk .day-control span { background: #e9ddbb; color: #30291f; padding: 4px 7px; font: 700 14px var(--type); }
+.office .binder { aspect-ratio: 600/540; background-size: 100% 100%; }
+.office .binder-leaf {
+  inset: 5% 3.5%; padding: 10px 8px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+  align-content: start; column-gap: 48px; overflow: visible;
+  background: linear-gradient(to right, transparent 49%,#9e998b 49.7%,#eee9d9 50.6%,transparent 51%),
+    url("../public/office/bond-grain.png") 0 0/64px;
+  mask-image: radial-gradient(circle at 44.8% 17.2%, transparent 2px, black 3px),
+    radial-gradient(circle at 44.8% 49.2%, transparent 2px, black 3px),
+    radial-gradient(circle at 44.8% 82.1%, transparent 2px, black 3px),
+    radial-gradient(circle at 55% 17.2%, transparent 2px, black 3px),
+    radial-gradient(circle at 55% 49.2%, transparent 2px, black 3px),
+    radial-gradient(circle at 55% 82.1%, transparent 2px, black 3px);
+  mask-composite: intersect;
+}
+.office .binder::after { background-size: 100% 100%; }
+.office .binder .manual-page { display: block; }
+.office .board h2, .office .keytag p { color: #080a07; }

@@ -2,9 +2,9 @@
 // drilling coordinates. A tag rotates about its eyelet when the game swings it.
 const pitch = 24;
 const fobs = [
-  { width: 303, ratio: 884/366, eye: [.094,.511], column: 0, row: 3, angle: -.8 },
-  { width: 270, ratio: 1210/330, eye: [.07,.516], column: 1, row: 9, angle: 1.1 },
-  { width: 273, ratio: 1212/302, eye: [.077,.518], column: 0, row: 14, angle: -1.5 },
+  { width: 303, ratio: 884/366, eye: [.094,.511], column: 2, row: 3, angle: -.8 },
+  { width: 270, ratio: 1210/330, eye: [.07,.516], column: 3, row: 9, angle: 1.1 },
+  { width: 273, ratio: 1212/302, eye: [.077,.518], column: 2, row: 14, angle: -1.5 },
 ];
 
 class PegField extends HTMLElement {
@@ -36,7 +36,7 @@ class PegField extends HTMLElement {
       const fob = fobs[i];
       const rootX = pitch * (fob.column + .5);
       const rootY = pitch * (fob.row + .5);
-      const eyeX = rootX + 30, eyeY = rootY + 2;
+      const eyeX = rootX, eyeY = rootY;
       const w = Math.min(fob.width, (width-eyeX-7)/(1-fob.eye[0]));
       const h = w/fob.ratio;
       Object.assign(tag.style, {

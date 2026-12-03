@@ -9,12 +9,12 @@ The 390 px specimen uses about 1.45 CSS px per millimetre of tabletop. These are
 | Ignition key | 60–67 mm long | 32% of its tag, 86–97 px |
 | Brass eyelet | 9.7 mm diameter | 14 px |
 | Split ring | 15 mm diameter | 21–23 px |
-| Wire hook | 23 mm reach | 32 px painted length |
+| End of mounting peg | 2.8 mm diameter | 4 px |
 | Contract hand stamp | 62 × 66 mm | 90 × 96 px |
 | Clock case | 105 × 81 mm | 152 × 118 px |
-| Speed box | 125 × 70 mm | 182 × 102 px |
-| Ring binder | 241 × 178 mm | 349 × 257 px |
+| Speed box | 110 × 66 mm | 160 × 96 px |
+| Ring binder | 241 × 217 mm | 349 × 314 px |
 | Continuous order sheet | 210 mm across | about 308 px across inside the tray |
-| Bond leaf | 170 × 160 mm, trimmed | about 248 × 231 px inside the binder |
+| Bond leaf | two leaves about 110 mm wide | two leaves about 160 px wide |
 
-The tag eyelets are smaller than either key head. Three hook roots sit on 24 px grid intersections. The graphic tip of each hook meets its eyelet; each tag pivots there. The binder is over twice as wide as the clock. Responsive layouts reserve a safe margin and uniformly reduce rigid pieces when the desk narrows. Text and tap targets retain their own sizes.
+The tag eyelets are smaller than either key head. Three hook roots sit on 24 px grid intersections. The circular end of each peg shares its center with the eyelet; each tag pivots there. The binder is over twice as wide as the clock. Responsive layouts reserve a safe margin and uniformly reduce rigid pieces when the desk narrows. Text and tap targets retain their own sizes.

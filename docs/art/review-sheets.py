@@ -8,13 +8,18 @@ review = root / "docs/ui/office"
 art = root / "public/office"
 assemblies = [
     ("Clock and moving card", "clock", ["clock","time-card","slot-lip"]),
-    ("Speed lever", "speed", ["speed-box","lever"]),
-    ("Board and fleet keys", "board", ["tag-standard","tag-flatbed","tag-reefer","wire","grommet","split-ring","ignition-nickel","ignition-brass"]),
+    ("Rotary selector", "speed", ["speed-box","knob"]),
+    ("Board and fleet keys", "board", ["tag-standard","tag-flatbed","tag-reefer","grommet","split-ring","ignition-nickel","ignition-brass"]),
     ("Service stickers", "stickers", ["service-stock","wear-stock","risk-stock"]),
     ("IN tray and carbon form", "order-form", ["in-tray","tray-lip","carbon-blue","press"]),
     ("Clipboard and filed copy", "clipboard", ["clipboard-stock","spring-clip","carbon-pink"]),
     ("Manual and bond leaf", "binder", ["binder","bond","binder-rings"]),
     ("Tally strip", "tally", ["till-strip"]),
+    ("Hanging manual", "rules", ["rules-spine"]),
+    ("Eyelet and split ring", "hook-eyelet", ["grommet","split-ring"]),
+    ("Key and ring", "key-ring", ["ignition-nickel","split-ring"]),
+    ("Mileage counter", "odometer", ["meter"]),
+    ("Stamp block and grip", "stamp", ["press"]),
 ]
 font = ImageFont.truetype("DejaVuSans.ttf",23)
 small = ImageFont.truetype("DejaVuSans.ttf",17)
@@ -27,7 +32,7 @@ for i,(label,name,parts) in enumerate(assemblies):
     y = 84+i*244
     draw.line((20,y,1060,y),fill="#a39d8d")
     draw.text((20,y+6),label,font=small,fill="#262b25")
-    shot = Image.open(review/f"round5-{name}-3x.png").convert("RGB")
+    shot = Image.open(review/f"round6-{name}-3x.png").convert("RGB")
     shot.thumbnail((516,203),Image.Resampling.LANCZOS)
     sheet.paste(shot,(20,y+33))
     columns = min(4,len(parts))
@@ -40,4 +45,4 @@ for i,(label,name,parts) in enumerate(assemblies):
         im=im.crop(im.getbbox())
         im.thumbnail((boxW-8,boxH-9),Image.Resampling.LANCZOS)
         sheet.paste(im,(x+(boxW-im.width)//2,top+(boxH-im.height)//2),im)
-sheet.save(review/"round5-assemblies.webp",quality=92,method=6)
+sheet.save(review/"round6-assemblies.webp",quality=92,method=6)

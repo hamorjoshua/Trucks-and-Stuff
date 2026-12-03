@@ -122,16 +122,16 @@ export function drums(el, value, previous, minDigits = 1, money = false) {
 
 export const gestures = {
   punch: (t) =>
-    `translateY(${Math.sin(Math.PI * t) * 8}px) rotateX(${Math.sin(2 * Math.PI * t) * 30}deg)`,
+    `translateY(${Math.sin(Math.PI * t) * 8}px)`,
   stamp: (t) =>
-    `translateY(${-16 * (1 - t) ** 3}px) scale(${1 + 0.38 * (1 - t) ** 3 - 0.09 * Math.sin(Math.PI * t)} ) rotate(-3deg)`,
+    `translateY(${-16 * (1 - t) ** 3}px) rotate(-3deg)`,
   slip: (t) =>
     `translate(${-18 * (1 - t) ** 2}px,${-10 * (1 - t) ** 2}px) rotate(${-4 * (1 - t)}deg)`,
   jolt: (t) =>
     `translateX(${Math.sin(t * 6 * Math.PI) * (1 - t) * 10}px) rotate(${(1 - t) * -9}deg)`,
   swing: (t) => `rotate(${Math.sin(t * 3 * Math.PI) * (1 - t) * 8}deg)`,
   peel: (t) =>
-    `rotateY(${(1 - t) ** 2 * 65}deg) scale(${1 - 0.07 * Math.sin(Math.PI * t)})`,
+    `translateY(${-4 * (1 - t) ** 2}px) rotate(${2 * (1 - t)}deg)`,
   pin: (t) =>
-    `translateY(${-24 * (1 - t) ** 2}px) scale(${1 + 0.15 * (1 - t)})`,
+    `translateY(${-24 * (1 - t) ** 2}px)`,
 };

@@ -16,6 +16,14 @@ export function clock(day) {
 }
 
 export function speedBox(speed) {
-  return `<div class="speed-box" role="group" aria-label="Simulation speed">${[1,4,10].map(rate =>
-    `<button type="button" data-action="speed-${rate}" aria-pressed="${rate === speed}" aria-label="${rate} times speed"><span class="notch">${rate}×</span></button>`).join("")}${speed ? "" : '<span class="stop-window">Stop</span>'}</div>`;
+  return `<div class="speed-box" role="group" aria-label="Simulation speed" data-rate="${speed}">
+    <i class="selector-knob" aria-hidden="true"></i>
+    ${[1,4,10].map(rate => `<button type="button" data-action="speed-${rate}" aria-pressed="${rate === speed}" aria-label="${rate} times speed"></button>`).join("")}
+  </div>`;
+}
+
+export function pointSelector(box, rate) {
+  box.dataset.rate = rate;
+  for (const button of box.querySelectorAll("button"))
+    button.setAttribute("aria-pressed", Number(button.dataset.action.slice(6)) === rate);
 }

@@ -1,4 +1,9 @@
-"""Prepare office cutouts. Requires Pillow, NumPy and SciPy."""
+"""Prepare source cutouts and desk stock (Pillow, NumPy, SciPy).
+
+Desk stock brief: orthographic, directly overhead plan view, no perspective.
+Sample unprinted paper and cloth at constant density for planar texturing.
+Follow with orthographic.py for the final wall and desk assemblies.
+"""
 from pathlib import Path
 from random import Random
 

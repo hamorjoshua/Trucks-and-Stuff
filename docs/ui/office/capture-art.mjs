@@ -25,9 +25,9 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
   )
     throw new Error("The specimen exceeds its 390 px viewport");
-  await page.screenshot({ path: join(dir, "round5-390-3x.png") });
+  await page.screenshot({ path: join(dir, "round6-390-3x.png") });
   await page.screenshot({
-    path: join(dir, "round5-full-3x.png"),
+    path: join(dir, "round6-full-3x.png"),
     fullPage: true,
   });
 
@@ -43,7 +43,7 @@ try {
       return { x, y, width: Math.min(innerWidth, box.right + pad) - x,
         height: Math.min(innerHeight, box.bottom + pad + extra) - y };
     }, [padding, below]);
-    await page.screenshot({ path: join(dir, "round5-" + name + "-3x.png"), clip });
+    await page.screenshot({ path: join(dir, "round6-" + name + "-3x.png"), clip });
   }
   for (const args of [
     [".wall","header"], [".timeclock","clock"], [".speed-box","speed"],
@@ -56,6 +56,18 @@ try {
     [".map-face","markers"], [".letter","site-letter"], [".memo","tideway"],
     [".ledger","accounts"], [".folders","folders"], [".samples","ink-samples"],
   ]) await detail(...args);
+  for (const rate of [1,4,10]) {
+    await page.locator(`[data-action="speed-${rate}"]`).click();
+    await page.waitForTimeout(200);
+    await detail(".speed-box","speed-"+rate);
+  }
+  await detail(".keytag .eyelet","hook-eyelet",24);
+  await detail(".keytag .key","key-ring",24);
+  await detail(".service .sticker","sound-sticker");
+  await page.evaluate(() => scrollTo(0,0));
+  const seam = await page.locator(".wall").boundingBox();
+  await page.screenshot({path: join(dir,"round6-boundary-3x.png"),
+    clip: {x:0,y:seam.y+seam.height-32,width:390,height:64}});
   async function checkPhone() {
     for (const width of [360, 430, 390]) {
       await page.setViewportSize({ width, height: 844 });
@@ -148,6 +160,7 @@ try {
   }
   await frames(12);
   for (const [action, hold] of [
+    ["speed-1", 6], ["speed-4", 6], ["speed-10", 6], ["speed-10", 6],
     ["assign", 18],
     ["accept", 20],
     ["day", 22],
@@ -239,7 +252,7 @@ try {
     "64k",
     "-movflags",
     "+faststart",
-    join(dir, "round5-motion.mp4"),
+    join(dir, "round6-motion.mp4"),
   ]);
   execFileSync("python", [join(dir, "../../art/review-sheets.py")]);
 } finally {

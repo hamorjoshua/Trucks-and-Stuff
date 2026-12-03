@@ -1,4 +1,6 @@
-"""Tileable desk materials and distressed ink. Run with Python 3 and Pillow."""
+"""Desk materials: orthographic, directly overhead plan view, no perspective.
+Light from top left. Run with Python 3 and Pillow before orthographic.py.
+"""
 from pathlib import Path
 from random import Random
 from PIL import Image, ImageDraw

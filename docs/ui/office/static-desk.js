@@ -1,7 +1,8 @@
 import "./survey.js";
+import { play, setSound } from "./sound.js";
 import { fitForms } from "./office-assembly.js";
 import { gestures } from "../../../src/office-motion.js";
-import { clock, speedBox, mark } from "./desk-parts.js";
+import { clock, speedBox, pointSelector, mark } from "./desk-parts.js";
 
 document.querySelector("office-clock").outerHTML = clock(2);
 document.querySelector("office-speed").outerHTML = speedBox(1);
@@ -17,7 +18,8 @@ document.addEventListener("click", event => {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
   if (button.dataset.action.startsWith("speed-")) {
-    location.href = "motion.html?speed=" + button.dataset.action.slice(6);
+    pointSelector(button.parentElement, Number(button.dataset.action.slice(6)));
+    setSound(true).then(() => play("click")).catch(() => {});
   } else if (button.dataset.action === "accept") {
     const stamp = document.createElement("strong");
     stamp.className = "stamp good";
