@@ -175,10 +175,8 @@ function trialBids(market, forecast) {
   }).join('');
 }
 
-function rivalDispatch(report, market) {
-  const rival = report?.rival;
+function rivalDispatch(rival, routes = rival?.routes) {
   if (!rival) return '';
-  const routes = rival.routes.filter(r => market ? r.market === market : r.booked);
   const trend = rival.trend ?? 0;
   return `<details class="week-detail" data-key="tideway"><summary>Tideway · ${rival.used}/${rival.capacity} spaces used · base ${rival.base ?? 24} (${trend > 0 ? '+' : ''}${trend} over five days)</summary>
     ${routes.map(r => `<p>${laneName(r.lane)} · your order ${r.player}${r.trial ? ` including ${r.trial} trial pallets` : ''} · Tideway delivered ${r.delivered}/${r.booked}${r.reason ? ' · ' + r.reason : ''}${r.wary ? ' · customer wary of misses elsewhere' : ''}${r.change ? ' · ' + Math.abs(r.change) + ' daily pallets shift to ' + (r.change > 0 ? 'Tideway' : 'you') + ' tomorrow' : ''}.</p>`).join('')}
@@ -238,7 +236,7 @@ function freightBoard(lane, forecast) {
         `<span class="lane-row-icon">${truckBadges(item)}</span><span class="lane-row-route"><strong>${NODE_NAMES[item.from].name} ${icon('arrow-right')} ${NODE_NAMES[item.to].name}</strong><small>${CARGOS[item.cargo].name} · ${item.km} km</small></span><span>${laneResult(item.id, latest)}</span><span>${plural(state.lanes[item.id].trucks, 'truck')}</span>`,
         `lane-row${lane.id === item.id ? ' selected' : ''}`, `data-value="${item.id}" aria-pressed="${lane.id === item.id}"`);
     }).join('')}</div>`}
-    ${rivalDispatch(state.report)}
+    ${rivalDispatch(state.report.rival)}
     <div class="selected-lane">
       <div class="lane-direction">${icon('route')} <strong>${NODE_NAMES[lane.from].name}</strong> ${icon('arrow-right')} <strong>${NODE_NAMES[lane.to].name}</strong></div>
       <div class="selected-lane-meta">${icon(CARGOS[lane.cargo].icon)} ${CARGOS[lane.cargo].name} <span>·</span> ${lane.km} km</div>
@@ -300,7 +298,7 @@ function truckPicker(lane, weather) {
     }).join('')}</select>${preview}</div>`;
 }
 
-function priorityOutlook(lane, current) {
+function priorityControls(lane, current) {
   const candidate = setPriority(state, lane.id);
   const proposed = forecastDay(candidate);
   let changed = false;
@@ -320,14 +318,21 @@ function priorityOutlook(lane, current) {
   const beamRows = Object.keys(current.beams).filter(id => current.beams[id].ordered).map(id =>
     row(NODE_NAMES[id].name + ' beams', current.beams[id].delivered, proposed.beams[id].delivered));
   const profitRow = row('Operating profit', current.profit, proposed.profit, dollars);
-  if (!changed) return '<p>Tomorrow · No change with this priority.</p>';
   const firstLane = LANE_NAMES[state.priority];
-  return `<div class="priority-outlook">
+  const outlook = `<div class="priority-outlook">
     <table><caption>Tomorrow</caption>
       <thead><tr><th scope="col">Outcome</th><th scope="col">Current</th><th scope="col">${candidate.priority ? 'With this lane prioritized' : 'Priority cleared'}</th></tr></thead>
       <tbody>${markets.join('')}${beamRows.join('')}${profitRow}${orders.join('')}</tbody>
     </table>
     ${firstLane && firstLane.id !== lane.id ? `<p>${escape(laneDescription(firstLane))} currently goes first.</p>` : ''}
+  </div>`;
+  const active = state.priority === lane.id;
+  const disabled = !active && !changed;
+  const label = active ? 'Clear lane priority' : disabled ? 'No change with this priority' : 'Prioritize this lane';
+  const preview = changed ? outlook : active ? '<p>Tomorrow · No change if cleared.</p>' : '';
+  return `${preview}<div class="dispatch-actions">
+    ${control('priority', label, icon(active ? 'check' : 'route') + ' ' + label,
+      active ? 'primary-button chosen' : 'primary-button', `data-value="${lane.id}" aria-pressed="${active}" ${disabled ? 'disabled' : ''}`)}
   </div>`;
 }
 
@@ -339,7 +344,6 @@ function dispatchPanel(lane, forecast) {
   const allocated = state.lanes[lane.id].trucks;
   const beam = lane.cargo === 'beams';
   const risk = beam ? forecast.beams[lane.to].ordered - nextLane.quantity : shortageAt(forecast, lane.to, lane.cargo);
-  const priority = state.priority === lane.id;
   const market = destination.kind === 'market';
   const requested = beam ? forecast.beams[lane.to].ordered : (forecast.demand ?? {})[lane.to]?.[lane.cargo] ?? state.nodes[lane.to].demand[lane.cargo];
   const target = market ? requested : Math.min(nextLane.stock, nextLane.remaining);
@@ -372,18 +376,14 @@ function dispatchPanel(lane, forecast) {
         <progress max="${target || 1}" value="${covered}"></progress></label>
       ${stoppedBy ? `<p>${stoppedBy}</p>` : ''}
       ${market ? `<p class="customer-confidence" >Customer confidence <strong>${count(state.nodes[lane.to].reputation)}/100</strong> ${meter(state.nodes[lane.to].reputation,100,[60,70,80],'Customer confidence')} ${marketWarning(state.nodes[lane.to], state.day)}${state.nodes[lane.to].orderTier ? ` · Regional order adds ${3 * state.nodes[lane.to].orderTier} daily pallets per ordered cargo.` : ''}</p>` : ''}
-      ${market && marketSplit(lane.to) ? `<p>${marketSplit(lane.to)} · trend over recent operating days</p>${rivalDispatch(state.report, lane.to)}${trialBids(lane.to, forecast)}` : ''}
+      ${market && marketSplit(lane.to) ? `<p>${marketSplit(lane.to)} · trend over recent operating days</p>${trialBids(lane.to, forecast)}` : ''}
       <div class="assignment"><div><h3>Trucks assigned</h3>${allocated ? `<small class="wear-key">${wearKey}</small>` : ''}<p>${idleText}</p></div>${truckPicker(lane, forecast.weather)}</div>
       ${whatIf ? `<section class="dispatch-forecast" aria-label="Tomorrow">
         <div class="forecast-heading">${icon('chart-no-axes-combined')} <h3>Tomorrow</h3></div>
         ${addedQuantity ? `<p>Assigning another truck would move ${plural(addedQuantity, 'additional ' + cargoUnit(lane))}${profitImpact ? ` and change projected profit by ${deltaCash(profitImpact)}` : ''}.</p>`
           : '<p>Another truck would not increase shipments on this lane tomorrow.</p>'}
       </section>` : ''}
-      ${state.nodes.fairhaven && lane.from === 'cedar' ? control('tab', 'Review Cedar loading and service policy', 'Review Cedar pickup order', 'text-button', 'data-value="fleet"') : `
-      ${priorityOutlook(lane, forecast)}
-      <div class="dispatch-actions">${control('priority', priority ? 'Clear lane priority' : 'Prioritize lane',
-        `${icon(priority ? 'check' : 'route')} ${priority ? 'Clear lane priority' : 'Prioritize this lane'}`,
-        priority ? 'primary-button chosen' : 'primary-button', `data-value="${lane.id}" aria-pressed="${priority}"`)}</div>`}
+      ${state.nodes.fairhaven && lane.from === 'cedar' ? control('tab', 'Review Cedar loading and service policy', 'Review Cedar pickup order', 'text-button', 'data-value="fleet"') : priorityControls(lane, forecast)}
       ${routes.length ? `<div class="dispatch-lanes"><h3>Other lanes to ${destination.name}</h3>${routes.map((item) =>
         control('lane', laneDescription(item),
           `${icon(CARGOS[item.cargo].icon)} <span>${NODE_NAMES[item.from].name} <small>${CARGOS[item.cargo].name}</small></span> <span class="lane-count">${state.lanes[item.id].trucks} ${icon('truck')}</span> ${icon('chevron-right')}`,
@@ -846,7 +846,7 @@ function contractsPanel() {
     <section class="panel">${cardHeader('Construction spot orders','beam','','','beams')}<div class="fleet-body">
       ${['northmarket', 'lakeside'].map(id => control('review-lane', '', icon('beam') + ' ' + NODE_NAMES[id].name + ' · ' + forecast.beams[id].confidence + ' confidence · ' + forecast.beams[id].recentMaterials + ' materials in 3 days · ' + plural(forecast.beams[id].ordered, 'beam') + ' tomorrow', 'text-button', `data-value="steelworks-${id}"`)).join(' ')}
     </div></section>
-    ${state.day >= RIVAL_DAY ? `<section class="panel fleet-body">${cardHeader('Tideway bids','route','','','tideway')}${Object.entries(state.nodes).filter(([,n]) => n.tideway).map(([id,n]) => `<p>${NODE_NAMES[id].name} · ${marketSplit(id)} ${marketWarning(n,state.day)}</p>`).join('')}${rivalDispatch(forecast)}</section>` : ''}
+    ${state.day >= RIVAL_DAY ? `<section class="panel fleet-body">${cardHeader('Tideway bids','route','','','tideway')}${Object.entries(state.nodes).filter(([,n]) => n.tideway).map(([id,n]) => `<p>${NODE_NAMES[id].name} · ${marketSplit(id)} ${marketWarning(n,state.day)}</p>`).join('')}${rivalDispatch(forecast.rival, forecast.rival?.routes.filter(route => route.booked))}</section>` : ''}
     ${reliefOffer(forecast)}
 
 
@@ -892,9 +892,18 @@ function attention(forecast) {
   }
   for (const offer of state.offers.filter(o => o.expiresDay <= state.day + 1))
     add(offer.expiresDay, NODE_NAMES[offer.nodeId].name + ' offer · ' + expiry(offer.expiresDay).toLowerCase(), 'tab', 'contracts', 'contract-offers-title');
+  const marketLanes = new Map();
   for (const lane of activeLanes(state)) {
-    const short = lane.cargo === 'beams' ? forecast.beams[lane.to].ordered - forecast.lanes[lane.id].quantity : shortageAt(forecast, lane.to, lane.cargo);
-    if (short > 0) add(state.day + 1, laneDescription(lane) + ' · ' + plural(short, cargoUnit(lane)) + ' short tomorrow', 'review-lane', lane.id, 'dispatch-title');
+    if (NODE_NAMES[lane.to].kind !== 'market') continue;
+    const key = lane.to + '/' + lane.cargo;
+    const best = marketLanes.get(key);
+    if (!best || state.lanes[lane.id].trucks > state.lanes[best.id].trucks) marketLanes.set(key, lane);
+  }
+  for (const lane of marketLanes.values()) {
+    const short = shortageAt(forecast, lane.to, lane.cargo);
+    if (!short) continue;
+    const unit = lane.cargo === 'beams' ? 'beam' : lane.cargo + ' pallet';
+    add(state.day + 1, `${NODE_NAMES[lane.to].name} · ${plural(short, unit)} short tomorrow`, 'review-lane', lane.id, 'dispatch-title');
   }
   if (forecast.shop.length) add(state.day + 1, 'Tomorrow · ' + shopText(forecast.shop), 'tab', 'fleet', 'service-lane');
   for (const route of state.report.rival?.routes ?? []) {

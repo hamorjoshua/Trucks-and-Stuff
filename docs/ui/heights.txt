@@ -9,6 +9,6 @@ day-30-tended           3238     4960     1021     8208
 
 After follow-up
 Save                   Network   Fleet   Contracts   Logbook
-day-2                   2579     2773     1261     1652
-day-30                  3893     2963      903     8108
-day-30-tended           3808     2963      903     8115
+day-2                   2541     2773     1261     1652
+day-30                  3725     2963      903     8108
+day-30-tended           3640     2963      903     8115

@@ -1,12 +1,49 @@
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-import { newGame, advanceDay, openSite } from '../../src/sim.js';
+import { newGame, advanceDay, openSite, moveTruck, forecastDay } from '../../src/sim.js';
 import { overhaulTruck, wearKm, WEAR_WARNING } from '../../src/upkeep.js';
+
+async function openSave(browser, state) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  await page.addInitScript(save => localStorage.setItem('trucks-and-stuff-v1', JSON.stringify({ ...save, speed: 0, savedAt: Date.now() })), state);
+  await page.clock.install();
+  await page.goto(process.env.UI_URL ?? 'http://localhost:3173');
+  return page;
+}
+
+async function checkSharedMarketShortage(browser) {
+  let state = newGame(0);
+  while (state.day < 21) state = advanceDay(state, { breakdownRoll: () => 1 });
+  const bypass = 'cedar-lakeside';
+  const depot = 'crossroads-lakeside-food';
+  state = moveTruck(moveTruck(state, 1, bypass), 2, bypass);
+  state.nodes.cedar.stock.food = 0;
+  state.disruptions = ['bridge', 'harvest'].map(kind => ({kind, start: 22, end: 23}));
+  assert.equal(state.lanes[bypass].trucks, 2);
+  assert.equal(state.lanes[depot].trucks, 1);
+  const gap = forecastDay(state).shortage.find(item => item.nodeId === 'lakeside' && item.cargo === 'food');
+  assert(gap?.quantity > 0);
+
+  const page = await openSave(browser, state);
+  const attention = page.locator('.attention');
+  const more = attention.locator('summary');
+  if (await more.count()) await more.click();
+  const foodAlerts = attention.locator(`button[data-value="${bypass}"], button[data-value="${depot}"]`).filter({hasText: 'short tomorrow'});
+  assert.equal(await foodAlerts.count(), 1, 'Two food lanes into Lakeside should produce one shortage entry');
+  assert.equal(await foodAlerts.textContent(), `Lakeside · ${gap.quantity} food pallets short tomorrow`);
+  assert.equal(await foodAlerts.getAttribute('data-value'), bypass);
+  await foodAlerts.click();
+  assert.equal(await page.locator('.dispatch-actions button').getAttribute('data-value'), bypass);
+  assert(await page.getByRole('button', {name: 'No change with this priority'}).isDisabled());
+  assert.equal(await page.locator('details[data-key="tideway"]').count(), 1);
+  await page.close();
+}
 
 const phase = process.argv[2] ?? 'after';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', args: ['--no-sandbox'] });
 try {
+  if (phase === 'after') await checkSharedMarketShortage(browser);
   console.log('Save                   Network   Fleet   Contracts   Logbook');
   for (const [day, tended] of [[2, false], [30, false], [30, true]]) {
     const saveName = 'day-' + day + (tended ? '-tended' : '');
@@ -27,10 +64,7 @@ try {
     }
     if (tended) assert(state.fleet.every(t => wearKm(t) <= WEAR_WARNING || t.shopJob === 'overhaul'));
     if (day === 30) assert(state.nodes.quarry && state.report.rival);
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
-    await page.addInitScript(save => localStorage.setItem('trucks-and-stuff-v1', JSON.stringify({ ...save, speed: 0, savedAt: Date.now() })), state);
-    await page.clock.install();
-    await page.goto(process.env.UI_URL ?? 'http://localhost:3173');
+    const page = await openSave(browser, state);
     const dir = new URL('./' + phase + '/' + saveName + '/', import.meta.url);
     if (phase !== 'measure') await mkdir(dir, { recursive: true });
     for (const tab of ['Network', 'Fleet', 'Contracts', 'Logbook']) {
