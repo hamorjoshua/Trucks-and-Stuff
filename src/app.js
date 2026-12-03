@@ -1,9 +1,9 @@
-import { wearKm, condition, overhaulTruck, OVERHAUL_COST } from './upkeep.js';
+import { wearKm, condition, overhaulTruck, WEAR_WARNING, WEAR_RISK, OVERHAUL_COST } from './upkeep.js';
 import '@fontsource-variable/manrope';
 import '@fontsource-variable/space-grotesk';
 import './style.css';
 import { SITES, growthProgress } from './growth.js';
-import { toggleTrial } from './rival.js';
+import { daysUntilTransfer, RIVAL_DAY, toggleTrial } from './rival.js';
 import { icon } from './icons.js';
 import {
   truckPayload, TRUCK_TYPES, STEEL_PER_BEAM, roster, truckLane, moveTruck, buyReliefFood, reliefLot, RELIEF_PRICE, DISRUPTIONS, networkNotices, seasonalChange, CEDAR_ORDER, DEFAULT_SERVICE_LANE, firstCedarPickup, forecastWeek, openSite, allLanes, allNodes, FAIRHAVEN_COST, FAIRHAVEN_DAY, FAIRHAVEN_ROUTE, activeLanes, signFairhaven,
@@ -64,8 +64,8 @@ const plural = (value, unit) => `${count(value)} ${unit}${value === 1 ? '' : 's'
 const assigned = () => state.trucks - spare();
 const spare = () => idleTrucks(state);
 
-function cardHeader(title, glyph, id = '', badge = '') {
-  return `<div class="panel-header"><div class="panel-heading"><span class="heading-icon">${icon(glyph)}</span><h2 ${id ? `id="${id}"` : ''}>${title}</h2></div>${badge}</div>`;
+function cardHeader(title, glyph, id = '', badge = '', rule = '') {
+  return `<div class="panel-header"><div class="panel-heading"><span class="heading-icon">${icon(glyph)}</span><h2 ${id ? `id="${id}"` : ''}>${title}</h2></div>${badge}${rule ? ruleLink(rule) : ''}</div>`;
 }
 
 function control(action, description, content, className = '', attrs = '') {
@@ -90,7 +90,7 @@ function header() {
         ${TABS.map(([id, name, glyph]) => control('tab', name, `${icon(glyph)}<span>${name}</span>`,
           `nav-button${tab === id ? ' active' : ''}`, `data-value="${id}" ${tab === id ? 'aria-current="page"' : ''}`)).join('')}
       </nav>
-      <div class="clock">${control('rules', 'Rules', 'Rules', 'clock-button')}
+      <div class="clock">${control('rules', 'Rules', icon('notebook-pen') + ' Rules', 'clock-button rules-control')}
         
         <div class="clock-controls" aria-label="Operating day controls">
           ${control('pause', state.speed ? 'Pause operations' : 'Resume operations', icon(state.speed ? 'pause' : 'play'), 'clock-button')}
@@ -181,7 +181,6 @@ function rivalDispatch(report, market) {
   const routes = rival.routes.filter(r => market ? r.market === market : r.booked);
   const trend = rival.trend ?? 0;
   return `<details class="week-detail" data-key="tideway"><summary>Tideway · ${rival.used}/${rival.capacity} spaces used · base ${rival.base ?? 24} (${trend > 0 ? '+' : ''}${trend} over five days)</summary>
-    ${ruleLink('tideway')}
     ${routes.map(r => `<p>${laneName(r.lane)} · your order ${r.player}${r.trial ? ` including ${r.trial} trial pallets` : ''} · Tideway delivered ${r.delivered}/${r.booked}${r.reason ? ' · ' + r.reason : ''}${r.wary ? ' · customer wary of misses elsewhere' : ''}${r.change ? ' · ' + Math.abs(r.change) + ' daily pallets shift to ' + (r.change > 0 ? 'Tideway' : 'you') + ' tomorrow' : ''}.</p>`).join('')}
     ${rival.westbank ? `<p>Westbank · ${rival.westbank.signed ? 'standing order' : 'qualifying sample'} · Tideway carried ${rival.westbank.delivered}/${rival.westbank.ordered} materials.</p>` : ''}
     ${rival.specials.map(s => `<p>${NODE_NAMES[s.market].name} · ${s.label} · ${s.size} spaces.</p>`).join('')}</details>`;
@@ -199,8 +198,7 @@ function freightBoard(lane, forecast) {
             ${control('view', 'Map view', 'Map', showMap ? 'chosen' : '', `data-value="map" aria-pressed="${showMap}"`)}
             ${control('view', 'Lane ledger view', 'Ledger', showMap ? '' : 'chosen', `data-value="ledger" aria-pressed="${!showMap}"`)}
           </div>`}
-      </div>`)}
-    ${ruleLink('weather')}
+      </div>`, 'weather')}
     ${disruptionNotices(state, state.day)}
     ${showMap ? `<div class="network-map condition-${state.weather}${state.speed ? '' : ' clock-paused'}" role="group" aria-label="Freight network map">
       <div class="map-environment">
@@ -269,8 +267,14 @@ function meter(value, max, ticks, label) {
   return `<span class="meter" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${Math.min(value,max)}"><i style="width:${Math.min(100,value/max*100)}%"></i>${ticks.map(n => `<b title="${count(n)}" style="left:${n/max*100}%"></b>`).join('')}</span>`;
 }
 
-function wearBar(t) {
-  return `<span class="wear">${meter(wearKm(t),7000,[4400,5400,7000],'Truck wear in km')} ${count(wearKm(t))} km · ${condition(t)}</span>`;
+const wearKey = 'Warning 4,400 · risk 5,400 · 7,000 km';
+
+function truckRow(truck) {
+  return `<div class="truck-row" data-truck="${truck.id}">
+    <strong>${icon(TRUCK_TYPES[truck.type].icon)} ${truckName(truck)}</strong>
+    <div class="wear">${meter(wearKm(truck), 7000, [WEAR_WARNING, WEAR_RISK, 7000], 'Truck wear in km')}
+      <span>${count(wearKm(truck))} km · ${condition(truck)}</span>
+    </div></div>`;
 }
 
 function truckPicker(lane, weather) {
@@ -287,7 +291,7 @@ function truckPicker(lane, weather) {
     preview = `<p>Tomorrow · ${rows.join('<br>')}<br>Profit ${dollars(current.profit)} → ${dollars(proposed.profit)}</p>
       ${control('move-truck', '', to === 'idle' ? 'Release truck' : 'Assign truck', 'secondary-button', `data-value="${to}" data-truck="${selected}"`)}`;
   }
-  return `<div class="truck-picker"><div>${assigned.map(t => `<span>${icon(TRUCK_TYPES[t.type].icon)} ${truckName(t)} ${wearBar(t)}</span>`).join(' ') || 'Unassigned'}</div>
+  return `<div class="truck-picker"><div>${assigned.map(truckRow).join('') || 'Unassigned'}</div>
     <select id="truck-${lane.id}" data-lane="${lane.id}" aria-label="Choose truck for ${laneDescription(lane)}">
     <option value="">Choose a truck…</option>${state.fleet.map(t => {
       const location = truckLane(state, t.id);
@@ -331,7 +335,6 @@ function dispatchPanel(lane, forecast) {
   const origin = NODE_NAMES[lane.from];
   const destination = NODE_NAMES[lane.to];
   const cargo = CARGOS[lane.cargo];
-  const priorLane = laneReport(state.report, lane.id);
   const nextLane = laneReport(forecast, lane.id);
   const allocated = state.lanes[lane.id].trucks;
   const beam = lane.cargo === 'beams';
@@ -339,6 +342,8 @@ function dispatchPanel(lane, forecast) {
   const priority = state.priority === lane.id;
   const market = destination.kind === 'market';
   const requested = beam ? forecast.beams[lane.to].ordered : (forecast.demand ?? {})[lane.to]?.[lane.cargo] ?? state.nodes[lane.to].demand[lane.cargo];
+  const target = market ? requested : Math.min(nextLane.stock, nextLane.remaining);
+  const covered = market ? Math.max(0, target - risk) : nextLane.quantity;
   const whatIf = spare() ? forecastDay(assignTrucks(state, lane.id, 1)) : null;
   const nextQuantity = nextLane?.quantity ?? 0;
   const addedQuantity = Math.max(0, (laneReport(whatIf, lane.id)?.quantity ?? 0) - nextQuantity);
@@ -358,28 +363,22 @@ function dispatchPanel(lane, forecast) {
   const routes = activeLanes(state).filter((item) => item.id !== lane.id && item.to === lane.to)
     .sort((a, b) => shortageAt(forecast, b.to, b.cargo) - shortageAt(forecast, a.to, a.cargo));
   return `<section class="panel dispatch-panel" aria-labelledby="dispatch-title">
-    ${cardHeader('Dispatch','route','dispatch-title', `<span class="chip ${risk ? 'urgent' : 'steady'}">${icon(risk ? 'circle-alert' : 'check')} ${risk ? 'Demand at risk' : market ? 'Demand covered' : 'Supply lane'}</span>`)}
+    ${cardHeader('Dispatch','route','dispatch-title', `<span class="chip ${risk ? 'urgent' : 'steady'}">${icon(risk ? 'circle-alert' : 'check')} ${risk ? 'Demand at risk' : market ? 'Demand covered' : 'Supply lane'}</span>`, beam ? 'beams' : lane.cargo === 'food' || !market ? 'loading' : 'confidence')}
     <div class="dispatch-body">
       <div class="dispatch-label">${icon(cargo.icon)} ${cargo.name} <span>·</span> ${lane.km} km</div>
       <div class="dispatch-route"><strong>${origin.name}</strong> ${icon('arrow-right')} <strong>${destination.name}</strong></div>
-      ${market ? `<label class="quantity">Tomorrow · ${Math.max(0,requested-risk)} of ${plural(requested,cargoUnit(lane))} · ${risk} short<progress max="${requested || 1}" value="${Math.max(0,requested-risk)}"></progress></label>` : ''}
-      <dl class="dispatch-kpis">
-        <div><dt>${market ? 'Demand tomorrow' : 'Stock at origin'}</dt><dd>${count(market ? requested : state.nodes[lane.from].stock[lane.cargo])} <small>${cargoUnit(lane)}s</small></dd></div>
-        <div><dt>Capacity tomorrow</dt><dd>${count(nextLane?.capacity ?? 0)} <small>${cargoUnit(lane)}s</small></dd></div>
-        <div><dt>Delivered today</dt><dd>${count(priorLane?.quantity ?? 0)} <small>${cargoUnit(lane)}s</small></dd></div>
-      </dl>
-      ${lane.cargo === 'food' ? `${ruleLink('loading')}` : ''}
-      ${beam ? `${ruleLink('beams')}` : ''}
-      
-      ${market ? `<p class="customer-confidence" >Customer confidence <strong>${count(state.nodes[lane.to].reputation)}/100</strong> ${meter(state.nodes[lane.to].reputation,100,[60,70,80],'Customer confidence')} ${ruleLink('confidence')} ${marketWarning(state.nodes[lane.to], state.day)}${state.nodes[lane.to].orderTier ? ` · Regional order adds ${3 * state.nodes[lane.to].orderTier} daily pallets per ordered cargo.` : ''}</p>` : ''}
+      <label class="quantity" title="Lane capacity ${plural(nextLane.capacity, cargoUnit(lane))} · ${plural(nextQuantity, cargoUnit(lane))} expected on this lane">
+        Tomorrow · ${covered} of ${plural(target, cargoUnit(lane))} · ${Math.max(0, target - covered)} short
+        <progress max="${target || 1}" value="${covered}"></progress></label>
+      ${stoppedBy ? `<p>${stoppedBy}</p>` : ''}
+      ${market ? `<p class="customer-confidence" >Customer confidence <strong>${count(state.nodes[lane.to].reputation)}/100</strong> ${meter(state.nodes[lane.to].reputation,100,[60,70,80],'Customer confidence')} ${marketWarning(state.nodes[lane.to], state.day)}${state.nodes[lane.to].orderTier ? ` · Regional order adds ${3 * state.nodes[lane.to].orderTier} daily pallets per ordered cargo.` : ''}</p>` : ''}
       ${market && marketSplit(lane.to) ? `<p>${marketSplit(lane.to)} · trend over recent operating days</p>${rivalDispatch(state.report, lane.to)}${trialBids(lane.to, forecast)}` : ''}
-      <div class="assignment"><div><h3>Trucks assigned</h3><p>${idleText}</p></div>${truckPicker(lane, forecast.weather)}</div>
-      <section class="dispatch-forecast" aria-label="Tomorrow">
+      <div class="assignment"><div><h3>Trucks assigned</h3>${allocated ? `<small class="wear-key">${wearKey}</small>` : ''}<p>${idleText}</p></div>${truckPicker(lane, forecast.weather)}</div>
+      ${whatIf ? `<section class="dispatch-forecast" aria-label="Tomorrow">
         <div class="forecast-heading">${icon('chart-no-axes-combined')} <h3>Tomorrow</h3></div>
-        <p><strong>${plural(nextQuantity, cargoUnit(lane))}</strong> expected on this lane.${stoppedBy ? ` ${stoppedBy}` : ''}${risk ? ` ${destination.name} could still be ${plural(risk, cargoUnit(lane))} short.` : ''}</p>
         ${addedQuantity ? `<p>Assigning another truck would move ${plural(addedQuantity, 'additional ' + cargoUnit(lane))}${profitImpact ? ` and change projected profit by ${deltaCash(profitImpact)}` : ''}.</p>`
-          : whatIf ? '<p>Another truck would not increase shipments on this lane tomorrow.</p>' : ''}
-      </section>
+          : '<p>Another truck would not increase shipments on this lane tomorrow.</p>'}
+      </section>` : ''}
       ${state.nodes.fairhaven && lane.from === 'cedar' ? control('tab', 'Review Cedar loading and service policy', 'Review Cedar pickup order', 'text-button', 'data-value="fleet"') : `
       ${priorityOutlook(lane, forecast)}
       <div class="dispatch-actions">${control('priority', priority ? 'Clear lane priority' : 'Prioritize lane',
@@ -445,11 +444,10 @@ function workshop(forecast) {
   const plan = chosen ? overhaulTruck(state, chosen.id) : state;
   const after = plan === state ? null : forecastDay(plan);
   const pallets = report => report.delivered.food + report.delivered.materials;
-  return `<section class="depot-investment">${cardHeader('Workshop','wrench')}
-    ${ruleLink('workshop')}
-    <label>Inspect a truck <select id="overhaul-truck"><option value="">Select truck…</option>${state.fleet.map(t => `<option value="${t.id}" ${chosen?.id === t.id ? 'selected' : ''}>${truckName(t)} · ${condition(t)} · ${count(wearKm(t))} km</option>`).join('')}</select></label>
+  return `<section class="panel workshop">${cardHeader('Workshop', 'wrench', '', '', 'workshop')}<div class="fleet-body">
+    <label for="overhaul-truck">Inspect a truck</label> <select id="overhaul-truck"><option value="">Select truck…</option>${state.fleet.map(t => `<option value="${t.id}" ${chosen?.id === t.id ? 'selected' : ''}>${truckName(t)} · ${condition(t)} · ${count(wearKm(t))} km</option>`).join('')}</select>
     ${chosen ? `<p>${truckName(chosen)} · ${condition(chosen)} · ${count(wearKm(chosen))} km since overhaul. ${after ? `Tomorrow’s breakdown risk if kept · ${Math.round(100 * (forecast.breakdownRisks[chosen.id] ?? 0))}%. Deliveries if kept / overhauled: ${pallets(forecast)} / ${pallets(after)} pallets. ${shopText(after.shop)}.` : 'Overhaul requires available cash and a truck with wear outside the workshop.'}</p>${control('overhaul', '', 'Book one shop day · ' + dollars(OVERHAUL_COST), 'secondary-button', after ? '' : 'disabled')}` : ''}
-    </section>`;
+    </div></section>`;
 }
 
 function fleetPanel(forecast) {
@@ -468,30 +466,29 @@ function fleetPanel(forecast) {
   ];
   return `<div class="detail-grid fleet-grid">
     <section class="panel fleet-panel" aria-labelledby="fleet-title">
-      ${cardHeader('Fleet capacity','truck','fleet-title')}
+      ${cardHeader('Fleet capacity','truck','fleet-title','','loading')}
       <div class="fleet-body">
         <dl class="fleet-stats">${details.map(([label, value]) => `<div><dt>${label}</dt><dd>${count(value)}</dd></div>`).join('')}</dl>
-        ${ruleLink('loading')}
 
       </div>
     </section>
     <section class="panel fleet-panel" aria-labelledby="fleet-assignment-title">
-      ${cardHeader('Lane assignments','route','fleet-assignment-title')}
+      ${cardHeader('Lane assignments','route','fleet-assignment-title', `<small class="wear-key">${wearKey}</small>`, 'workshop')}
       <div class="fleet-lanes">${activeLanes(state).map((lane) => `<div class="fleet-lane">
         ${control('review-lane', '', `${icon(CARGOS[lane.cargo].icon)}<span><strong>${NODE_NAMES[lane.from].name} ${icon('arrow-right')} ${NODE_NAMES[lane.to].name}</strong><small>${CARGOS[lane.cargo].name} · ${lane.km} km</small></span>`, 'fleet-lane-name', `data-value="${lane.id}"`)}
         ${truckPicker(lane, forecast.weather)}
-      </div>`).join('')}</div>
+      </div>`).join('')}
+        <div class="fleet-lane"><h3>Idle</h3><div class="truck-picker">${roster(state, 'idle').map(truckRow).join('') || 'No idle trucks'}</div></div>
+      </div>
     </section>
-    <section class="panel fleet-body">${cardHeader('Trucks and wear','truck')}${state.fleet.map(t => `<p class="truck-row"><strong>${icon(TRUCK_TYPES[t.type].icon)} ${truckName(t)}</strong><span>${wearBar(t)} · ${laneName(truckLane(state,t.id))}</span></p>`).join('')}</section>
-    <div class="panel fleet-body">${workshop(forecast)}</div>
-    ${fairhavenOffer()}
+    ${workshop(forecast)}
+    ${shopCoverPolicy()}
     <section class="panel fleet-body">${cardHeader('Purchases','coins')}        ${control('buy-refrigerated', '', icon('snowflake') + ' Refrigerated · ' + dollars(truckPrice(state, 'refrigerated')), 'secondary-button', state.cash < truckPrice(state, 'refrigerated') ? 'disabled' : '')}
         ${control('buy-flatbed', '', icon('flatbed') + ' Flatbed · ' + dollars(truckPrice(state, 'flatbed')), 'secondary-button', state.cash < truckPrice(state, 'flatbed') ? 'disabled' : '')}
         ${control('buy', '', `${icon('truck')} Standard · ${dollars(price)}`, 'secondary-button', state.cash < price ? 'disabled' : '')}
         ${state.cash < price ? '<p class="form-note">Available cash is below the purchase price.</p>' : ''}
         </section><section class="panel fleet-body" aria-labelledby="depot-investment-title">
-          ${cardHeader('Crossroads loading dock','warehouse','depot-investment-title')}
-          ${ruleLink('depot')}
+          ${cardHeader('Crossroads loading dock','warehouse','depot-investment-title','','depot')}
           ${dockOutlook ? `<p class="dock-outlook">${dockOutlook}</p>` : ''}
           ${state.loadingDock ? `<span class="dock-status">${icon('check')} Installed</span>`
             : control('buy-dock', '', `${icon('plus')} Build loading dock for ${dollars(LOADING_DOCK_COST)}`, 'primary-button', canBuildDock ? '' : 'disabled')}
@@ -644,9 +641,13 @@ function dailyForecast(days, title) {
       ${Object.entries(day.markets).map(([id, m]) => `${NODE_NAMES[id].name} · ${Math.round(m.delivered)} / ${Math.round(m.ordered)} pallets · ${Math.round(m.confidence)} confidence${m.withheld ? ' · ' + Math.round(m.withheld) + ' pallets outside your allocation' : ''}`).join('<br>')}</p>`).join('')}</details>`;
 }
 
-function serviceSchedule(days) {
-  const visits = days.filter(day => day.shop.length);
-  return visits.length ? visits.map(day => `Day ${day.day} · ${shopText(day.shop)}`).join('<br>') : 'No shop visits scheduled';
+function serviceSchedule(days, title) {
+  const rows = days.map(({ day, shop }) => {
+    const visit = shop.reduce((best, entry) => !best || entry.chance > best.chance ? entry : best, null);
+    const text = visit ? `${truckName(visit)} · ${visit.job || 'service'} · ${Math.round(visit.chance * 100)}%` : 'No shop visits scheduled';
+    return `<li>Day ${day} · ${text}</li>`;
+  });
+  return `<details class="week-detail"><summary>${title}</summary><ul class="shop-schedule">${rows.join('')}</ul></details>`;
 }
 
 function policyFor(candidate) {
@@ -657,39 +658,60 @@ function policyFor(candidate) {
   };
 }
 
+function options(pairs, choice) {
+  return pairs.map(([id, label]) => `<option value="${id}" ${choice === id ? 'selected' : ''}>${escape(label)}</option>`).join('');
+}
+
+function policyControls(plan) {
+  const lanes = activeLanes(plan).map(lane => [lane.id, laneName(lane.id) + ' · ' + plural(plan.lanes[lane.id].trucks, 'truck')]);
+  return `<label>First lane to give up a truck for service <select id="service-lane">${options(lanes, plan.serviceLane)}</select></label>
+    ${plan.nodes.fairhaven ? `<label>First pickup at Cedar <select id="cedar-first">${options(CEDAR_ORDER.map(id => [id, NODE_NAMES[LANE_NAMES[id].to].name]), plan.cedarFirst)}</select></label>
+    <p>Cedar normally packs about 31 pallets a day and produces less in heatwaves. Remaining food loads in this order · ${CEDAR_ORDER.filter(id => id !== plan.cedarFirst).map(id => NODE_NAMES[LANE_NAMES[id].to].name).join(' → ')}.</p>` : ''}`;
+}
+
+function weekDetails(current, proposed, signing, changed) {
+  const scheduleChanged = current.some((day, index) => JSON.stringify(day.shop) !== JSON.stringify(proposed[index].shop));
+  const base = signing ? 'if you wait' : 'current';
+  const next = signing ? 'if you sign' : 'proposed';
+  return `${weekSummary(current, proposed, signing)}
+    ${serviceSchedule(current, 'Shop schedule · ' + base)}
+    ${scheduleChanged ? serviceSchedule(proposed, 'Shop schedule · ' + next) : ''}
+    ${dailyForecast(current, 'Next 7 days · ' + base)}
+    ${changed ? dailyForecast(proposed, 'Next 7 days · ' + next) : ''}`;
+}
+
+function shopCoverPolicy() {
+  const plan = policyFor(state);
+  const current = forecastWeek(state);
+  const samePolicy = plan.serviceLane === (state.serviceLane ?? DEFAULT_SERVICE_LANE) && plan.cedarFirst === firstCedarPickup(state);
+  const proposed = samePolicy ? current : forecastWeek(plan);
+  const changed = !samePolicy && JSON.stringify(current) !== JSON.stringify(proposed);
+  return `<section class="panel route-plan">${cardHeader('Shop-cover policy','route','','','forecast')}<div class="fleet-body">
+    ${policyControls(plan)}${disruptionNotices(state, state.day)}
+    ${weekDetails(current, proposed, false, changed)}
+    ${control('apply-policy', '', changed ? 'Apply dispatch policy' : 'No change over the next 7 days', 'primary-button', changed ? '' : 'disabled')}
+  </div></section>`;
+}
+
 function fairhavenOffer() {
-  const offerOpen = !state.nodes.fairhaven && state.day >= FAIRHAVEN_DAY;
+  if (state.nodes.fairhaven || state.day < FAIRHAVEN_DAY) return '';
   const donors = [...state.fleet].sort((a,b) => Number(truckLane(state,b.id) === 'idle') - Number(truckLane(state,a.id) === 'idle')).map(t => {
     const at = truckLane(state, t.id);
     return [String(t.id), truckName(t) + ' · ' + (at === 'idle' ? 'idle maintenance spare' : laneName(at))];
   });
-  if (offerOpen) donors.push(['wait', 'Keep current network']);
   const donor = donors.some(([id]) => id === preferredDonor) ? preferredDonor : donors[0][0];
-  const signing = offerOpen && donor !== 'wait';
-  const signed = signing ? signFairhaven(state, truckLane(state, Number(donor)), Number(donor)) : state;
+  const signed = signFairhaven(state, truckLane(state, Number(donor)), Number(donor));
+  const available = signed !== state;
   const plan = policyFor(signed);
-  const current = forecastWeek(state);
-  const proposed = forecastWeek(plan);
-  const options = (pairs, choice) => pairs.map(([id, label]) => `<option value="${id}" ${choice === id ? 'selected' : ''}>${escape(label)}</option>`).join('');
-  const available = !signing || signed !== state;
-  return `<section class="panel route-plan">${cardHeader(offerOpen ? 'Supply Fairhaven Foods' : 'Shop-cover policy','route')}<div class="fleet-body">
-    ${offerOpen ? `<p>Open the permanent 47 km food route from Cedar for ${dollars(FAIRHAVEN_COST)}. Waiting keeps your cash and assignments.</p>
-    <label>Truck for Fairhaven <select id="fairhaven-donor">${options(donors, donor)}</select></label>` : ''}
-    <label>First lane to give up a truck for service <select id="service-lane">${options(activeLanes(plan).map(lane => [lane.id, laneName(lane.id) + ' · ' + plural(plan.lanes[lane.id].trucks, 'truck')]), plan.serviceLane)}</select></label>
-    ${ruleLink('workshop')}
-    ${plan.nodes.fairhaven ? `<label>First pickup at Cedar <select id="cedar-first">${options(CEDAR_ORDER.map(id => [id, NODE_NAMES[LANE_NAMES[id].to].name]), plan.cedarFirst)}</select></label>
-    <p>Cedar normally packs about 31 pallets a day and produces less in heatwaves. Remaining food loads in this order · ${CEDAR_ORDER.filter(id => id !== plan.cedarFirst).map(id => NODE_NAMES[LANE_NAMES[id].to].name).join(' → ')}.</p>` : ''}
-    ${disruptionNotices(state, state.day)}
-    ${available ? `${ruleLink('forecast')}${weekSummary(current, proposed, signing)}
-    <p><strong>${signing ? 'If you wait' : 'Current shop schedule'}</strong><br>${serviceSchedule(current)}</p>
-${serviceSchedule(current) !== serviceSchedule(proposed) ? `    <p><strong>${signing ? 'If you sign' : 'Estimated shop schedule'}</strong><br>${serviceSchedule(proposed)}</p>` : ''}
-    ${dailyForecast(current, signing ? 'Next 7 days · if you wait' : 'Next 7 days · current')}
-    ${JSON.stringify(current) !== JSON.stringify(proposed) ? dailyForecast(proposed, signing ? 'Next 7 days · if you sign' : 'Next 7 days · proposed') : ''}` : '<p>More cash is needed to open this route.</p>'}
-    ${offerOpen ? `<details class="week-detail"><summary>Recent market service</summary>${marketHistory()}</details>` : ''}
-    ${control(signing ? 'sign-fairhaven' : 'apply-policy', '', signing ? 'Open direct route · ' + dollars(FAIRHAVEN_COST) : 'Apply dispatch policy', 'primary-button',
-      `data-value="${donor}" ${available ? '' : 'disabled'}`)}</div></section>`;
+  return `<section class="panel route-plan">${cardHeader('Supply Fairhaven Foods','route','','','forecast')}<div class="fleet-body">
+    <p>Open the permanent 47 km food route from Cedar for ${dollars(FAIRHAVEN_COST)}. Waiting keeps your cash and assignments.</p>
+    <label>Truck for Fairhaven <select id="fairhaven-donor">${options(donors, donor)}</select></label>
+    ${available ? `<details class="week-detail"><summary>Dispatch policy if you sign</summary>${policyControls(plan)}</details>
+      ${weekDetails(forecastWeek(state), forecastWeek(plan), true, true)}` : '<p>More cash is needed to open this route.</p>'}
+    <details class="week-detail"><summary>Recent market service</summary>${marketHistory()}</details>
+    ${control('sign-fairhaven', '', 'Open direct route · ' + dollars(FAIRHAVEN_COST), 'primary-button', `data-value="${donor}" ${available ? '' : 'disabled'}`)}
+  </div></section>`;
 }
-
 
 function marketHistory() {
   return Object.entries(state.marketHistory ?? {}).map(([id, days]) => {
@@ -742,7 +764,7 @@ export const rules = {
 };
 
 function ruleLink(id) {
-  return control('rules', 'How this works · ' + rules[id].title, 'How this works', 'text-button', `data-value="${id}"`);
+  return control('rules', 'How this works · ' + rules[id].title, icon('info'), 'rule-link', `data-value="${id}"`);
 }
 
 const sheet = document.createElement('dialog');
@@ -751,7 +773,7 @@ sheet.setAttribute('aria-labelledby', 'rules-title');
 document.body.append(sheet);
 
 function openRules(id) {
-  sheet.innerHTML = `<header><h2 id="rules-title">Rules</h2><button aria-label="Close rules">Close</button></header>${Object.entries(rules).map(([key, section]) =>
+  sheet.innerHTML = `<header><h2 id="rules-title">Rules</h2><button type="button" class="sheet-close" aria-label="Close rules">${icon('x')}</button></header>${Object.entries(rules).map(([key, section]) =>
     `<section id="rule-${key}"><h3>${section.title}</h3>${section.paragraphs.map(text => '<p>'+text+'</p>').join('')}${key === 'depot' ? awaySettings(false) : ''}</section>`).join('')}`;
   sheet.showModal();
   sheet.querySelector('#rule-' + id)?.scrollIntoView();
@@ -791,11 +813,11 @@ function growthOffer(id) {
       laneName(donor) + ' · weekly freight ' + loads(wait, donor) + ' → ' + loads(open, donor)}.
       ${site.node.name} lane · ${loads(open, site.lane.id)} materials expected in seven days. Crossroads → Lakeside materials · ${loads(wait, 'crossroads-lakeside-materials')} → ${loads(open, 'crossroads-lakeside-materials')} pallets.</p>
       ${id === 'westbank' ? `<p>If you wait, Tideway holds the first order in ${Math.round(wait.at(-1).westbankRival * 100)}% of this week’s forecast scenarios.</p>` : ''}
-      ${ruleLink('forecast')}${weekSummary(wait, open, true)}
+      ${weekSummary(wait, open, true)}
       ${control('open-site', '', 'Open ' + site.node.name + ' · ' + dollars(site.cost), 'primary-button', `data-value="${id}"`)}`;
   }
-  return `<section class="panel route-plan">${cardHeader(site.node.name,'map-pin')}<div class="fleet-body">
-    <p>${ruleLink('sites')} Opening cost ${dollars(site.cost)}. </p>
+  return `<section class="panel route-plan">${cardHeader(site.node.name,'map-pin','','','sites')}<div class="fleet-body">
+    <p>Opening cost ${dollars(site.cost)}. </p>
     <p>${available ? 'Invitation earned on day ' + available : 'Invitation requirements'}</p>${invitation(id)}
     ${id === 'westbank' ? `<p>${state.growth?.tidewayFirst ? 'Tideway signed first on day ' + state.growth.tidewayFirst + ' and holds eight daily pallets. Open to serve the balance and bid for trials.' :
       ' Full samples delivered · ' + (state.growth?.samples ?? 0) + '/3.'}</p>` : ''}
@@ -821,11 +843,10 @@ function contractsPanel() {
     </section>`;
   return `<div class="detail-grid contracts-grid">    ${contractBlock('contract-offers-title', 'Available offers', offers, 'New customer offers appear as the network runs.')}
     ${contractBlock('accepted-contracts-title', 'Accepted contracts', contracts, 'Accepted commitments and their progress appear here.')}
-    <section class="panel">${cardHeader('Construction spot orders','beam')}<div class="fleet-body">
-      ${ruleLink('beams')}
+    <section class="panel">${cardHeader('Construction spot orders','beam','','','beams')}<div class="fleet-body">
       ${['northmarket', 'lakeside'].map(id => control('review-lane', '', icon('beam') + ' ' + NODE_NAMES[id].name + ' · ' + forecast.beams[id].confidence + ' confidence · ' + forecast.beams[id].recentMaterials + ' materials in 3 days · ' + plural(forecast.beams[id].ordered, 'beam') + ' tomorrow', 'text-button', `data-value="steelworks-${id}"`)).join(' ')}
     </div></section>
-    <section class="panel fleet-body">${cardHeader('Tideway bids','route')}${ruleLink('tideway')}${Object.entries(state.nodes).filter(([,n]) => n.tideway).map(([id,n]) => `<p>${NODE_NAMES[id].name} · ${marketSplit(id)} ${marketWarning(n,state.day)}</p>`).join('')}${rivalDispatch(forecast)}</section>
+    ${state.day >= RIVAL_DAY ? `<section class="panel fleet-body">${cardHeader('Tideway bids','route','','','tideway')}${Object.entries(state.nodes).filter(([,n]) => n.tideway).map(([id,n]) => `<p>${NODE_NAMES[id].name} · ${marketSplit(id)} ${marketWarning(n,state.day)}</p>`).join('')}${rivalDispatch(forecast)}</section>` : ''}
     ${reliefOffer(forecast)}
 
 
@@ -836,7 +857,7 @@ function contractsPanel() {
 function awaySettings(withLink = true) {
   const minutes = Math.ceil((AWAY_BLOCK_MS - state.awayElapsed) / 60_000);
   return `<section class="away-work" aria-label="Away work settings">
-    <div class="away-copy"><h2>Depot consolidation</h2>${withLink ? ruleLink('depot') : ''}
+    <div class="away-copy"><header><h2>Depot consolidation</h2>${withLink ? ruleLink('depot') : ''}</header>
       ${state.awayEnabled && state.awayElapsed ? `<p class="away-remainder">About ${plural(minutes, 'minute')} away until the next batch.</p>` : ''}
     </div>
     ${control('away', 'Away work', `${icon('warehouse')} Away work <strong>${state.awayEnabled ? 'On' : 'Off'}</strong>`, 'text-button away-toggle',
@@ -870,39 +891,44 @@ function attention(forecast) {
     items.push({deadline, link: control(action, '', escape(label), 'text-button', `data-value="${value}" data-anchor="${anchor}"`)});
   }
   for (const offer of state.offers.filter(o => o.expiresDay <= state.day + 1))
-    add(offer.expiresDay, NODE_NAMES[offer.nodeId].name + ' · ' + expiry(offer.expiresDay), 'tab', 'contracts', 'contract-offers-title');
-  for (const truck of state.fleet.filter(t => wearKm(t) >= 4400 && !t.shopDays))
-    add(state.day, truckName(truck) + ' · ' + condition(truck), 'inspect', truck.id, 'overhaul-truck');
+    add(offer.expiresDay, NODE_NAMES[offer.nodeId].name + ' offer · ' + expiry(offer.expiresDay).toLowerCase(), 'tab', 'contracts', 'contract-offers-title');
   for (const lane of activeLanes(state)) {
     const short = lane.cargo === 'beams' ? forecast.beams[lane.to].ordered - forecast.lanes[lane.id].quantity : shortageAt(forecast, lane.to, lane.cargo);
     if (short > 0) add(state.day + 1, laneDescription(lane) + ' · ' + plural(short, cargoUnit(lane)) + ' short tomorrow', 'review-lane', lane.id, 'dispatch-title');
   }
   if (forecast.shop.length) add(state.day + 1, 'Tomorrow · ' + shopText(forecast.shop), 'tab', 'fleet', 'service-lane');
   for (const route of state.report.rival?.routes ?? []) {
-    const node = state.nodes[route.market];
-    const misses = node.tideway?.[route.cargo]?.misses ?? 0;
-    const left = (node.reputation <= 60 ? 3 : 5) + (route.wary ? 3 : 0) - misses;
-    if (misses && left > 0 && left <= 2) add(state.day + left, laneName(route.lane) + ' · possible Tideway transfer in ' + plural(left, 'day'), 'review-lane', route.lane, 'dispatch-title');
+    const left = daysUntilTransfer(state, route);
+    if (left !== null && left > 0 && left <= 2) add(state.day + left, laneName(route.lane) + ' · possible Tideway transfer in ' + plural(left, 'day'), 'review-lane', route.lane, 'dispatch-title');
   }
-  return `<section class="panel attention">${cardHeader('Needs attention','circle-alert')}${items.length ? '<ul>' + items.sort((a,b) => a.deadline-b.deadline).map(i => '<li>'+i.link+'</li>').join('') + '</ul>' : 'Nothing needs attention today.'}</section>`;
+  const worn = state.fleet.filter(t => wearKm(t) >= WEAR_WARNING && !t.shopDays);
+  if (worn.length) {
+    const risk = worn.filter(t => wearKm(t) >= WEAR_RISK).length;
+    add(Infinity, `${plural(worn.length, 'truck')} past wear warning · ${risk} at breakdown risk`, 'tab', 'fleet', 'fleet-assignment-title');
+  }
+  items.sort((a, b) => a.deadline - b.deadline);
+  const list = rows => `<ul>${rows.map(item => `<li>${item.link}</li>`).join('')}</ul>`;
+  return `<section class="panel attention">${cardHeader('Needs attention','circle-alert')}
+    ${items.length ? list(items.slice(0, 5)) : 'Nothing needs attention today.'}
+    ${items.length > 5 ? `<details class="week-detail" data-key="more-attention"><summary>and ${items.length - 5} more</summary>${list(items.slice(5))}</details>` : ''}
+  </section>`;
 }
 
 function activeView() {
   if (tab === 'fleet') return fleetPanel(forecastDay(state));
   if (tab === 'contracts') return contractsPanel();
-  if (tab === 'logbook') return `${disruptionNotices(state, state.day)}${dailyAccounts()}<section class="panel fleet-body">${cardHeader('Recent market service','chart-no-axes-combined')}
-    ${ruleLink('confidence')}${marketHistory() || '<p>Service records begin with the next operating day.</p>'}
+  if (tab === 'logbook') return `${disruptionNotices(state, state.day)}${dailyAccounts()}<section class="panel fleet-body">${cardHeader('Recent market service','chart-no-axes-combined','','','confidence')}
+    ${marketHistory() || '<p>Service records begin with the next operating day.</p>'}
     ${(state.dispatchHistory ?? []).slice().reverse().map(day => `<details class="week-detail" data-key="receipts-${day.day}"><summary>Day ${day.day} · ${day.shop?.length ? shopText(day.shop) : 'Dispatch receipts'}</summary>
       ${disruptionNotices(day, day.day)}${beamRecord(day.beams)}
       ${Object.entries(day.lanes).map(([id, run]) => `<p>${laneName(id)} · ${laneResult(id, run)}</p>`).join('')}</details>`).join('')}
-    ${ruleLink('forecast')}
     ${dailyForecast(forecastWeek(state), 'Next 7 days')}</section>${logPanel(true)}${awaySettings()}`;
   const lane = LANE_NAMES[laneId];
   const forecast = forecastDay(state);
   return `${watching ? '' : attention(forecast)}<div class="network-grid${watching ? ' watch-grid' : ''}">
     ${freightBoard(lane, forecast)}
     ${watching ? watchPanel() : dispatchPanel(lane, forecast)}
-  </div>${logPanel()}${Object.keys(SITES).map(growthOffer).join('')}`;
+  </div>${logPanel()}${fairhavenOffer()}${Object.keys(SITES).map(growthOffer).join('')}`;
 }
 
 function render() {
@@ -1006,7 +1032,6 @@ app.addEventListener('click', (event) => {
   let message = '';
   switch (action) {
     case 'rules': openRules(value || 'loading'); return;
-    case 'inspect': view('fleet'); overhaulId = Number(value); break;
     case 'trial':
       state = toggleTrial(state, value, target.dataset.cargo);
       break;
