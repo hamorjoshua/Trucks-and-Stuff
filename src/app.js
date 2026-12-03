@@ -87,7 +87,7 @@ function header() {
           `nav-button${tab === id ? ' active' : ''}`, `data-value="${id}" ${tab === id ? 'aria-current="page"' : ''}`)).join('')}
       </nav>
       <div class="clock">
-        <div class="clock-label">${icon('calendar-days')}<strong>Day ${count(state.day)}</strong></div>
+        
         <div class="clock-controls" aria-label="Operating day controls">
           ${control('pause', state.speed ? 'Pause operations' : 'Resume operations', icon(state.speed ? 'pause' : 'play'), 'clock-button')}
           ${LIVE_RATES.map((rate) => control('speed', `Run at ${rate}×`, `${rate}×`, 'clock-button speed', `data-value="${rate}" aria-pressed="${state.speed === rate}"`)).join('')}
@@ -101,20 +101,7 @@ function header() {
 
 function metrics() {
   const report = state.report;
-  const shortages = report?.shortage.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
-  const values = [
-    ['Cash balance', 'coins', 'amber', dollars(state.cash), `${dollars(truckPrice(state))} for a new truck`],
-    ['Fleet', 'truck', 'teal', count(state.trucks), `${spare()} available to assign`],
-    ['Regular service', 'gauge', 'blue', report ? `${report.fillRate}%` : '—', shortages ? `${plural(shortages, 'pallet')} unfilled` : 'Regular orders filled'],
-    ['Daily profit', 'chart-no-axes-combined', 'green', report ? deltaCash(report.profit) : '—', report ? `${dollars(report.fuel)} fuel cost` : ''],
-  ];
-  return `<section class="resources" aria-label="Operating metrics">
-    ${values.map(([label, glyph, tint, value, detail]) => `<article class="resource">
-      <span class="resource-icon tint-${tint}">${icon(glyph)}</span>
-      <div class="resource-copy"><h2 class="resource-label">${label}</h2><strong class="resource-value">${value}</strong>
-      ${detail ? `<div class="resource-detail">${detail}</div>` : ''}</div>
-    </article>`).join('')}
-  </section>`;
+  return `<div class="status-strip"><span>Cash <b>${dollars(state.cash)}</b></span><span>Profit <b>${deltaCash(report.profit)}</b></span><span>Regular service <b>${report.fillRate}%</b></span><b>Day ${state.day}</b></div>`;
 }
 
 function laneDescription(lane) {
@@ -802,7 +789,7 @@ function returnNotice() {
   const gains = Object.entries(moved).filter(([, quantity]) => quantity > 0)
     .map(([cargo, quantity]) => `${plural(quantity, 'pallet')} of ${CARGOS[cargo].name.toLowerCase()}`);
   const detail = gains.length
-    ? `Crossroads received ${gains.join(' and ')} from suppliers.`
+    ? `While you were away, ${gains.join(' and ')} reached Crossroads.`
     : '0 pallets consolidated. Available stock, assigned lanes, or depot space limited the batch.';
   return `<section class="return-report" aria-label="While you were away">
     <span class="heading-icon">${icon('clock-3')}</span>
@@ -821,7 +808,7 @@ function activeView() {
       ${disruptionNotices(day, day.day)}${beamRecord(day.beams)}
       ${Object.entries(day.lanes).map(([id, run]) => `<p>${laneName(id)} · ${laneResult(id, run)}</p>`).join('')}</details>`).join('')}
     <p>${weekAssumptions}</p>
-    ${dailyForecast(forecastWeek(state), 'Next seven days · deliveries, confidence and service')}</section>${logPanel(true)}`;
+    ${dailyForecast(forecastWeek(state), 'Next seven days · deliveries, confidence and service')}</section>${logPanel(true)}${awaySettings()}`;
   const lane = LANE_NAMES[laneId];
   const forecast = forecastDay(state);
   return `<div class="network-grid${watching ? ' watch-grid' : ''}">
@@ -837,7 +824,7 @@ function render() {
   const [title, subtitle] = TITLES[tab];
   app.innerHTML = `${header()}
     <main id="main"${watching ? ' class="watch-view"' : ''}>
-      <div class="page-heading">
+      ${metrics()}<div class="page-heading">
         <div class="heading-copy"><h1>${title}</h1><p>${subtitle}</p></div>
         <div class="heading-actions">
           ${tab === 'network' ? control('watch', watching ? 'Exit watch mode' : 'Watch the network',
@@ -847,8 +834,7 @@ function render() {
         </div>
       </div>
       ${returnNotice()}
-      ${awaySettings()}
-      ${metrics()}
+
       ${activeView()}
     </main>`;
   for (const detail of app.querySelectorAll('.week-detail')) {
