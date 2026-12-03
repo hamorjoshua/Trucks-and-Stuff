@@ -21,6 +21,7 @@ import {
 } from "../../../src/upkeep.js";
 import { OfficeMotion, drums, gestures } from "../../../src/office-motion.js";
 
+import "./survey.js";
 import { play, setSound } from "./sound.js";
 
 const scene = document.querySelector("#scene");
@@ -122,8 +123,8 @@ export function render() {
       <div class="service"><strong class="odometer"><span id="wear"></span><small>km</small></strong><span class="sticker ${truck.shopJob === "breakdown repair" || wear >= WEAR_RISK ? "risk" : wear >= WEAR_WARNING ? "warn" : ""}">${esc(service)}<br>${wear < WEAR_WARNING ? "Warning 4,400 km" : wear < WEAR_RISK ? "Risk 5,400 km" : "High risk 7,000 km"}</span></div></div></section>
     <div class="form-tray">${status === "expired" ? '<span class="filed">Expired order filed</span>' : ""}<article class="bill"><header class="ticket-head"><h2>Order form</h2><span>${esc(form.nodeId)}</span></header><div class="bill-foot"><span>${form.quantity} ${esc(form.cargo)} pallets</span>${status === "open" ? button("accept", "Accept contract") : `<b class="stamp ${status === "accepted" ? "good" : "bad"}">${status}</b>`}</div></article></div>
     <section class="ledger"><h2>Dispatch history</h2><ul class="ledger-events">${events.map((e) => `<li>${esc(e.title)}<b class="stamp ${stampFor(e) === "Delivered" ? "good" : "bad"}">${stampFor(e)}</b></li>`).join("")}</ul></section>
-    <section class="wall-map"><h2>Regional network</h2><div class="map-face"><svg class="map-lines" viewBox="0 0 320 250" preserveAspectRatio="none"><path d="M152 118L263 130 M152 118L208 202"/></svg>
-    <span class="pin depot">Crossroads</span><span class="pin market">Northmarket</span><span class="pin lake">Lakeside</span><span class="trip" hidden></span>${state.nodes.quarry ? '<span class="pin quarry">Slate Quarry</span>' : ""}${disruption ? '<span class="map-cross" aria-label="Road closed"><i></i><i></i></span>' : ""}</div></section>
+    <section class="wall-map"><h2>Regional network</h2><survey-print><div class="map-face"><svg class="map-lines" viewBox="0 0 320 250" preserveAspectRatio="none"><path d="M152 118L263 130 M152 118L208 202"/></svg>
+    <span class="pin depot">Crossroads</span><span class="pin market">Northmarket</span><span class="pin lake">Lakeside</span><span class="trip" hidden></span>${state.nodes.quarry ? '<span class="pin quarry">Slate Quarry</span>' : ""}${disruption ? '<span class="map-cross" aria-label="Road closed"><i></i><i></i></span>' : ""}</div></survey-print><p class="map-key">Dispatch lanes ${disruption ? "· × Closed" : ""}</p></section>
     ${short ? `<div class="slip">${short} food pallets short tomorrow</div>` : ""}
     ${bid ? `<div class="memo">Tideway · ${esc(bid.label)}</div>` : ""}
     <div class="bench-tools">${button("overhaul", "Overhaul #5", truck.shopDays || state.cash < 900 ? "disabled" : "")}${button("away", "Sample away return")}${!state.nodes.quarry && state.growth?.offers.quarry ? button("quarry", "Open Slate Quarry", state.cash < 3400 ? "disabled" : "") : ""}</div>

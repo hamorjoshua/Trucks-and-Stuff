@@ -15,12 +15,13 @@ try {
       });
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
-      await page.clock.install();
+      await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
       await page.goto(
         process.env.MOTION_URL ??
           "http://localhost:3194/docs/ui/office/motion.html",
       );
       await page.waitForSelector("#wear .digit-window");
+      await page.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
       await page.evaluate(() => {
         window.starts = [];
         document.addEventListener("office-motion-start", (e) =>
@@ -80,7 +81,8 @@ try {
       );
       for (let i = 1; i <= 3; i++) {
         const previousCount = await page.evaluate(() => window.starts.length);
-        await page.clock.fastForward(DAY_MS / speed);
+        // The previous observation already consumed 550 ms of this day.
+        await page.clock.fastForward(DAY_MS / speed - (i === 1 ? 0 : 550));
         await page.clock.runFor(550);
         assert.equal(
           Number(await page.locator(".timeclock strong").textContent()),

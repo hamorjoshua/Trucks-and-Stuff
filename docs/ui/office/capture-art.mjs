@@ -14,11 +14,28 @@ const browser = await chromium.launch({
   args: ["--no-sandbox"],
 });
 try {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 3,
+  });
   await page.goto(origin + "/docs/ui/office/specimen.html");
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: join(dir, "art-390.png") });
-  await page.screenshot({ path: join(dir, "art-full.png"), fullPage: true });
+  if (
+    await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+  )
+    throw new Error("The specimen exceeds its 390 px viewport");
+  await page.screenshot({ path: join(dir, "survey-390-3x.png") });
+  await page.screenshot({
+    path: join(dir, "survey-full-3x.png"),
+    fullPage: true,
+  });
+
+  await page
+    .locator(".wall-map")
+    .evaluate((el) =>
+      scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 24),
+    );
+  await page.screenshot({ path: join(dir, "survey-map-3x.png") });
 
   // Keep the exact approved frame sequence. Record sound starts on the same
   // virtual clock and mix the original PCM at those offsets for the video.
@@ -52,15 +69,19 @@ try {
     window.cues = [];
     return performance.now() / 1000;
   });
-  const cdp = await page.context().newCDPSession(page);
+
   let frame = 0;
   async function frames(count) {
     for (let i = 0; i < count; i++) {
       await page.clock.runFor(40);
-      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+      const shot = await page.screenshot({
+        type: "jpeg",
+        quality: 89,
+        scale: "device",
+      });
       await writeFile(
-        join(temp, String(frame++).padStart(4, "0") + ".png"),
-        Buffer.from(shot.data, "base64"),
+        join(temp, String(frame++).padStart(4, "0") + ".jpg"),
+        shot,
       );
     }
   }
@@ -77,9 +98,29 @@ try {
       .evaluate((el) => el.click());
     await frames(hold);
   }
+  const cues = await page.evaluate(() => window.cues);
+  // Hold still on the full board, mounted print and manual after the approved
+  // event sequence so the review recording also shows the physical objects.
+  await page.goto(origin + "/docs/ui/office/specimen.html");
+  await page.evaluate(() => document.fonts.ready);
+  for (const selector of [".board", ".wall-map", ".binder"]) {
+    await page
+      .locator(selector)
+      .evaluate((el) => el.scrollIntoView({ block: "start" }));
+    const still = await page.screenshot({
+      type: "jpeg",
+      quality: 89,
+      scale: "device",
+    });
+    for (let i = 0; i < 35; i++) {
+      await writeFile(
+        join(temp, String(frame++).padStart(4, "0") + ".jpg"),
+        still,
+      );
+    }
+  }
   const rate = 24000;
   const track = new Float32Array((frame / 25) * rate);
-  const cues = await page.evaluate(() => window.cues);
   const heard = new Set();
   for (const cue of cues) {
     // The five generated takes have unique durations. Decoding can resample
@@ -113,7 +154,7 @@ try {
     "-framerate",
     "25",
     "-i",
-    join(temp, "%04d.png"),
+    join(temp, "%04d.jpg"),
     "-f",
     "s16le",
     "-ar",
@@ -124,6 +165,8 @@ try {
     join(temp, "audio.pcm"),
     "-c:v",
     "libx264",
+    "-threads",
+    "2",
     "-crf",
     "21",
     "-pix_fmt",
@@ -134,7 +177,7 @@ try {
     "64k",
     "-movflags",
     "+faststart",
-    join(dir, "office-art-motion.mp4"),
+    join(dir, "survey-motion.mp4"),
   ]);
 } finally {
   await browser.close();

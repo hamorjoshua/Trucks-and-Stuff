@@ -31,3 +31,20 @@ for _ in range(180):
     x, y = rng.randrange(96), rng.randrange(40)
     d.line((x,y,x+rng.randrange(3),y),fill=(0,0,0,rng.randrange(5,157)))
 mask.save(dest / "ink.png")
+
+# A nine-slice moulding: use the distance to the nearest edge to mitre the
+# four rails, run the grain along each rail and light the bevel from the left.
+frame = Image.new('RGBA', (144,144))
+for y in range(144):
+    for x in range(144):
+        edges = [y,x,143-y,143-x]
+        d = min(edges)
+        if d >= 27:
+            continue
+        side = edges.index(d)
+        along = x if side in (0,2) else y
+        highlight = (11 if side < 2 else -11) * (1 if d < 14 else -1)
+        grain = int(5*sin(d*1.7+sin(along/30)*.7) + rng.randrange(-4,5))
+        relief = {0:-35,1:26,2:17,6:-13,7:15,19:-16,20:18,24:19,25:-24,26:-38}.get(d,0)
+        frame.putpixel((x,y), tuple(max(0,min(255,c+grain+relief+highlight)) for c in (133,92,53))+(255,))
+frame.save(dest / 'survey-frame.png')
