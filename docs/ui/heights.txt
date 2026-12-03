@@ -1,0 +1,14 @@
+Full document heights in CSS pixels at 390 × 844, with disclosures and Rules closed.
+Day 30 uses the open quarry. The tended fleet books an overhaul after crossing 4,400 km.
+
+Before follow-up (PR #14 at 6a31182)
+Save                   Network   Fleet   Contracts   Logbook
+day-2                   2854     3689     1413     1787
+day-30                  3305     5744     1021     8157
+day-30-tended           3238     4960     1021     8208
+
+After follow-up
+Save                   Network   Fleet   Contracts   Logbook
+day-2                   2579     2773     1261     1652
+day-30                  3893     2963      903     8108
+day-30-tended           3808     2963      903     8115
