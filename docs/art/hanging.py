@@ -2,6 +2,7 @@
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage as nd
 from PIL import Image, ImageDraw
 
 art = Path(__file__).resolve().parents[2] / "public/office"
@@ -39,6 +40,22 @@ for name,metal,edge in [("nickel","#c4bfac","#756f60"),("brass","#c5a46d","#8367
     d.ellipse((98,9,136,47),fill=metal,outline=edge,width=3)
     d.ellipse((108,18,126,36),fill=(0,0,0,0),outline=edge,width=2)
     d.line((39,69,99,28),fill="#d5cbb1",width=3)
+    # Model the filed bevel and brushing inside the threaded silhouette.
+    pixels = np.array(key)
+    y, x = np.indices(pixels.shape[:2])
+    bevel = np.minimum(nd.distance_transform_edt(pixels[:,:,3] > 0), 6)
+    dy, dx = np.gradient(bevel)
+    stock = np.asarray(Image.open(art/("ignition-"+name+".webp")).convert("L"))
+    sample = stock[stock.shape[0]//5:stock.shape[0]//3,
+                   stock.shape[1]//4:stock.shape[1]//2]
+    brush = np.tile(sample,(1+key.height//sample.shape[0],1+key.width//sample.shape[1]))[:key.height,:key.width]
+    sheen = 9*np.cos((x+y*.21)/16)
+    tone = (dx+dy)*27 + sheen + np.clip(brush-np.median(brush),-30,30)*.95
+    pixels[:,:,:3] = np.clip(pixels[:,:,:3].astype(float)+tone[:,:,None],0,255)
+    interior = bevel >= 3
+    nearest = nd.distance_transform_edt(~interior, return_distances=False, return_indices=True)
+    pixels[~interior,:3] = pixels[tuple(nearest[:,~interior])][:,:3]
+    key = Image.fromarray(pixels)
     key.save(art/("hanging-key-"+name+".webp"),lossless=True)
 
 # A recessed bore catches light on its lower-right inner rim.
@@ -53,3 +70,19 @@ tile=tile*(1-depth)+interior*depth
 rim=np.clip(1-abs(r-9.5)/1.6,0,1)
 tile+=(rim*(5+light*32))[:,:,None]
 Image.fromarray(tile.clip(0,255).astype("uint8")).save(art/"peg-grid.png")
+
+# Shade both arcs on the same circular wire before separating them at the bores.
+y, x = np.indices((174,216), dtype=float)
+dx, dy = (x+.5)/3-36, (y+.5)/3-31
+radius = np.hypot(dx,dy)
+section = np.clip((radius-23)/1.7,-1,1)
+normal_z = np.sqrt(1-section**2)
+light = normal_z*.62 - section*(dx+dy)/np.maximum(radius,1)*.55
+wear = np.random.default_rng(1954).normal(0,4,radius.shape)
+tone = 102 + 80*light + 17*np.maximum(light,0)**9 + wear
+color = np.stack([tone+9,tone+6,tone],axis=-1).clip(0,255)
+bottom = (dy>0) & (np.abs(dx)/np.maximum(radius,1)<10/23)
+coverage = np.clip((1.7-abs(radius-23))*3+.5,0,1)*255
+for side, mask in [('near',~bottom), ('far',bottom)]:
+    plate = np.dstack((color,coverage*mask)).astype('uint8')
+    Image.fromarray(plate).save(art/f'ring-{side}.webp',lossless=True)

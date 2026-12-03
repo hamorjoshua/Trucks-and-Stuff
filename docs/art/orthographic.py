@@ -198,23 +198,7 @@ for name,w,h,c,eye in [("standard",884,366,"#c18d4d",.094),
     disc(x,y,10,(0,0,0,0))
     finish("tag-"+name,1.5)
 
-# The steel spring runs across the page. Only the jaw, rivets and hinge caps
-# appear above the receipt, registered to the exact same full-size board.
-canvas(599,523)
-rect((5,52,593,518),"#9d724d","#6d523c",6,20)
-rect((17,65,581,505),None,"#b28a64",3,12)
-for y in range(76,497,6):
-    d.line([(x,y+2*math.sin(x/40+y)) for x in range(23,579,5)],fill="#a88058")
-finish("clipboard-stock")
-canvas(599,523)
-rect((200,34,400,108),"#736b53","#514c3b",5,15)
-rect((225,47,375,75),"#b8aa86","#665d49",3)
-for x in (215,385): screw(x,57,7)
-rect((170,92,430,162),"#9f9172","#655d49",4,9)
-rect((178,135,422,155),"#b7a783","#776e58",2,3)
-for x in range(245,360,11): d.line((x,103,x,126),fill="#79715e",width=3)
-finish("spring-clip")
-
+# Keep the registered board and pressed-steel foreground from the painted master.
 canvas(412,214)
 rect((4,4,407,209),"#8b795c","#605442",5,12)
 rect((17,19,394,194),"#393830","#ac9773",3,8)
@@ -227,16 +211,6 @@ rect((4,4,175,309),"#e9d8ac","#ac9872",2,4)
 for y in range(135,303,23): d.line((12,y,167,y),fill="#a89977",width=2)
 finish("time-card")
 
-for name,metal,edge,bow in [("nickel","#beb8a4","#726f64",54),("brass","#c7a369","#7d6946",65)]:
-    canvas(180,320)
-    d.polygon([(73,90),(107,90),(107,181),(96,191),(106,201),(96,214),
-               (107,225),(97,237),(104,252),(97,269),(99,282),(85,309),(73,300)],
-              fill=metal,outline=edge,width=4)
-    d.line((82,109,82,289),fill=edge,width=4)
-    rect((90-bow,9,90+bow,109),metal,edge,4,43)
-    rect((90-bow+8,16,90+bow-8,100),None,"#d1c7ab",2,37)
-    d.ellipse((74,24,106,55),fill=(0,0,0,0),outline=edge,width=4)
-    finish("ignition-"+name)
 canvas(92,92)
 disc(46,46,42,brass,"#6f5a3c",4)
 disc(46,46,32,None,"#d2bb80",3)

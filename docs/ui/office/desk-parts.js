@@ -29,24 +29,22 @@ export function pointSelector(box, rate) {
 }
 
 export function acceptedStamp() {
-  return '<span class="strike"><b class="stamp good" role="status">Accepted</b></span>';
+  return '<span class="strike"><span class="stamp-box" aria-hidden="true">ACCEPTED<br>stamp here</span><b class="stamp good" role="status">Accepted</b></span>';
 }
 
 // Milliseconds from pick-up to release. The die makes contact halfway through.
 export const strikeDuration = 400;
 export function paintStrike(holder, t) {
   holder.toggleAttribute("data-finished", t >= 1);
-  holder.firstElementChild.style.visibility = t < .66 ? "hidden" : "";
-  if (t >= 1) return;
-  const turn = Math.min(1, Math.max(0,(t-.12)/.32));
-  const lift = t < .5 ? Math.sin(Math.PI*t/.5)*8 : Math.max(0,(t-.66)*28);
-  const fade = Math.min(1,(1-t)/.18);
+  const contact = t >= .5;
+  holder.toggleAttribute("data-inked", contact);
+  const travel = Math.min(1, t / .43, (1-t) / .32);
+  const lift = t < .5 ? Math.sin(Math.PI*t/.5)*9 : t < .66 ? 0 : Math.sin(Math.PI*(t-.66)/.34)*9;
   const style = holder.style;
+  style.setProperty("--travel", (travel*64)+"px");
   style.setProperty("--lift", -lift+"px");
   style.setProperty("--blur", (1+lift*.45)+"px");
-  style.setProperty("--turn", (-68*(1-turn))+"deg");
-  style.setProperty("--side", (1-turn)*fade);
-  style.setProperty("--side-height", 1-.57*turn);
-  style.setProperty("--top", turn*fade);
-  style.setProperty("--top-height", .5+.5*turn);
+  style.setProperty("--turn", (-68*(1-travel))+"deg");
+  style.setProperty("--side", 1-travel);
+  style.setProperty("--top", travel);
 }

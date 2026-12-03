@@ -2478,20 +2478,29 @@ body.office {
   filter: drop-shadow(2px 3px var(--blur,1px) #3e322276);
   opacity: var(--side,1); pointer-events: none;
 }
-.office button[data-action="accept"] span {
-  inset: auto 0 4px; height: 24px; font: 700 13px/1 var(--type); color: #181e18;
+/* Both the printed field and the resting tool operate the same control. */
+.office button[data-action="accept"], .office .strike {
+  position: relative; display: inline-block; width: 136px; min-width: 136px;
+  height: 64px; min-height: 64px; flex-shrink: 0;
 }
-.office .strike { position: relative; width: 90px; height: 96px; display: inline-grid; place-items: center; }
+.office button[data-action="accept"] .stamp-box, .office .strike .stamp-box {
+  position: absolute; inset: 10px 0 auto auto; width: 73px; height: 44px;
+  display: block; padding: 7px 0; white-space: nowrap; text-align: center; box-sizing: border-box;
+  border: 1px dashed #605945; background: transparent; color: #332f24;
+  font: 700 12px/1.12 var(--type);
+}
+.office button[data-action="accept"]::before, .office .strike::before, .office .strike::after {
+  left: 3px; top: 2px; z-index: 1;
+  transform: translate(var(--travel,0px),var(--lift,0px)) rotate(var(--turn,-68deg));
+}
 .office .strike::after {
-  background-image: url("../public/office/press.webp");
-  width: 72px; height: 72px; left: 9px; top: 8px;
-  transform: translateY(var(--lift,0px)) rotate(var(--turn,0deg)) scaleY(var(--top-height,1));
-  opacity: var(--top,0);
+  background-image: url("../public/office/press.webp"); opacity: var(--top,0);
 }
-.office .strike[data-finished]::before, .office .strike[data-finished]::after { content: none; }
-
-.office .orders .bill { max-height: 88%; padding-bottom: 29px; }
 .office .strike .stamp {
-  padding: 1px 2px; border-width: 2px; font-size: 13px; line-height: 1;
-  letter-spacing: 0; transform: translateY(-4px) scaleX(.87);
+  position: absolute; top: 22px; right: 1px; visibility: hidden;
+  padding: 2px; border-width: 2px; font-size: 13px; line-height: 1; letter-spacing: 0;
 }
+.office .strike[data-inked] .stamp { visibility: visible; }
+.office .strike[data-inked] .stamp-box { color: transparent; }
+.office .clipboard::after { filter: drop-shadow(1px 2px 1px #352d2252); }
+.office .orders .bill { max-height: 88%; padding-bottom: 29px; }

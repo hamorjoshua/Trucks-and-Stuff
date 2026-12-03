@@ -49,6 +49,12 @@ try {
   await detail(".board","board",6);
   await detail(".timeclock","clock",6);
   await detail('[data-action="accept"]',"stamp-rest",10);
+  await detail(".stamp-box","stamp-box",6);
+  const board = page.locator(".clipboard");
+  await board.evaluate(el => el.scrollIntoView({block:"center"}));
+  const rect = await board.boundingBox();
+  await page.screenshot({path:join(dir,"round8-clipboard-clip-3x.png"), clip:{
+    x:rect.x+rect.width*.23, y:rect.y, width:rect.width*.54, height:rect.height*.37}});
   await detail(".hang-set","closed-ring",4,10);
   for (const [i, type] of ["standard","flatbed","reefer"].entries())
     await detail(`.hang-set:nth-of-type(${i+1})`,"thread-"+type,12,93);

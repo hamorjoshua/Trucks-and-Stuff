@@ -5,11 +5,10 @@ const nearWire = `M26 ${bearingY} A23 23 0 1 1 46 ${bearingY}`;
 const farWire = `M46 ${bearingY} A23 23 0 0 1 26 ${bearingY}`;
 
 function wire(path, side) {
-  return `<svg class="thread ${side}" viewBox="0 0 72 58" aria-hidden="true" fill="none" stroke-linecap="round">
-    <path d="${path}" stroke="#3d3a30" stroke-width="3.6"/>
-    <path d="${path}" stroke="#a8a696" stroke-width="2.7"/>
-    <path d="${path}" transform="translate(-.35,-.55)" stroke="#e0dcc7" stroke-width=".85"/>
-    ${side === "near" ? '<path d="M38 9.7 Q50 10 55 17" stroke="#69695c" stroke-width="1.3"/>' : ""}
+  // The hidden centerline registers the painted wire to both moving bores.
+  return `<svg class="thread ${side}" viewBox="0 0 72 58" aria-hidden="true">
+    <path d="${path}" fill="none"/>
+    <image href="../../../public/office/ring-${side}.webp" width="72" height="58"/>
   </svg>`;
 }
 
