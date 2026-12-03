@@ -799,6 +799,33 @@ function returnNotice() {
   </section>`;
 }
 
+function expiry(day) {
+  return day === state.day ? 'Expires today' : day === state.day + 1 ? 'Expires tomorrow' : 'Expires day ' + day;
+}
+
+function attention(forecast) {
+  const items = [];
+  function add(deadline, label, action, value, anchor) {
+    items.push({deadline, link: control(action, '', escape(label), 'text-button', `data-value="${value}" data-anchor="${anchor}"`)});
+  }
+  for (const offer of state.offers.filter(o => o.expiresDay <= state.day + 1))
+    add(offer.expiresDay, NODE_NAMES[offer.nodeId].name + ' · ' + expiry(offer.expiresDay), 'tab', 'contracts', 'contract-offers-title');
+  for (const truck of state.fleet.filter(t => wearKm(t) >= 4400 && !t.shopDays))
+    add(state.day, truckName(truck) + ' · ' + condition(truck), 'inspect', truck.id, 'overhaul-truck');
+  for (const lane of activeLanes(state)) {
+    const short = lane.cargo === 'beams' ? forecast.beams[lane.to].ordered - forecast.lanes[lane.id].quantity : shortageAt(forecast, lane.to, lane.cargo);
+    if (short > 0) add(state.day + 1, laneDescription(lane) + ' · ' + plural(short, cargoUnit(lane)) + ' short tomorrow', 'review-lane', lane.id, 'dispatch-title');
+  }
+  if (forecast.shop.length) add(state.day + 1, 'Tomorrow · ' + shopText(forecast.shop), 'tab', 'fleet', 'service-lane');
+  for (const route of state.report.rival?.routes ?? []) {
+    const node = state.nodes[route.market];
+    const misses = node.tideway?.[route.cargo]?.misses ?? 0;
+    const left = (node.reputation <= 60 ? 3 : 5) + (route.wary ? 3 : 0) - misses;
+    if (misses && left > 0 && left <= 2) add(state.day + left, laneName(route.lane) + ' · possible Tideway transfer in ' + plural(left, 'day'), 'review-lane', route.lane, 'dispatch-title');
+  }
+  return `<section class="panel attention"><h2>Needs attention</h2>${items.length ? '<ul>' + items.sort((a,b) => a.deadline-b.deadline).map(i => '<li>'+i.link+'</li>').join('') + '</ul>' : 'Nothing needs attention today.'}</section>`;
+}
+
 function activeView() {
   if (tab === 'fleet') return fleetPanel(forecastDay(state));
   if (tab === 'contracts') return contractsPanel();
@@ -811,7 +838,7 @@ function activeView() {
     ${dailyForecast(forecastWeek(state), 'Next seven days · deliveries, confidence and service')}</section>${logPanel(true)}${awaySettings()}`;
   const lane = LANE_NAMES[laneId];
   const forecast = forecastDay(state);
-  return `<div class="network-grid${watching ? ' watch-grid' : ''}">
+  return `${watching ? '' : attention(forecast)}<div class="network-grid${watching ? ' watch-grid' : ''}">
     ${freightBoard(lane, forecast)}
     ${watching ? watchPanel() : dispatchPanel(lane, forecast)}
   </div>${logPanel()}`;
@@ -903,8 +930,10 @@ app.addEventListener('click', (event) => {
     return;
   }
   const { action, value, delta } = target.dataset;
+  if (target.dataset.anchor) requestAnimationFrame(() => document.getElementById(target.dataset.anchor)?.scrollIntoView({block:'center'}));
   let message = '';
   switch (action) {
+    case 'inspect': view('fleet'); overhaulId = Number(value); break;
     case 'trial':
       state = toggleTrial(state, value, target.dataset.cargo);
       break;

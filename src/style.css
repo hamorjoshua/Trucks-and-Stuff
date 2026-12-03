@@ -486,3 +486,5 @@ main { padding-bottom: 25px; }
 .share-label { display: block; font-size: .62rem; }
 
 .status-strip {display:flex;justify-content:space-between;gap:.35rem;padding:.55rem .5rem;border-bottom:1px solid var(--line);font-size:clamp(.65rem,2.8vw,.85rem);font-variant-numeric:tabular-nums}
+
+.attention {padding:.75rem 1rem;margin-bottom:1rem}.attention h2 {margin:0}.attention ul {margin:.3rem 0 0;padding:0;list-style:none;max-height:10rem;overflow:auto}.attention button{text-align:left}
