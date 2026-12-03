@@ -775,6 +775,15 @@ sheet.addEventListener('click', event => {
   }
 });
 const growthPlans = {};
+function invitation(id) {
+  return growthProgress(state,id).split(' · ').map(part => {
+    const match = part.match(/(\d+)\/(\d+)/);
+    if (!match) return escape(part);
+    const label = part.replace(match[0],match[1] + ' of ' + match[2]);
+    return `<label class="quantity">${escape(label)}<progress value="${match[1]}" max="${match[2]}"></progress></label>`;
+  }).join('');
+}
+
 function growthOffer(id) {
   if (state.nodes[id]) return '';
   const site = SITES[id];
@@ -796,7 +805,7 @@ function growthOffer(id) {
   }
   return `<section class="panel route-plan">${cardHeader(site.node.name,'map-pin')}<div class="fleet-body">
     <p>${ruleLink('sites')} Opening cost ${dollars(site.cost)}. </p>
-    <p>${available ? 'Invitation earned on day ' + available : 'Invitation requirements'} · ${growthProgress(state, id)}.</p>
+    <p>${available ? 'Invitation earned on day ' + available : 'Invitation requirements'}</p>${invitation(id)}
     ${id === 'westbank' ? `<p>${state.growth?.tidewayFirst ? 'Tideway signed first on day ' + state.growth.tidewayFirst + ' and holds eight daily pallets. Open to serve the balance and bid for trials.' :
       'While you wait, Tideway can earn eight daily pallets by delivering three four-pallet samples. Expanded Tideway reserves samples ahead of regular runs. Full samples delivered · ' + (state.growth?.samples ?? 0) + '/3.'}</p>` : ''}
     ${available ? `<label>Truck for ${site.node.name}<select id="growth-truck-${id}" data-growth="${id}"><option value="">Wait · keep current assignments</option>${state.fleet.map(t => {
