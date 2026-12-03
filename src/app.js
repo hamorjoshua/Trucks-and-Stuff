@@ -264,6 +264,10 @@ function truckBadges(lane) {
   return icon(CARGOS[lane.cargo].icon) + types.map(type => icon(TRUCK_TYPES[type].icon)).join('');
 }
 
+function meter(value, max, ticks, label) {
+  return `<span class="meter" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${Math.min(value,max)}"><i style="width:${Math.min(100,value/max*100)}%"></i>${ticks.map(n => `<b title="${count(n)}" style="left:${n/max*100}%"></b>`).join('')}</span>`;
+}
+
 function truckPicker(lane, weather) {
   const assigned = roster(state, lane.id);
   const selected = pendingMove?.lane === lane.id ? pendingMove.id : 0;
@@ -356,6 +360,7 @@ function dispatchPanel(lane, forecast) {
     <div class="dispatch-body">
       <div class="dispatch-label">${icon(cargo.icon)} ${cargo.name} <span>·</span> ${lane.km} km</div>
       <div class="dispatch-route"><strong>${origin.name}</strong> ${icon('arrow-right')} <strong>${destination.name}</strong></div>
+      ${market ? `<label class="quantity">Tomorrow · ${Math.max(0,requested-risk)} of ${plural(requested,cargoUnit(lane))} · ${risk} short<progress max="${requested || 1}" value="${Math.max(0,requested-risk)}"></progress></label>` : ''}
       <dl class="dispatch-kpis">
         <div><dt>${market ? 'Demand tomorrow' : 'Stock at origin'}</dt><dd>${count(market ? requested : state.nodes[lane.from].stock[lane.cargo])} <small>${cargoUnit(lane)}s</small></dd></div>
         <div><dt>Capacity tomorrow</dt><dd>${count(nextLane?.capacity ?? 0)} <small>${cargoUnit(lane)}s</small></dd></div>
@@ -363,8 +368,8 @@ function dispatchPanel(lane, forecast) {
       </dl>
       ${lane.cargo === 'food' ? `${ruleLink('loading')}` : ''}
       ${beam ? `${ruleLink('beams')}` : ''}
-      <p>Today · ${laneResult(lane.id, priorLane)}</p>
-      ${market ? `<p class="customer-confidence" title="Reliable service grows demand and the rate this customer pays.">Customer confidence <strong>${count(state.nodes[lane.to].reputation)}/100</strong> ${marketWarning(state.nodes[lane.to], state.day)}${state.nodes[lane.to].orderTier ? ` · Regional order adds ${3 * state.nodes[lane.to].orderTier} daily pallets per ordered cargo.` : ''}</p>` : ''}
+      
+      ${market ? `<p class="customer-confidence" title="Reliable service grows demand and the rate this customer pays.">Customer confidence <strong>${count(state.nodes[lane.to].reputation)}/100</strong> ${meter(state.nodes[lane.to].reputation,100,[60,70,80],'Customer confidence')} ${marketWarning(state.nodes[lane.to], state.day)}${state.nodes[lane.to].orderTier ? ` · Regional order adds ${3 * state.nodes[lane.to].orderTier} daily pallets per ordered cargo.` : ''}</p>` : ''}
       ${market && marketSplit(lane.to) ? `<p>${marketSplit(lane.to)} · trend over recent operating days</p>${rivalDispatch(state.report, lane.to)}${trialBids(lane.to, forecast)}` : ''}
       <div class="assignment"><div><h3>Trucks assigned</h3><p>${idleText}</p></div>${truckPicker(lane, forecast.weather)}</div>
       <section class="dispatch-forecast" aria-label="Tomorrow">

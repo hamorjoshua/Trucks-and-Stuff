@@ -490,3 +490,5 @@ main { padding-bottom: 25px; }
 .attention {padding:.75rem 1rem;margin-bottom:1rem}.attention h2 {margin:0}.attention ul {margin:.3rem 0 0;padding:0;list-style:none;max-height:10rem;overflow:auto}.attention button{text-align:left}
 
 .rules-sheet {width:min(34rem,94vw);max-height:84dvh;padding:0 1.2rem 1rem;color:var(--ink);border:1px solid var(--line);border-radius:12px}.rules-sheet header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:white}.rules-sheet section{scroll-margin-top:4rem}.rules-sheet::backdrop{background:#142a24aa}.rules-sheet p{font-size:.87rem}
+
+.quantity,.truck-picker > div > span{display:block}.quantity progress,progress{display:block;width:100%;accent-color:#39795c}.meter{display:inline-block;position:relative;width:6rem;height:.55rem;background:#dce6df;border-radius:.2rem}.meter i{display:block;height:100%;background:#577960}.meter b{position:absolute;top:-2px;bottom:-2px;width:1px;background:#233e30}
