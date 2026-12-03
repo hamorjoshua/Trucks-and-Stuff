@@ -290,7 +290,9 @@ function truckPicker(lane, weather) {
 function priorityOutlook(lane, current) {
   const candidate = setPriority(state, lane.id);
   const proposed = forecastDay(candidate);
+  let changed = false;
   function row(label, before, after, format = count) {
+    changed ||= before !== after;
     const change = after > before ? 'gain' : after < before ? 'loss' : '';
     return `<tr><th scope="row">${escape(label)}</th><td>${format(before)}</td><td class="${change}">${format(after)}</td></tr>`;
   }
@@ -304,11 +306,13 @@ function priorityOutlook(lane, current) {
   });
   const beamRows = Object.keys(current.beams).filter(id => current.beams[id].ordered).map(id =>
     row(NODE_NAMES[id].name + ' beams', current.beams[id].delivered, proposed.beams[id].delivered));
+  const profitRow = row('Operating profit', current.profit, proposed.profit, dollars);
+  if (!changed) return '<p>Tomorrow · No change with this priority.</p>';
   const firstLane = LANE_NAMES[state.priority];
   return `<div class="priority-outlook">
-    <table><caption>First dispatch outlook · Day ${count(current.day)}</caption>
-      <thead><tr><th scope="col">Outcome</th><th scope="col">Current</th><th scope="col">${candidate.priority ? 'Lane first' : 'Priority cleared'}</th></tr></thead>
-      <tbody>${markets.join('')}${beamRows.join('')}${row('Operating profit', current.profit, proposed.profit, dollars)}${orders.join('')}</tbody>
+    <table><caption>Tomorrow</caption>
+      <thead><tr><th scope="col">Outcome</th><th scope="col">Current</th><th scope="col">${candidate.priority ? 'With this lane prioritized' : 'Priority cleared'}</th></tr></thead>
+      <tbody>${markets.join('')}${beamRows.join('')}${profitRow}${orders.join('')}</tbody>
     </table>
     ${firstLane && firstLane.id !== lane.id ? `<p>${escape(laneDescription(firstLane))} currently goes first.</p>` : ''}
   </div>`;
@@ -363,8 +367,8 @@ function dispatchPanel(lane, forecast) {
       ${market ? `<p class="customer-confidence" title="Reliable service grows demand and the rate this customer pays.">Customer confidence <strong>${count(state.nodes[lane.to].reputation)}/100</strong> ${marketWarning(state.nodes[lane.to], state.day)}${state.nodes[lane.to].orderTier ? ` · Regional order adds ${3 * state.nodes[lane.to].orderTier} daily pallets per ordered cargo.` : ''}</p>` : ''}
       ${market && marketSplit(lane.to) ? `<p>${marketSplit(lane.to)} · trend over recent operating days</p>${rivalDispatch(state.report, lane.to)}${trialBids(lane.to, forecast)}` : ''}
       <div class="assignment"><div><h3>Trucks assigned</h3><p>${idleText}</p></div>${truckPicker(lane, forecast.weather)}</div>
-      <section class="dispatch-forecast" aria-label="Next day forecast">
-        <div class="forecast-heading">${icon('chart-no-axes-combined')} <h3>Next day forecast</h3></div>
+      <section class="dispatch-forecast" aria-label="Tomorrow">
+        <div class="forecast-heading">${icon('chart-no-axes-combined')} <h3>Tomorrow</h3></div>
         <p><strong>${plural(nextQuantity, cargoUnit(lane))}</strong> expected on this lane.${stoppedBy ? ` ${stoppedBy}` : ''}${risk ? ` ${destination.name} could still be ${plural(risk, cargoUnit(lane))} short.` : ''}</p>
         ${addedQuantity ? `<p>Assigning another truck would move ${plural(addedQuantity, 'additional ' + cargoUnit(lane))}${profitImpact ? ` and change projected profit by ${deltaCash(profitImpact)}` : ''}.</p>`
           : whatIf ? '<p>Another truck would not increase shipments on this lane tomorrow.</p>' : ''}
@@ -599,9 +603,14 @@ function laneResult(id, run) {
 function weekSummary(current, proposed, signing) {
   const ids = Object.keys(proposed[0].markets);
   const plans = [current, proposed];
-  const row = (label, fn) => `<tr><th scope="row">${label}</th>${plans.map(days => `<td>${fn(days)}</td>`).join('')}</tr>`;
+  let changed = false;
+  const row = (label, fn) => {
+    const [before, after] = plans.map(fn);
+    changed ||= before !== after;
+    return `<tr><th scope="row">${label}</th><td>${before}</td><td>${after}</td></tr>`;
+  };
   const sum = (days, fn) => Math.round(days.reduce((total, day) => total + fn(day), 0));
-  return `<div class="priority-outlook"><table><caption>Days ${current[0].day}–${current.at(-1).day} with these assignments</caption>
+  const table = `<div class="priority-outlook"><table><caption>Next 7 days</caption>
     <thead><tr><th>Estimated outcome</th><th>${signing ? 'Wait' : 'Current'}</th><th>${signing ? 'Sign' : 'Proposed'}</th></tr></thead><tbody>
     ${ids.map(id => row(NODE_NAMES[id].name + ' · regular pallets', days => days[0].markets[id]
       ? sum(days, d => d.markets[id].delivered) + ' / ' + sum(days, d => d.markets[id].ordered) : '—')
@@ -611,6 +620,7 @@ function weekSummary(current, proposed, signing) {
     ${row('Food spoiled', days => sum(days, d => d.spoiled))}
     ${row('Days a lane loses a truck', days => days.reduce((n, d) => n + d.laneLoss, 0).toFixed(1))}
     ${row('Closing cash', days => dollars(days.at(-1).cash))}</tbody></table></div>`;
+  return changed ? table : '<p>No change over the next 7 days.</p>';
 }
 
 const weekAssumptions = 'Tomorrow uses known loads, weather and shop bookings. Repair costs and later coverage are estimates across 16 scenarios. Later weather uses the usual regional conditions and includes announced disruptions.';
@@ -668,9 +678,9 @@ function fairhavenOffer() {
     ${disruptionNotices(state, state.day)}
     ${available ? `${ruleLink('forecast')}${weekSummary(current, proposed, signing)}
     <p><strong>${signing ? 'If you wait' : 'Current shop schedule'}</strong><br>${serviceSchedule(current)}</p>
-    <p><strong>${signing ? 'If you sign' : 'Estimated shop schedule'}</strong><br>${serviceSchedule(proposed)}</p>
-    ${dailyForecast(current, signing ? 'Daily forecast if you wait' : 'Daily forecast with current policy')}
-    ${dailyForecast(proposed, signing ? 'Daily forecast if you sign' : 'Daily forecast with proposed policy')}` : '<p>More cash is needed to open this route.</p>'}
+${serviceSchedule(current) !== serviceSchedule(proposed) ? `    <p><strong>${signing ? 'If you sign' : 'Estimated shop schedule'}</strong><br>${serviceSchedule(proposed)}</p>` : ''}
+    ${dailyForecast(current, signing ? 'Next 7 days · if you wait' : 'Next 7 days · current')}
+    ${JSON.stringify(current) !== JSON.stringify(proposed) ? dailyForecast(proposed, signing ? 'Next 7 days · if you sign' : 'Next 7 days · proposed') : ''}` : '<p>More cash is needed to open this route.</p>'}
     ${offerOpen ? `<details class="week-detail"><summary>Recent market service</summary>${marketHistory()}</details>` : ''}
     ${control(signing ? 'sign-fairhaven' : 'apply-policy', '', signing ? 'Open direct route · ' + dollars(FAIRHAVEN_COST) : 'Apply dispatch policy', 'primary-button',
       `data-value="${donor}" ${available ? '' : 'disabled'}`)}</div></section>`;
@@ -873,7 +883,7 @@ function activeView() {
       ${disruptionNotices(day, day.day)}${beamRecord(day.beams)}
       ${Object.entries(day.lanes).map(([id, run]) => `<p>${laneName(id)} · ${laneResult(id, run)}</p>`).join('')}</details>`).join('')}
     ${ruleLink('forecast')}
-    ${dailyForecast(forecastWeek(state), 'Next seven days · deliveries, confidence and service')}</section>${logPanel(true)}${awaySettings()}`;
+    ${dailyForecast(forecastWeek(state), 'Next 7 days')}</section>${logPanel(true)}${awaySettings()}`;
   const lane = LANE_NAMES[laneId];
   const forecast = forecastDay(state);
   return `${watching ? '' : attention(forecast)}<div class="network-grid${watching ? ' watch-grid' : ''}">
