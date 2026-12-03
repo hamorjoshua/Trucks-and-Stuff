@@ -2164,3 +2164,204 @@
 
 .office .receipt .stamp { position: static; margin-block: 6px 0; }
 .office .receipt .written { padding-top: 8px; }
+
+/* Rigid objects are sized from their painted outlines. Flexible paper uses
+   independent grain, edges and punched masks at a fixed print density. */
+.office .wall-inner { grid-template-columns: minmax(0,1fr) 152px; }
+.office .timeclock, .motion-desk .clock-line .timeclock {
+  width: 152px; height: auto; aspect-ratio: 282/218;
+  background-size: contain; background-position: center;
+}
+.office .timeclock .slot { left: 56.5%; width: 32%; top: 13%; height: 49%; }
+.office .timeclock .card {
+  position: absolute; width: 100%; height: auto; aspect-ratio: 90/157;
+  top: 0; left: 0; background-size: contain; align-content: start;
+  padding: 8px 0 0;
+}
+.office .timeclock .card strong { font-size: 21px; }
+.office .clock-lip { position: absolute; inset: 0; background: url("../public/office/slot-lip.webp") center/contain no-repeat; }
+.office .manual-latch { width: 141px; height: 45px; background-size: contain; }
+.office .speed-box {
+  width: min(182px,100%); height: auto; aspect-ratio: 597/333;
+  min-height: 0; padding: 0 10px; background-size: contain;
+}
+.office .speed-box button, .motion-desk .speed-box button[aria-pressed="true"] {
+  height: 78%; padding-bottom: 6px; width: 32%;
+}
+.office .speed-box button[aria-pressed="true"]::before {
+  inset: -4% 12% 35%; background-position: center bottom;
+}
+.office .speed-box button[aria-pressed="true"] .notch {
+  background: none; color: #ffe6a1; text-shadow: 0 0 3px #c39653;
+}
+.office .speed-box:not(:has([aria-pressed="true"]))::after { top: 19%; left: 12%; height: 38%; }
+.office .stop-window { top: 37%; font-size: 13px; }
+
+.office .ink-mark { mask: none; }
+.office .board, .office:not(.motion-desk) .board, .motion-desk .board {
+  padding: 0 0 10px; border: 0; border-image: none; background: url("../public/office/board-fibre.png") 0 0 / 192px;
+}
+.office .board h2 { display: block; margin: 0; padding: 9px 12px 6px; min-height: 36px; background: none; }
+.office peg-field { display: block; position: relative; background: url("../public/office/peg-grid.png") 0 0 / 192px 192px repeat; }
+.office .board .keytag {
+  position: absolute; margin: 0; min-height: 0; padding: 9px 13px 8px 53px;
+  border: 0; border-radius: 0; background: var(--tag) center/contain no-repeat;
+  transform-origin: var(--eye-x) var(--eye-y); filter: var(--prop-shadow);
+  --tag: url("../public/office/tag-standard.webp");
+}
+.office .board .keytag.flatbed { --tag: url("../public/office/tag-flatbed.webp"); }
+.office .board .keytag.refrigerated { --tag: url("../public/office/tag-reefer.webp"); }
+.office .board .keytag::before, .office .board .keytag::after { content: none; }
+.office .board .eyelet {
+  position: absolute; top: var(--eye-y); left: var(--eye-x); translate: -50% -50%;
+  width: 14px; height: 14px; background: url("../public/office/grommet.webp") center/contain no-repeat;
+  border: 0; transform: none;
+}
+.office .board .eyelet::before, .office .board .eyelet::after { content: none; }
+.office .eyelet .ring, .office .eyelet .key { position: absolute; display: block; filter: drop-shadow(1px 2px 1px #35281966); }
+.office .eyelet .ring {
+  z-index: 2; left: 2px; top: 5px; width: 21px; height: 23px;
+  background: url("../public/office/split-ring.webp") center/contain no-repeat;
+}
+.office .eyelet .key { height: var(--key-length,94px); aspect-ratio: 321/607; left: 13px; translate: -50% 0; top: calc(26px - var(--key-length)*.15); background: url("../public/office/ignition-nickel.webp") top center/contain no-repeat; }
+.office .flatbed .key { aspect-ratio: 384/588; top: calc(26px - var(--key-length)*.20); background-image: url("../public/office/ignition-brass.webp"); rotate: 12deg; transform-origin: 50% 14%; }
+.office .refrigerated .key { rotate: -9deg; transform-origin: 50% 14%; }
+.office .wire-hook {
+  position: absolute; width: 22px; height: 32px; z-index: 3;
+  transform-origin: 2px 2px; transform: translate(-2px,-2px) rotate(-49deg);
+  background: url("../public/office/wire.webp") center/contain no-repeat;
+  filter: drop-shadow(1px 1px 1px #32271a70); pointer-events: none;
+}
+.office .board .keytag h3 { padding-right: 35px; font-size: 20px; line-height: 1.1; }
+.office .board .keytag p { font-size: 13px; line-height: 1.1; margin-block: 2px; }
+.office .board .flatbed, .office .board .refrigerated { padding-top: 13px; }
+.office .keytag > .ink-mark { top: 7px; right: 16px; width: 34px; height: 30px; }
+.office .board .service { grid-template-columns: 82px minmax(0,1fr); gap: 4px; margin: 4px 0 0; }
+.office .odometer {
+  background-size: contain; padding: 0; width: 82px; min-width: 0; height: 43px;
+  display: inline-flex; align-items: center; justify-content: center; font: 700 13px var(--type); letter-spacing: 0;
+}
+.office .odometer small { font-size: 11px; }
+.office .sticker, .office .keytag .service .sticker {
+  background: var(--decal, url("../public/office/service-stock.webp")) center/contain no-repeat;
+  width: min(100%,153px); aspect-ratio: 2.7; justify-self: end;
+  padding: 5px 10px; gap: 1px; min-width: 0; align-content: center;
+}
+.office .sticker.warn { --decal: url("../public/office/wear-stock.webp"); }
+.office .sticker.risk { --decal: url("../public/office/risk-stock.webp"); }
+.office .sticker-samples { padding: 6px 5px 0; margin: 0; }
+.office .sticker-samples .sticker:first-child { rotate: -1.1deg; }
+.office .sticker-samples .sticker:last-child { rotate: 1deg; }
+
+/* The foreground pieces retain the registration of their full-size backs. */
+.office .orders, .office .form-tray, .office .clipboard, .office .binder {
+  position: relative; box-sizing: border-box; height: auto; min-height: 0;
+  padding: 0; isolation: isolate; background-position: center;
+  background-repeat: no-repeat; background-size: contain;
+}
+.office .orders, .office .form-tray { aspect-ratio: 566/573; background-image: url("../public/office/in-tray.webp"); }
+.office .clipboard { aspect-ratio: 599/523; background-image: url("../public/office/clipboard-stock.webp"); }
+.office .binder { aspect-ratio: 600/442; background-image: url("../public/office/binder.webp"); }
+.office .orders::after, .office .form-tray::after, .office .clipboard::after, .office .binder::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: var(--foreground) center/contain no-repeat;
+}
+.office .orders, .office .form-tray { --foreground: url("../public/office/tray-lip.webp"); }
+.office .clipboard { --foreground: url("../public/office/spring-clip.webp"); }
+.office .binder { --foreground: url("../public/office/binder-rings.webp"); }
+.office .binder::before { content: none; }
+.office .orders > .in-plate, .office .form-tray > .in-plate { bottom: 2.1%; height: 6%; left: 38%; width: 24%; z-index: 3; }
+.office .orders .bill, .office .form-tray .bill {
+  position: absolute; inset: auto 6.4% 6.4%; max-height: 85%;
+  min-height: 64%; margin: 0; rotate: -.6deg; overflow: auto;
+  padding: 9px 17px 23px;
+}
+.office .orders .bill h4 { margin: 8px 0; font-size: 26px; }
+.office .orders .bill .entries > div { padding: 3px 0; }
+.office .bill-foot { margin-top: 5px; }
+.office button[data-action="accept"] {
+  background-size: contain; width: 96px; height: 102px;
+  min-width: 96px; min-height: 102px; padding: 64px 6px 9px;
+  font: 700 13px/1 var(--type);
+}
+.office .clipboard .receipt {
+  position: absolute; inset: 24% 6% 7%; margin: 0; padding: 19px 17px 8px; rotate: -.5deg; overflow: auto;
+}
+.office .clipboard .receipt h2 { font-size: 19px; }
+.office .binder-leaf {
+  position: absolute; inset: 5% 4% 5% 25%; padding: 10px 9px 8px 11%;
+  overflow: auto; background: url("../public/office/bond-grain.png") 0 0 / 64px repeat;
+  box-shadow: 1px 2px 2px #251e1990; color: #29312d;
+}
+.office .binder-leaf h2 { font-size: 18px; line-height: 1; }
+.office .binder .manual-page p { font-size: 14px; line-height: 1.28; }
+.office .binder .divider { padding: 5px 0 2px; }
+.office .sheet, .office .bill, .office .receipt, .office .away-stack {
+  --stock-grain: url("../public/office/order-stock-grain.png");
+  border: 0; border-image: none; border-radius: 0;
+  background: var(--stock-grain) 0 0 / 54px repeat;
+  box-shadow: inset 0 -2px #858e89, inset 0 -4px #cbd4d1;
+  mask-repeat: no-repeat; mask-size: 100% 100%;
+}
+.office .bill { --stock-grain: url("../public/office/carbon-blue-grain.png"); }
+.office .receipt, .office .away-stack { --stock-grain: url("../public/office/carbon-pink-grain.png"); }
+.office:not(.motion-desk) .sheet, .motion-desk .sheet { padding-inline: 20px; }
+.office .tape, .office .slip, .office .memo, .office .letter, .office .samples,
+.office .ledger, .office .letterheads span {
+  border: 0; border-image: none; background: var(--paper-grain) 0 0/64px repeat;
+  --paper-grain: url("../public/office/till-strip-grain.png");
+}
+.office .tape, .office .slip, .office .memo, .office .letterheads span {
+  mask: var(--tear, url("../public/office/tear-0.png")) center / 100% 100% no-repeat;
+}
+.office .slip { --tear: url("../public/office/tear-1.png"); }
+.office .letterheads span { --tear: url("../public/office/tear-2.png"); }
+.office .letterheads span + span { --tear: url("../public/office/tear-3.png"); }
+.office .memo { --paper-grain: url("../public/office/tideway-letter-grain.png"); --tear: url("../public/office/tear-3.png"); padding: 13px 42px 12px 15px; }
+.office .letter { --paper-grain: url("../public/office/site-letter-grain.png"); padding: 17px; }
+.office .samples, .office .ledger { --paper-grain: url("../public/office/bond-grain.png"); padding: 13px 15px; }
+.office .ledger { background-image: repeating-linear-gradient(0deg,transparent 0 22px,#7797a442 22px 23px),var(--paper-grain); background-size: auto,64px; }
+.office .wall h1,.office .slips h2 { background-size: cover; }
+.office .map-face .pin,.office .map-face .freight-tag,.office .folders span,.office .motion-link,.motion-desk .bench-tools button { background-size: cover; }
+@media(max-width:365px) {
+  .office .board .keytag { padding-left: 57px; }
+  .office .board .service { grid-template-columns: 65px 1fr; }
+  .office .board .odometer { width: 65px; font-size: 12px; }
+  .office .board .sticker { font-size: 12px; }
+  .office .binder-leaf { padding-top: 7px; }
+}
+.office .ink-mark > use { filter: url(#printed-mark); }
+.office .board .keytag { padding-top: 14px; }
+.office .keytag > .ink-mark { top: 12px; right: 20px; }
+.office .clipboard .receipt { padding-top: 30px; }
+.office .orders .bill h4 { margin: 4px 0; }
+.office .orders .bill .ticket-head { padding-bottom: 4px; }
+.office .orders .bill .entries > div { line-height: 1; padding: 2px 0; }
+.office .orders .bill .entries dd { line-height: 1.1; }
+.office .orders { margin-left: 2%; }
+.office button[data-action="accept"] { position: relative; width: 90px; height: 96px; min-width: 90px; min-height: 96px; padding: 0; }
+.office button[data-action="accept"] span {
+  position: absolute; inset: 71% 6% 7%; display: grid; place-content: center;
+  font: 700 12px/.95 var(--type);
+}
+.office .board .flatbed, .office .board .refrigerated { padding-left: 62px; }
+.office .clipboard .receipt { padding-top: 36px; }
+.office .binder-leaf {
+  mask-image: radial-gradient(circle at 7% 17.2%, transparent 2.2px, black 3.2px),
+    radial-gradient(circle at 7% 49.2%, transparent 2.2px, black 3.2px),
+    radial-gradient(circle at 7% 82.1%, transparent 2.2px, black 3.2px);
+  mask-composite: intersect;
+}
+.office .folders span:first-child, .motion-desk button:is([data-action="day"],[data-action="assign"],[data-action="overhaul"],[data-action="quarry"]) {
+  background: url("../public/office/till-strip-grain.png") center/64px repeat;
+  mask: url("../public/office/tear-1.png") center/100% 100% no-repeat;
+  color: #30291f;
+}
+.motion-desk button[data-action="sound"] { background-size: cover; }
+.office .board .flatbed, .office .board .refrigerated { padding-left: 69px; }
+@media (max-width:365px) {
+  .office .binder { margin-inline: 0; }
+  .office .binder-leaf { padding: 6px 7px 6px 9%; }
+  .office .binder .manual-page p { font-size: 13.5px; line-height: 1.22; }
+  .office .binder-leaf h2 { font-size: 16px; }
+}

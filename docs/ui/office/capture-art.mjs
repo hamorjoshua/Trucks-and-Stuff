@@ -1,4 +1,5 @@
 // Serve the repository root and set OFFICE_URL to that origin before running.
+import { checkAssembly } from "./assembly-check.mjs";
 import { chromium } from "playwright-core";
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -24,32 +25,43 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
   )
     throw new Error("The specimen exceeds its 390 px viewport");
-  await page.screenshot({ path: join(dir, "round4-390-3x.png") });
+  await page.screenshot({ path: join(dir, "round5-390-3x.png") });
   await page.screenshot({
-    path: join(dir, "round4-full-3x.png"),
+    path: join(dir, "round5-full-3x.png"),
     fullPage: true,
   });
 
   // Capture at the phone's native layout and device scale, including the
   // hook above the tag. A locator alone would clip overhanging hardware.
-  async function detail(selector, name, padding = 6) {
+  async function detail(selector, name, padding = 6, below = 0) {
     const target = page.locator(selector).first();
     await target.evaluate(el => el.scrollIntoView({ block: "center" }));
-    const clip = await target.evaluate((el, pad) => {
+    const clip = await target.evaluate((el, [pad, extra]) => {
       const box = el.getBoundingClientRect();
       const x = Math.max(0, box.left - pad);
       const y = Math.max(0, box.top - pad);
       return { x, y, width: Math.min(innerWidth, box.right + pad) - x,
-        height: Math.min(innerHeight, box.bottom + pad) - y };
-    }, padding);
-    await page.screenshot({ path: join(dir, "round4-" + name + "-3x.png"), clip });
+        height: Math.min(innerHeight, box.bottom + pad + extra) - y };
+    }, [padding, below]);
+    await page.screenshot({ path: join(dir, "round5-" + name + "-3x.png"), clip });
   }
-  await detail(".wall", "header", 2);
-  await detail(".keytag", "key-tag", 13);
-  await detail(".orders", "order-form");
-  await detail(".wall-map", "map");
-  await detail(".map-face", "markers", 2);
+  for (const args of [
+    [".wall","header"], [".timeclock","clock"], [".speed-box","speed"],
+    [".manual-latch","rules"], [".wall h1","title"], [".tape","tally"],
+    [".slips","attention"], [".route","dispatch"], [".board","board"],
+    [".keytag","key-tag",12,48], [".flatbed","flatbed",12,64],
+    [".refrigerated","reefer",12,64], [".sticker-samples","stickers"],
+    [".odometer","odometer"], [".orders","order-form"], ['[data-action="accept"]',"stamp"],
+    [".clipboard","clipboard"], [".binder","binder"], [".wall-map","map"],
+    [".map-face","markers"], [".letter","site-letter"], [".memo","tideway"],
+    [".ledger","accounts"], [".folders","folders"], [".samples","ink-samples"],
+  ]) await detail(...args);
   async function checkPhone() {
+    for (const width of [360, 430, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await checkAssembly(page);
+    }
     const issues = await page.evaluate(() => {
       const issues = [];
       if (document.documentElement.scrollWidth > innerWidth) issues.push("overflow");
@@ -227,8 +239,9 @@ try {
     "64k",
     "-movflags",
     "+faststart",
-    join(dir, "round4-motion.mp4"),
+    join(dir, "round5-motion.mp4"),
   ]);
+  execFileSync("python", [join(dir, "../../art/review-sheets.py")]);
 } finally {
   await browser.close();
   await rm(temp, { recursive: true, force: true });

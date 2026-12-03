@@ -12,9 +12,9 @@
   <symbol id="food" viewBox="0 0 24 24"><path d="M3 11h18l-2 10H5zM4 9q-2-7 5-5l2 5zm7 0q-1-7 5-8l-1 4q6-3 6 4z"/></symbol>
   <symbol id="materials" viewBox="0 0 24 24"><path d="m1 6 15-4 7 3-15 5zm0 3 6 3v4l-6-3zm9 3 13-4v4l-13 4zm-9 4 6 3 16-5v4L7 23l-6-3z"/></symbol>
   <symbol id="beams" viewBox="0 0 24 24"><path d="M2 3h20v4h-7v10h7v4H2v-4h7V7H2z"/></symbol>
-  <symbol id="truck" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M1 4h13v11h1V8h4l4 5v5h-2a3 3 0 0 1-6 0H9a3 3 0 0 1-6 0H1zm16 6v3h4l-3-3z"/></symbol>
+  <symbol id="truck" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M1 4h13v11H1zm14 4h4l4 5v4h-8zm2 2v3h4l-2.5-3zM1 16h14v2H1z"/><circle cx="5.5" cy="18" r="2.8"/><circle cx="18.5" cy="18" r="2.8"/></symbol>
   <symbol id="flatbed" viewBox="0 0 24 24"><path d="M1 11h13v3H1zm0 4h14V7h4l4 6v5h-2a3 3 0 0 1-6 0H9a3 3 0 0 1-6 0H1z"/></symbol>
-  <symbol id="reefer" viewBox="0 0 24 24"><path d="M1 5h9v7h4v3h1V9h5l3 5v4h-2a3 3 0 0 1-6 0H9a3 3 0 0 1-6 0H1zm11-2h4v7h-4z"/></symbol>
+  <symbol id="reefer" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M1 5h10V3h5v7h-3v5H1zm2 2v2h6V7zm0 4v2h6v-2zm12 0h5l3 4v3h-8zm2 1.8V15h3.5l-1.8-2.2zM1 16h14v2H1z"/><circle cx="5.5" cy="18.5" r="2.8"/><circle cx="18.5" cy="18.5" r="2.8"/></symbol>
   <symbol id="warning" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2 23 21H1zm-1.5 6 .5 7h2l.5-7zm.2 9v2.5h2.6V17z"/></symbol>
   <symbol id="risk" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 2h10l5 5v10l-5 5H7l-5-5V7zm0 7 3 3-3 3 2 2 3-3 3 3 2-2-3-3 3-3-2-2-3 3-3-3z"/></symbol>
 </svg>

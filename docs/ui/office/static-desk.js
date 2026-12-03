@@ -1,4 +1,5 @@
 import "./survey.js";
+import { fitForms } from "./office-assembly.js";
 import { gestures } from "../../../src/office-motion.js";
 import { clock, speedBox, mark } from "./desk-parts.js";
 
@@ -27,3 +28,5 @@ document.addEventListener("click", event => {
       stamp.animate(Array.from({ length: 13 }, (_, i) => ({ transform: gestures.stamp(i / 12) })), 220);
   }
 });
+
+fitForms(document);

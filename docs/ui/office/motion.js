@@ -22,6 +22,7 @@ import {
 import { OfficeMotion, drums, gestures } from "../../../src/office-motion.js";
 
 import "./survey.js";
+import { fitForms } from "./office-assembly.js";
 import { clock as timeClock, speedBox, mark } from "./desk-parts.js";
 import { play, setSound } from "./sound.js";
 
@@ -121,9 +122,9 @@ export function render() {
       <div class="pallets" aria-hidden="true" style="grid-template-columns:repeat(${Math.max(1, target)},1fr)">${Array.from({ length: target }, (_, i) => `<i class="empty"><b></b></i>`).join("")}</div>
       <footer class="confidence"><div>Customer confidence <strong>${confidence}/100</strong></div><div class="ruler"><i style="--at:${confidence}%"></i></div><div class="ticks"><span>60</span><span>70</span><span>80</span></div></footer>
       ${button("assign", (assigned ? "Release" : "Assign") + " #" + spareId)}</article>
-    <section class="board"><h2>${truck.shopDays ? "Workshop hook" : "Lane assignments"}</h2><div class="keytag ${truck.shopDays ? "workshop-hook" : ""}"><i class="eyelet"></i>${mark("truck")}<div><h3>Standard #5</h3><p>Crossroads → Northmarket</p></div>
-      <div class="service"><strong class="odometer"><span id="wear"></span><small>km</small></strong><span class="sticker ${truck.shopJob === "breakdown repair" || wear >= WEAR_RISK ? "risk" : wear >= WEAR_WARNING ? "warn" : ""}"><b title="${esc(service)}">${wear >= WEAR_WARNING ? mark(wear >= WEAR_RISK ? "risk" : "warning") : ""}${esc(service.replace("high breakdown risk", "high risk").replace("breakdown repair", "repair"))}</b><span>${wear < WEAR_WARNING ? "Warn 4,400 km" : wear < WEAR_RISK ? "Risk 5,400 km" : "High at 7,000 km"}</span></span></div></div></section>
-    <div class="form-tray"><h2 class="in-plate" aria-label="Incoming orders">IN</h2>${status === "expired" ? '<span class="filed">Expired order filed</span>' : ""}<article class="bill"><header class="ticket-head"><h2>Order form</h2><span>${esc(form.nodeId)}</span></header><div class="bill-foot"><span>${form.quantity} ${esc(form.cargo)} pallets</span>${status === "open" ? button("accept", "Accept contract") : `<b class="stamp ${status === "accepted" ? "good" : "bad"}">${status}</b>`}</div></article></div>
+    <section class="board"><h2>${truck.shopDays ? "Workshop hook" : "Lane assignments"}</h2><peg-field><div class="keytag ${truck.shopDays ? "workshop-hook" : ""}"><i class="eyelet"></i>${mark("truck")}<div><h3>Standard #5</h3><p>Crossroads → Northmarket</p></div>
+      <div class="service"><strong class="odometer"><span id="wear"></span><small>km</small></strong><span class="sticker ${truck.shopJob === "breakdown repair" || wear >= WEAR_RISK ? "risk" : wear >= WEAR_WARNING ? "warn" : ""}"><b title="${esc(service)}">${wear >= WEAR_WARNING ? mark(wear >= WEAR_RISK ? "risk" : "warning") : ""}${esc(service.replace("high breakdown risk", "high risk").replace("breakdown repair", "repair"))}</b><span>${wear < WEAR_WARNING ? "Warn 4,400 km" : wear < WEAR_RISK ? "Risk 5,400 km" : "High at 7,000 km"}</span></span></div></div></peg-field></section>
+    <div class="form-tray"><h2 class="in-plate" aria-label="Incoming orders">IN</h2>${status === "expired" ? '<span class="filed">Expired order filed</span>' : ""}<article class="bill"><header class="ticket-head"><h2>Order form</h2><span>${esc(form.nodeId)}</span></header><div class="bill-foot"><span>${form.quantity} ${esc(form.cargo)} pallets</span>${status === "open" ? button("accept", "<span>Accept contract</span>") : `<b class="stamp ${status === "accepted" ? "good" : "bad"}">${status}</b>`}</div></article></div>
     <section class="ledger"><h2>Dispatch history</h2><ul class="ledger-events">${events.map((e) => `<li>${esc(e.title)}<b class="stamp ${stampFor(e) === "Delivered" ? "good" : "bad"}">${stampFor(e)}</b></li>`).join("")}</ul></section>
     <section class="wall-map"><survey-print><div class="map-face"><svg class="map-lines" viewBox="0 0 320 250" preserveAspectRatio="none"><path d="M152 118L263 130 M152 118L208 202"/></svg>
     <span class="pin cedar">Cedar Farms</span><span class="pin steel">Steelworks</span><span class="pin bayport">Bayport</span><span class="pin depot">Crossroads</span><span class="pin market">Northmarket</span><span class="pin lake">Lakeside</span><span class="freight-tag">${delivery}</span><span class="trip" hidden>${mark("truck")}</span>${state.nodes.quarry ? '<span class="pin quarry">Slate Quarry</span>' : ""}${state.nodes.westbank ? '<span class="pin westbank">Westbank</span>' : ""}${state.nodes.fairhaven ? '<span class="pin fairhaven">Fairhaven</span>' : ""}${disruption ? '<span class="map-cross" aria-label="Road closed"><i></i><i></i></span>' : ""}</div></survey-print><p class="map-key">Dispatch lanes ${disruption ? "· × Closed" : ""}</p></section>
@@ -131,6 +132,7 @@ export function render() {
     ${bid ? `<div class="memo">${mark("vessel")}Tideway · ${esc(bid.label)}</div>` : ""}
     <div class="bench-tools">${button("overhaul", "Overhaul #5", truck.shopDays || state.cash < 900 ? "disabled" : "")}${button("away", "Sample away return")}${!state.nodes.quarry && state.growth?.offers.quarry ? button("quarry", "Open Slate Quarry", state.cash < 3400 ? "disabled" : "") : ""}</div>
     ${away ? `<div class="away-stack">Depot consolidation · ${away.blocks} batches<br>${away.moved.food} food · ${away.moved.materials} materials</div>` : ""}`;
+  fitForms(scene);
   if (focus)
     scene
       .querySelector(`[data-action="${focus}"]`)
