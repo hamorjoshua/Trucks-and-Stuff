@@ -24,20 +24,54 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
   )
     throw new Error("The specimen exceeds its 390 px viewport");
-  await page.screenshot({ path: join(dir, "survey-390-3x.png") });
+  await page.screenshot({ path: join(dir, "round3-390-3x.png") });
   await page.screenshot({
-    path: join(dir, "survey-full-3x.png"),
+    path: join(dir, "round3-full-3x.png"),
     fullPage: true,
   });
 
-  await page
-    .locator(".wall-map")
-    .evaluate((el) =>
-      scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 24),
-    );
-  await page.screenshot({ path: join(dir, "survey-map-3x.png") });
+  // Capture at the phone's native layout and device scale, including the
+  // hook above the tag. A locator alone would clip overhanging hardware.
+  async function detail(selector, name, padding = 6) {
+    const target = page.locator(selector).first();
+    await target.evaluate(el => el.scrollIntoView({ block: "center" }));
+    const clip = await target.evaluate((el, pad) => {
+      const box = el.getBoundingClientRect();
+      const x = Math.max(0, box.left - pad);
+      const y = Math.max(0, box.top - pad);
+      return { x, y, width: Math.min(innerWidth, box.right + pad) - x,
+        height: Math.min(innerHeight, box.bottom + pad) - y };
+    }, padding);
+    await page.screenshot({ path: join(dir, "round3-" + name + "-3x.png"), clip });
+  }
+  await detail(".wall", "header", 2);
+  await detail(".keytag", "key-tag", 13);
+  await detail(".bill", "order-form");
+  await detail(".wall-map", "map");
+  await detail(".map-face", "markers", 2);
+  async function checkPhone() {
+    const issues = await page.evaluate(() => {
+      const issues = [];
+      if (document.documentElement.scrollWidth > innerWidth) issues.push("overflow");
+      for (const el of document.querySelectorAll("button, a")) {
+        if (el.offsetWidth < 44 || el.offsetHeight < 44) issues.push(el.textContent);
+      }
+      const labels = [...document.querySelectorAll(".pin, .freight-tag")];
+      for (const [i, el] of labels.entries()) {
+        const a = el.getBoundingClientRect();
+        for (const other of labels.slice(i + 1)) {
+          const b = other.getBoundingClientRect();
+          if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)
+            issues.push(el.textContent + " overlaps " + other.textContent);
+        }
+      }
+      return issues;
+    });
+    if (issues.length) throw new Error(issues.join(", "));
+  }
+  await checkPhone();
 
-  // Keep the exact approved frame sequence. Record sound starts on the same
+  // Follow the approved action sequence. Record sound starts on the same
   // virtual clock and mix the original PCM at those offsets for the video.
   const sounds = await Promise.all(
     ["punch", "stamp", "click", "ratchet", "slide"].map(async (name) => {
@@ -61,6 +95,7 @@ try {
   await page.clock.install({ time: new Date("2026-12-03") });
   await page.goto(origin + "/docs/ui/office/motion.html");
   await page.evaluate(() => document.fonts.ready);
+  await checkPhone();
   await page.clock.pauseAt(new Date("2026-12-03T00:01:00Z"));
   await page.locator('[data-action="sound"]').click();
   await page.waitForFunction(() => window.cues.length > 0);
@@ -93,9 +128,10 @@ try {
     ["assign", 18],
     ["day", 18],
   ]) {
-    await page
-      .locator('[data-action="' + action + '"]')
-      .evaluate((el) => el.click());
+    const control = page.locator('[data-action="' + action + '"]');
+    await control.evaluate(el => el.scrollIntoView({ block: "center" }));
+    await frames(4);
+    await control.evaluate(el => el.click());
     await frames(hold);
   }
   const cues = await page.evaluate(() => window.cues);
@@ -177,7 +213,7 @@ try {
     "64k",
     "-movflags",
     "+faststart",
-    join(dir, "survey-motion.mp4"),
+    join(dir, "round3-motion.mp4"),
   ]);
 } finally {
   await browser.close();

@@ -1033,7 +1033,6 @@
   top: -9px;
   width: 31px;
   height: 37px;
-  background: url("../public/office/spike.svg") center / contain;
 }
 .office .sheet {
   border-top: 5px solid #284236;
@@ -1055,8 +1054,6 @@
   min-height: 23px;
   display: inline-flex;
   align-items: center;
-  background: url("../public/office/cargo-food.webp") left center / 25px 25px
-    no-repeat;
 }
 .office .board {
   background:
@@ -1075,22 +1072,12 @@
     1px 3px 2px #34291b88;
 }
 .office .keytag {
-  --tag: url("../public/office/tag-standard.svg");
-  --vehicle: url("../public/office/truck-standard.webp");
   background: var(--tag) center / 100% 100% no-repeat;
   border: 0;
   border-radius: 0;
   box-shadow: none;
   padding: 12px 12px 12px 32px;
   isolation: isolate;
-}
-.office .keytag.flatbed {
-  --tag: url("../public/office/tag-flatbed.svg");
-  --vehicle: url("../public/office/truck-flatbed.webp");
-}
-.office .keytag.refrigerated {
-  --tag: url("../public/office/tag-refrigerated.svg");
-  --vehicle: url("../public/office/truck-refrigerated.webp");
 }
 .office .keytag::before {
   content: "";
@@ -1123,13 +1110,11 @@
   width: 26px;
   height: 38px;
   border: 0;
-  background: url("../public/office/hook.svg") center / contain;
 }
 .office .eyelet::before {
   display: none;
 }
 .office .odometer {
-  background: url("../public/office/frame.svg") center / 100% 100%;
   padding: 6px 10px;
   text-shadow: 0 1px #0f1513;
 }
@@ -1152,25 +1137,12 @@
   background-position: 2px center;
   background-repeat: no-repeat;
 }
-.office .pin:is(.cedar, .steel) {
-  background-image: url("../public/office/mark-supplier.webp");
-}
-.office .pin.depot {
-  background-image: url("../public/office/mark-depot.webp");
-}
-.office .pin:is(.market, .lake) {
-  background-image: url("../public/office/mark-market.webp");
-}
-.office .pin.quarry {
-  background-image: url("../public/office/mark-site.webp");
-}
 .office .pin::before {
   width: 20px;
   height: 23px;
   top: -17px;
   left: 40%;
   border: 0;
-  background: url("../public/office/pin.svg") center / contain;
 }
 .office .map-face::after {
   content: "";
@@ -1191,7 +1163,6 @@
 .office .clipboard::before {
   height: 28px;
   top: -11px;
-  background: url("../public/office/clip.svg") center / 100% 100%;
   border: 0;
 }
 .office .folders span,
@@ -1207,15 +1178,8 @@
 .office .letter .crest {
   width: 43px;
   height: 40px;
-  background: #e5dbc0 url("../public/office/seal-quarry.webp") center/90%
-    no-repeat;
 }
 .office .memo {
-  background:
-    url("../public/office/seal-tideway.webp") right 12px bottom 12px / 37px
-      no-repeat,
-    var(--fibre),
-    #cddfe9;
   padding-right: 53px;
 }
 .office .ledger {
@@ -1245,7 +1209,6 @@
   border-bottom: 3px solid var(--red);
 }
 .motion-desk .trip {
-  background: url("../public/office/truck-standard.webp") center/contain;
   width: 40px;
   height: 22px;
   border: 0;
@@ -1698,4 +1661,357 @@
   background-size:
     100% 100%,
     360px auto;
+}
+
+/* Each stretchable surface keeps its painted perimeter at a fixed scale. */
+.office {
+  --prop-shadow: drop-shadow(2px 4px 2px #35261966);
+  --form: url("../public/office/order-stock.webp");
+  --strip: url("../public/office/tally.webp");
+  --label: url("../public/office/label.webp");
+  --leaf: url("../public/office/ledger-stock.webp");
+}
+.office .wall, .motion-desk .clock-line {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.office .wall-inner {
+  grid-template-columns: 1fr 134px;
+  gap: 2px 8px;
+  padding: 15px 16px 2px;
+}
+.office .wall h1 {
+  grid-column: 1;
+  width: fit-content;
+  padding: 10px 13px;
+  color: #fff2d3;
+  background: var(--label) center / 100% 100% no-repeat;
+  rotate: -2deg;
+  font-family: var(--stencil);
+  font-weight: 400;
+  font-size: clamp(20px, 6.3vw, 29px);
+  letter-spacing: -.035em;
+  filter: var(--prop-shadow);
+}
+.office .wall em { color: #ecc681; }
+.office .manual-latch {
+  grid-column: 2;
+  grid-row: 3;
+  justify-self: center;
+  background: transparent url("../public/office/rules-spine.webp") center / 100% 100% no-repeat;
+  border: 0;
+  color: #412d1b;
+  min-width: 128px;
+  min-height: 44px;
+  padding: 0 0 1px 6px;
+  font: 700 15px var(--type);
+  rotate: 1.5deg;
+  filter: var(--prop-shadow);
+}
+.office .timeclock, .motion-desk .clock-line .timeclock {
+  display: block;
+  grid-column: 2;
+  grid-row: 1/3;
+  width: 134px;
+  height: 117px;
+  background-position: center bottom;
+  background-size: 100% auto;
+  filter: var(--prop-shadow);
+}
+.office .slot {
+  position: absolute;
+  left: 56.7%;
+  width: 32%;
+  top: 1%;
+  height: 63%;
+  overflow: hidden;
+}
+.office .card {
+  height: 100%;
+  background: url("../public/office/time-card.webp") center bottom / 100% 100% no-repeat;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  padding-bottom: 7px;
+}
+.office .timeclock .card > * {
+  position: static;
+  width: auto;
+  line-height: 1;
+}
+.office .timeclock .card strong { font: 700 24px/1 var(--type); }
+.office .speed-box {
+  grid-column: 1;
+  grid-row: 2/4;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  width: min(100%, 178px);
+  min-height: 79px;
+  padding: 5px 8px 3px;
+  background: url("../public/office/speed-box.webp") center / 100% 100% no-repeat;
+  filter: var(--prop-shadow);
+}
+.office .speed-box button, .motion-desk .speed-box button[aria-pressed="true"] {
+  position: relative;
+  display: grid;
+  align-content: end;
+  justify-content: center;
+  width: 31%;
+  min-width: 44px;
+  height: 62px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #fff4d7;
+  font: 700 15px var(--type);
+  cursor: pointer;
+}
+.office .speed-box button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 1px 0 15px;
+  background: url("../public/office/lever.webp") center / contain no-repeat;
+}
+.office :is(button,a):focus-visible { outline: 3px solid #c34c21; outline-offset: 2px; }
+.office .tape, .office .sheet, .office .bill, .office .receipt,
+.office .clipboard, .office .ledger, .office .letter, .office .samples,
+.office .memo, .office .slip, .office .away-stack {
+  background: none;
+  border: solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+  filter: var(--prop-shadow);
+}
+.office .tape, .office .slip, .office .memo {
+  mask: none;
+  border-width: 5px 8px;
+  border-image: var(--strip) 22 35 fill / 8px 12px stretch;
+}
+.office .tape { margin: -2px 2% 0 0; padding: 9px 5px; }
+.office .sheet, .office .bill, .office .receipt, .office .away-stack {
+  border-width: 10px 14px;
+  border-image: var(--form) 28 29 38 / 12px 14px 17px round;
+  /* Repeat the feed holes independently of the uninterrupted paper face. */
+  background: var(--form) center 47% / 124% 145% no-repeat padding-box;
+  padding: 9px 10px 14px;
+}
+.office .route::before, .office .slip::before, .office .clipboard::before,
+.office .keytag::after, .office .keytag::before, .office .pin::before { content: none; }
+.office .orders { background: none; border: 0; box-shadow: none; padding: 0; margin-inline: 4% 0; }
+.office .orders > h2, .office .board h2, .office .clipboard h2,
+.office .slips h2, .office .wall-map > h2 {
+  display: table;
+  width: fit-content;
+  padding: 6px 11px;
+  background: var(--label) center / 100% 100% no-repeat;
+  color: #fff3d8;
+  text-shadow: none;
+  border: 0;
+  box-shadow: none;
+  rotate: -.8deg;
+}
+.office .ink-mark {
+  display: inline-block;
+  vertical-align: middle;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+  mask: url("../public/office/ink.png") left top / 65px 35px repeat;
+}
+.office .route .ticket-head > span { padding-left: 0; gap: 5px; background: none; }
+.office .board {
+  background: #9a7858 url("../public/office/hardboard.webp") left top / 330px auto repeat;
+  border: 3px solid #69513b;
+}
+.office .keytag, .motion-desk .workshop-hook {
+  --tag: url("../public/office/key-stock.webp");
+  background: none;
+  border: 0;
+  padding: 15px 20px 15px 47px;
+  transform-origin: 21px 48%;
+}
+.office .keytag::before {
+  content: "";
+  inset: 0;
+  background: none;
+  border-image: var(--tag) 33 37 fill / 13px 15px stretch;
+}
+.office .keytag > .ink-mark { position: absolute; right: 18px; top: 15px; width: 28px; height: 26px; }
+.office .keytag h3 { padding-right: 28px; }
+.office .eyelet, .motion-desk .workshop-hook .eyelet {
+  left: 2px;
+  bottom: 48%;
+  top: auto;
+  height: calc(52% + 11px);
+  width: 25px;
+  border: 0;
+  border-radius: 0;
+  background: url("../public/office/wire.webp") center / 100% 100% no-repeat;
+}
+.office .eyelet::before {
+  display: block;
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border: 0;
+  border-radius: 50%;
+  background: #372819;
+  box-shadow: 0 1px 1px #c09a6a;
+  z-index: -1;
+}
+.office .service { gap: 4px; }
+.office .odometer {
+  min-width: 108px;
+  background: url("../public/office/meter.webp") center / 100% 100% no-repeat;
+  padding: 10px 14px;
+  font-size: 18px;
+  letter-spacing: 1px;
+}
+.office .sticker {
+  min-width: 104px;
+  border: 0;
+  padding: 7px 10px;
+  background: url("../public/office/service-stock.webp") center / 100% 100% no-repeat;
+  color: #243826;
+}
+.office .sticker.warn { color: #54300d; }
+.office .sticker.risk { color: #761e17; }
+.office .sticker .ink-mark { width: 17px; height: 17px; margin-right: 3px; }
+.office .sticker-samples { justify-content: center; }
+.office .map-face .pin, .office .map-face .freight-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 0;
+  padding: 4px 4px;
+  background: var(--strip) center / 100% 100% no-repeat;
+  filter: drop-shadow(1px 2px 1px #32271970);
+  box-shadow: none;
+  white-space: nowrap;
+}
+.office .pin .ink-mark { width: 16px; height: 16px; }
+.office .pin.bayport { left: 14%; top: 73%; color: #314b64; }
+.office .map-face .freight-tag { left: 30%; top: 39%; rotate: -7deg; padding: 1px 5px; }
+.motion-desk .map-face .trip { width: 24px; height: 24px; background: none; }
+.office .letter, .office .ledger, .office .samples {
+  border-width: 9px 12px;
+  border-image: var(--leaf) 31 36 fill / 13px 14px stretch;
+}
+.office .letter { margin-inline: 7% 1%; rotate: -1.1deg; }
+.office .letter .crest { display: grid; place-items: center; width: 30px; height: 30px; background: none; border: 0; }
+.office .memo { position: relative; margin-inline: 0 12%; }
+.office .memo > .ink-mark { position: absolute; right: 13px; bottom: 10px; }
+.office .ledger { margin-inline: 1% 3%; rotate: .55deg; }
+.office .clipboard {
+  border-width: 0;
+  background: url("../public/office/clipboard-stock.webp") center / 100% 100% no-repeat;
+  padding: 42px 20px 20px;
+  margin: -10px 5% 0 0;
+  rotate: 1.2deg;
+}
+.office .bill { rotate: -1deg; }
+.office .receipt { rotate: -.9deg; }
+.office .binder { rotate: -.6deg; }
+.office .folders span, .office .inks li, .office .folder,
+.office .motion-link, .motion-desk button:not(.speed-box button) {
+  background: var(--strip) center / 100% 100% no-repeat;
+  border: 0;
+  color: #342919;
+  clip-path: none;
+  box-shadow: none;
+}
+.office button[data-action="accept"] {
+  min-width: 141px;
+  min-height: 82px;
+  border: 0;
+  padding: 49px 8px 8px;
+  color: #33200d;
+  background: url("../public/office/press.webp") center / 100% 100% no-repeat;
+  font: 700 14px var(--type);
+  filter: var(--prop-shadow);
+  cursor: pointer;
+}
+.office button:active { translate: 0 2px; }
+.motion-desk .clock-line { flex-wrap: wrap; justify-content: center; }
+.motion-desk .clock-line > button { min-width: 105px; }
+.motion-desk .board { padding: 12px; }
+.motion-desk .keytag { margin-top: 18px; }
+.office .pin.quarry { top: 8%; left: 20%; }
+.office .keytag.flatbed::before { filter: saturate(.66) hue-rotate(-14deg); }
+.office .keytag.refrigerated::before { filter: saturate(.35) hue-rotate(85deg); }
+.office .keytag { min-height: 76px; }
+.office .eyelet, .motion-desk .workshop-hook .eyelet {
+  top: -9px;
+  bottom: auto;
+  left: 2px;
+  width: 24px;
+  height: 56px;
+}
+.office .board {
+  border: 0;
+  background: none;
+  border-image: url("../public/office/hardboard.webp") 16 fill / 5px repeat;
+  box-shadow: none;
+  filter: var(--prop-shadow);
+}
+.office .map-face .freight-tag { left: 20%; top: 42%; }
+.office .letter .crest { clip-path: none; padding: 0; color: #514632; }
+.office .folders { border: 0; }
+.office .folders span:first-child { background: var(--label) center / 100% 100%; color: #fff2c7; }
+.office .inks li { background: transparent; border-left: 9px solid var(--ink); mask: url("../public/office/ink.png") center / 96px 40px; }
+.office .inks li:nth-child(2) { border-color: var(--red); }
+.office .inks li:nth-child(3) { border-color: var(--amber); }
+.office .inks li:nth-child(4) { border-color: var(--green); }
+.office .inks li:nth-child(5) { border-color: var(--blue); }
+.office .inks li:nth-child(6) { border-color: var(--lime); }
+.office .pallets, .office .ruler, .office .checklist li::before {
+  mask: url("../public/office/ink.png") left top / 86px 36px;
+}
+.office .letterheads span {
+  border: 0;
+  background: var(--strip) center / 100% 100% no-repeat;
+  rotate: -.5deg;
+}
+.office .map-face .pin.westbank { left: 23%; top: 91%; }
+.office .map-face .pin.fairhaven { left: 50%; top: 9%; }
+.office .eyelet::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 25px;
+  height: 25px;
+  left: 8px;
+  bottom: -3px;
+  background: url("../public/office/grommet.webp") center / contain no-repeat;
+}
+.office .keytag .service { display: grid; grid-template-columns: max-content 1fr; gap: 5px; }
+.office .keytag .service .sticker { min-width: 0; padding-inline: 7px; }
+@media (max-width: 360px) {
+  .office .keytag .service { grid-template-columns: 1fr; }
+}
+.office .speed-box { position: relative; }
+.office .speed-box:not(:has([aria-pressed="true"]))::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  top: 12%;
+  left: 13%;
+  width: 15%;
+  height: 47%;
+  opacity: .8;
+  background: url("../public/office/lever.webp") center / contain no-repeat;
+  transform: rotate(-62deg);
+}
+.motion-desk button:is([data-action="day"], [data-action="assign"], [data-action="overhaul"], [data-action="quarry"]) {
+  color: #fff3d1;
+  background: url("../public/office/meter.webp") center / 100% 100% no-repeat;
+  padding-inline: 16px;
+  filter: var(--prop-shadow);
 }

@@ -1,3 +1,4 @@
+import { mark } from "./desk-parts.js";
 // The print carries the survey grid. All marks made by dispatch sit on the
 // clear sheet above it, including the motion specimen's resolved truck trip.
 class SurveyPrint extends HTMLElement {
@@ -7,6 +8,12 @@ class SurveyPrint extends HTMLElement {
     if (!face) return;
     const film = document.createElement("div");
     film.className = "acetate";
+    const symbols = { cedar: "farm", steel: "mill", depot: "depot", market: "market",
+      lake: "lake", bayport: "port", quarry: "quarry", westbank: "bridge", fairhaven: "grain" };
+    for (const pin of face.querySelectorAll(".pin")) {
+      const place = [...pin.classList].find(name => symbols[name]);
+      pin.insertAdjacentHTML("afterbegin", mark(symbols[place]));
+    }
     film.append(...face.childNodes);
     face.append(film);
     const margin = document.createElement("div");
