@@ -26,7 +26,7 @@ The atlas and roster start with $6,732. Lakeside is 15 food pallets short tomorr
 
 ## Print and controls
 
-[Compare the two fleet-office poster treatments on a 390 px phone](fleet-posters/comparison.png). The playable roster uses A, with the print under the title and live counts. Study B sets the title on a [taller cut of the print](fleet-posters/title-study.webp). The [earlier pattern studies](fleet-patterns/comparison.png) show the previous truck illustration at the same phone size.
+[Compare the two fleet-office poster treatments on a 390 px phone](fleet-posters/comparison.png). The playable roster uses A, with the print mounted in a flat wood-grain frame and narrow ivory mat beneath the title and live counts. Study B sets the title on a [taller cut of the print](fleet-posters/title-study.webp). The [earlier pattern studies](fleet-patterns/comparison.png) show the previous truck illustration at the same phone size.
 
 The atlas, town profiles and vehicle detail use painted plates. Each roster row pairs its unit number with the original painting of its truck body. The Fleet poster reduces the three trucks to blocks of ink. A wing, an open stake bed and a roof cooler distinguish their silhouettes against a close olive-and-oat checker drawn from the atlas hills. Fairhaven Foods, Northmarket, Lakeside, Slate Quarry, Westbank and Crossroads Wholesale each print their own roadside advertisement across the head of their letters. Map stops and navigation have their own flat marks. Barlow Condensed sets labels, Courier Prime sets figures and correspondence, and Caveat signs the buyer’s name. The local fonts and their licenses are in `src/art/print/`.
 

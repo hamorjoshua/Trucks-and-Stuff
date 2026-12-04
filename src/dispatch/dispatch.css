@@ -1355,7 +1355,7 @@ body { background: var(--hatch), #101f29; }
   gap: 3px 8px;
   min-height: 0;
   flex: none;
-  padding: 7px 9px 8px;
+  padding: 5px 9px;
   border-top: none;
 }
 .fleet-mast .paper-title { padding-left: 5px; }
@@ -1363,13 +1363,24 @@ body { background: var(--hatch), #101f29; }
 .fleet-totals { margin: 0 5px 0 0; }
 .fleet-plate {
   grid-column: 1 / -1;
-  background: #f5efdc;
-  border-block: 1px solid #bd9f68;
+  --rail: 5px;
+  --grain: url('../art/print/billboard-rail.webp');
+  width: min(100%, 366px);
+  justify-self: center;
+  padding: var(--rail);
+  border: 1px solid #ac8c60;
+  background:
+    linear-gradient(#402f2580, #402f2580),
+    var(--grain) left top / 100% var(--rail) no-repeat,
+    var(--grain) right bottom / 100% var(--rail) no-repeat,
+    #674f3b url('../art/print/billboard-stile.webp') left center / var(--rail) 100% repeat-x;
 }
 .fleet-plate img {
   display: block;
   width: 100%;
   height: auto;
+  border: 2px solid #eee3c9;
+  outline: 1px solid #463829;
 }
 .tools { gap: 4px; padding: 4px; background: #142c37; }
 .tools .control:not(:disabled) { border: 1px solid #8b907b; }
