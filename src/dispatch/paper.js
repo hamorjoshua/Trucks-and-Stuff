@@ -53,9 +53,11 @@ function truckArt(type, cls = '') {
   return engraving(type, 'truck-art ' + cls);
 }
 function wear(truck) {
-  const cls =
-    truck.shopDays || wearKm(truck) >= WEAR_RISK ? 'risk' : wearKm(truck) >= WEAR_WARNING ? 'warning' : 'good';
-  return `<span class="wear ${cls}"><i></i>${truck.shopDays ? 'In shop' : cls === 'good' ? 'Sound' : cls === 'risk' ? 'Risk' : 'Warning'}</span>`;
+  if (truck.shopDays) return `<span class="wear in-shop">${icon('wrench')}In shop</span>`;
+  const km = wearKm(truck);
+  const cls = km >= WEAR_RISK ? 'risk' : km >= WEAR_WARNING ? 'warning' : 'good';
+  const label = { good: 'Sound', warning: 'Warning', risk: 'Risk' };
+  return `<span class="wear ${cls}"><i></i>${label[cls]}</span>`;
 }
 function row(truck, state, action = 'truck') {
   const lane = allLanes.find((l) => l.id === truckLane(state, truck.id));

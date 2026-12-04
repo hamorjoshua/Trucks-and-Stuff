@@ -1,7 +1,7 @@
 // Run against the game root on a Vite server or a production preview.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
-import { advanceDay, newGame, truckLane } from '../../src/sim.js';
+import { advanceDay, forecastDay, moveTruck, newGame, truckLane } from '../../src/sim.js';
 import { tendedPosting } from '../design/dispatch/posting.js';
 
 const url = process.env.UI_URL ?? 'http://localhost:3000';
@@ -123,10 +123,26 @@ try {
   assert.equal(await live.locator('.lane-paper .loading-forecast').innerText(), forecast);
   await live.setViewportSize({ width: 390, height: 844 });
   await action(live, 'routes').click();
+  await live.locator('dialog [data-act="lane"][data-key="crossroads-northmarket-food"]').click();
+  assert.match(await live.locator('.allocation').innerText(), /orders are already covered/i);
+  assert.equal(await action(live, 'allocate').count(), 0);
+  await action(live, 'lane-pick').click();
+  assert.equal(await action(live, 'allocate', 9).isEnabled(), true);
+  await close(live);
+  await action(live, 'routes').click();
+  await live.locator('dialog [data-act="lane"][data-key="crossroads-lakeside-food"]').click();
+  assert.match(await live.locator('.allocation').innerText(), /closed tomorrow/i);
+  assert.equal(await action(live, 'allocate').count(), 0);
+  await action(live, 'routes').click();
   await live.locator('dialog [data-act="lane"][data-key="cedar-lakeside"]').click();
+  assert.match(await live.locator('.allocation').innerText(), /\+3 pallets/);
   await action(live, 'allocate', 9).tap();
   assert.equal(truckLane(await saved(live), 9), 'cedar-lakeside');
   await action(live, 'tab', 'fleet').tap();
+  assert.equal(await live.locator('.fleet-mast h1').innerText(), 'Fleet roster');
+  const lineup = live.locator('.fleet-plate img');
+  await lineup.evaluate((img) => img.decode());
+  assert.equal(await lineup.evaluate((img) => img.naturalWidth), 1280);
   await action(live, 'truck', 9).tap();
   await action(live, 'move', 'idle').tap();
   assert.equal(truckLane(await saved(live), 9), 'idle');
@@ -164,6 +180,9 @@ try {
   await action(live, 'workshop').click();
   await action(live, 'repair', 9).click();
   assert.equal((await saved(live)).fleet.find((t) => t.id === 9).shopDays, 1);
+  const shop = action(live, 'truck', 9).locator('.wear.in-shop');
+  assert.equal(await shop.innerText(), 'In shop');
+  assert.equal(await shop.locator('svg').count(), 1);
   await action(live, 'tab', 'ledger').click();
   for (const section of ['week', 'region', 'history', 'market-history']) {
     await action(live, section).click();
@@ -171,6 +190,20 @@ try {
     await close(live);
   }
   await live.close();
+
+  // The first compatible spare adds nothing during service. The second can load twelve.
+  const service = moveTruck(moveTruck(posting, 6, 'idle'), 8, 'idle');
+  service.serviceDue = 4;
+  const pickup = 'cedar-crossroads';
+  const baseline = forecastDay(service).lanes[pickup].quantity;
+  assert.equal(forecastDay(moveTruck(service, 6, pickup)).lanes[pickup].quantity, baseline);
+  const reserve = await game(service);
+  await action(reserve, 'routes').click();
+  await reserve.locator(`dialog [data-act="lane"][data-key="${pickup}"]`).click();
+  assert.match(await reserve.locator('.allocation').innerText(), /\+12 pallets/);
+  await action(reserve, 'allocate', 8).tap();
+  assert.equal(forecastDay(await saved(reserve)).lanes[pickup].quantity, baseline + 12);
+  await reserve.close();
 
   const growth = advanceDay(posting);
   growth.growth.offers.westbank = growth.day;

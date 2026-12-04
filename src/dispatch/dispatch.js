@@ -42,7 +42,7 @@ import {
   rivalDispatch,
   laneResult,
 } from './reports.js';
-import fleetEmblem from '../art/print/fleet.svg';
+import fleetLineup from '../art/print/fleet-lineup.jpg';
 import { atlas, marker, shortageAlert, shortageLane } from './map.js';
 import { mail, correspondence, line } from './mail.js';
 import {
@@ -99,15 +99,40 @@ function loadingForecast(lane, run) {
     <dl>${line('Stock at loading', number(run.stock) + unit)}${line(demand + ' at loading', number(run.remaining) + unit)}
     ${line('Trucks hauling', number(run.dispatched))}${line('Fuel for this lane', money(run.fuel))}</dl></section>`;
 }
+function allocation(lane, run) {
+  const idle = roster(state, 'idle');
+  const available = idle.filter((truck) => !truck.shopDays);
+  const candidates = available.filter((truck) => truckPayload(truck.type, lane, forecast.weather, state.loadingDock) > 0);
+  const unit = lane.cargo === 'beams' ? 'beam' : 'pallet';
+  let crewLimited = false;
+  if (run.blocked !== 'closed') {
+    for (const truck of candidates) {
+      const next = forecastDay(moveTruck(state, truck.id, lane.id)).lanes[lane.id];
+      const gain = next.quantity - run.quantity;
+      if (gain > 0)
+        return `${mark(truck.type)}<div><b>No. ${no(truck.id)} · ${TRUCK_TYPES[truck.type].label}</b><small>Idle · +${gain} ${unit}${gain === 1 ? '' : 's'}</small></div>${ctl('allocate', 'Assign', 'plus', truck.id, 'solid')}`;
+      if (next.blocked === 'crew') crewLimited = true;
+    }
+  }
+
+  let reason;
+  if (run.blocked === 'closed') reason = 'The road is closed tomorrow.';
+  else if (!idle.length) reason = 'Every truck already has a lane.';
+  else if (!available.length) reason = 'The idle reserve is in the workshop.';
+  else if (!candidates.length) reason = 'This load needs an available flatbed.';
+  else if (run.remaining <= run.quantity) {
+    if (lane.to === 'crossroads') reason = 'All depot space for this cargo is booked.';
+    else reason = run.remaining ? 'Tomorrow’s orders are already covered.' : 'No orders for this cargo tomorrow.';
+  } else if (run.stock <= run.quantity) {
+    reason = run.stock ? 'All available stock is booked to ship.' : 'No stock available to load tomorrow.';
+  } else if (crewLimited) reason = 'The depot loading crew is at capacity.';
+  else reason = 'Tomorrow’s service roster uses the spare capacity.';
+  return `<div><b>No extra freight tomorrow</b><small>${reason}</small></div>${ctl('lane-pick', 'Set roster', 'truck', lane.id)}`;
+}
 function laneSheet(l) {
   const run = forecast.lanes[l.id];
   const shortage = forecast.shortage.find((s) => s.nodeId === l.to && s.cargo === l.cargo);
-  const spare = roster(state, 'idle').find(
-    (t) => !t.shopDays && truckPayload(t.type, l, forecast.weather, state.loadingDock) > 0,
-  );
-  const gain = spare ? forecastDay(moveTruck(state, spare.id, l.id)).lanes[l.id].quantity - run.quantity : 0;
   const list = roster(state, l.id);
-  const assigned = list.length > 3 ? list.length + ' trucks assigned' : list.map((t) => '№ ' + no(t.id)).join(', ');
   const closed = run.blocked === 'closed';
   let outlook = 'Day ' + forecast.day + ' · ' + run.quantity + ' scheduled';
   if (run.inShop) outlook += ' · ' + run.inShop + ' in service';
@@ -127,7 +152,7 @@ function laneSheet(l) {
       .map(([k, v]) => button('figure', `<small>${k}</small><b>${v}</b>`, k, 'figure'))
       .join('')}</div>
     <div class="outlook ${shortage || closed ? 'shortfall' : ''}">${icon(shortage || closed ? 'circle-alert' : 'check')}${outlook}</div>
-    <div class="allocation">${spare ? `${mark(spare.type)}<div><b>No. ${no(spare.id)} · ${TRUCK_TYPES[spare.type].label}</b><small>Idle · +${gain} ${l.cargo === 'beams' ? 'beams' : 'pallets'}</small></div>${ctl('allocate', 'Assign', 'plus', spare.id, 'solid')}` : `<div><b>${assigned || 'No truck assigned'}</b></div>${ctl('lane-pick', 'Set roster', 'truck', l.id, 'solid')}`}</div>
+    <div class="allocation">${allocation(l, run)}</div>
     ${loadingForecast(l, run)}
   </article>`;
 }
@@ -146,7 +171,7 @@ function mapScreen() {
 }
 function fleetScreen() {
   const idle = roster(state, 'idle').length;
-  return `<main class="fleet-page"><div class="fleet-mast"><div class="paper-title"><h1>Fleet roster</h1></div><div class="fleet-totals">${state.trucks} units <i>/</i> ${idle} idle</div><img class="fleet-emblem" src="${fleetEmblem}" alt=""></div>
+  return `<main class="fleet-page"><header class="fleet-mast"><div class="paper-title"><h1>Fleet roster</h1></div><div class="fleet-totals">${state.trucks} units <i>/</i> ${idle} idle</div><div class="fleet-plate"><img src="${fleetLineup}" width="1280" height="426" alt="Yellow box truck, red flatbed and blue refrigerated truck"></div></header>
   <div class="tools">${button('workshop', icon('wrench') + 'Workshop', '', 'control')}${button('buy', icon('plus') + 'Purchases', '', 'control')}${ctl('policy', 'Policy', 'route', '')}</div>
   <div class="roster-labels"><span>Unit</span><span>Lane / body</span><span>Odometer · km</span></div>
   <div class="roster">${state.fleet.map((t) => row(t, state)).join('')}</div></main>`;
@@ -177,7 +202,7 @@ function samples() {
    <section><h2>Atlas controls</h2><div class="sample-map">${shortageAlert(1, 'Lakeside')}${marker('crossroads', 'Crossroads Depot', 48, 36)}</div></section>
    <section><h2>Dispatch actions</h2><div class="sample-line">${ctl('allocate', 'Assign', 'plus', 9, 'solid')}${ctl('workshop', 'Workshop', 'wrench', '')}${button('none', 'Booked', '', 'control', 'disabled')}${closeButton('fold')}</div></section>
    <section><h2>Contract marks</h2><div class="sample-line">${stamp(false, state.day, Boolean(state.nodes.fairhaven))}${stamp(true, 30)}</div></section>
-   <section><h2>Truck entry &amp; condition</h2>${row(state.fleet[0], state)}<div class="sample-line conditions">${wear(state.fleet[0])}${wear(warn)}${wear(risk)}</div></section>
+   <section><h2>Truck entry &amp; condition</h2>${row(state.fleet[0], state)}<div class="sample-line conditions">${wear(state.fleet[0])}${wear(warn)}${wear(risk)}${wear({ shopDays: 1 })}</div></section>
    <section><h2>Lane figures &amp; notices</h2><div class="sample-line">${button('short-note', '<small>Distance</small><b>113 km</b>', '', 'figure')}${button('alerts', icon('circle-alert') + ' 15 food short', '', 'control caution')}</div></section>
    <section><h2>Document entry</h2><dl class="terms">${line('Opening cost', money(FAIRHAVEN_COST))}${line('Nominated vehicle', button('donor', 'No. ' + no(donorId) + ' ' + icon('chevron-right'), '', 'entry-button'))}</dl></section></main>`;
 }

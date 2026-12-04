@@ -17,7 +17,7 @@ The atlas and roster start with $6,732. Lakeside is 15 food pallets short tomorr
 | Starting point | Decision | Gesture |
 | --- | --- | --- |
 | Atlas | Which lane to inspect | The atlas opens on a lane serving the first forecast shortage. Tap another road or the shortage alert once. The selected lane and both stops share an ink colour. |
-| Open lane | Send the named idle truck here | Tap **Assign** once. The row gives its forecast contribution before commitment. |
+| Open lane | Send the named idle truck here | Tap **Assign** once. The row shows how much more freight the truck will carry tomorrow. When no spare adds freight, the docket explains the limit and **Set roster** opens manual assignment. |
 | Fleet | Which vehicle, then which lane | Tap the unit, then its destination. The second tap posts it. Each option lists body-specific capacity. |
 | Fairhaven letter | Sign the stated agreement | Tap **Accept** once. The impression and impact sound accompany the posting. The idle vehicle is nominated on the form. Choosing a different vehicle is a separate assignment decision. |
 | Workshop | Which vehicle to overhaul for $900 | Tap its priced row once. From Fleet, opening Workshop adds one navigation tap. |
@@ -26,7 +26,7 @@ The atlas and roster start with $6,732. Lakeside is 15 food pallets short tomorr
 
 ## Print and controls
 
-The atlas, town profiles and vehicle detail use painted plates. Each roster row pairs its unit number with the original painting of its truck body. A two-ink convoy identifies the fleet as a whole. Fairhaven Foods, Northmarket, Lakeside, Slate Quarry, Westbank and Crossroads Wholesale each print their own roadside advertisement across the head of their letters. Map stops and navigation have their own flat marks. Barlow Condensed sets labels, Courier Prime sets figures and correspondence, and Caveat signs the buyer’s name. The local fonts and their licenses are in `src/art/print/`.
+The atlas, town profiles and vehicle detail use painted plates. Each roster row pairs its unit number with the original painting of its truck body. The Fleet header shows the three truck bodies together in the supplied colour illustration. Fairhaven Foods, Northmarket, Lakeside, Slate Quarry, Westbank and Crossroads Wholesale each print their own roadside advertisement across the head of their letters. Map stops and navigation have their own flat marks. Barlow Condensed sets labels, Courier Prime sets figures and correspondence, and Caveat signs the buyer’s name. The local fonts and their licenses are in `src/art/print/`.
 
 Navy identifies controls and open files. Shortage notices and closures use rust ink with text or distinct road patterns. A letter takes its own ink impression. Wear states pair colour with a shape and a word. Stepped corner rules mark the active tab and primary actions. The operating account gives closing cash its own total line. Quantities have their own printed fields. The loading forecast reports available stock, the outstanding order or depot space, trucks hauling and fuel. It appears beside the map on a wide screen and under **Capacity** or **Due out** on a phone.
 
