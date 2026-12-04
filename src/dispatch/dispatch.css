@@ -818,14 +818,42 @@ img {
   padding: 9px 0 10px;
   border-bottom: 3px double var(--ink);
 }
-.letterhead img {
+.letterhead .billboard {
+  --post-height: clamp(17px, 2.6dvh, 23px);
+  position: relative;
+  width: fit-content;
+  max-width: calc(100% - 8px);
+  margin: 0 auto var(--post-height);
+  padding: 2px;
+  border: 2px solid #473e34;
+  background: #c6a878;
+}
+.billboard img {
   display: block;
   max-width: 100%;
-  max-height: clamp(102px, 18dvh, 175px);
+  max-height: clamp(90px, 16dvh, 157px);
   width: auto;
   height: auto;
-  margin-inline: auto;
 }
+.billboard::before,
+.billboard::after {
+  content: '';
+  position: absolute;
+  inset-inline: -5px;
+  pointer-events: none;
+}
+.billboard::before {
+  bottom: 100%;
+  height: 4px;
+  border-block: 1px solid #473e34;
+  background: #bd9a6b;
+}
+.billboard::after {
+  top: 100%;
+  height: calc(var(--post-height) + 2px);
+  background: url('../art/print/billboard-supports.svg') center / 100% 100% no-repeat;
+}
+.letterhead:has(.billboard) { padding-block: 9px 0; }
 .letterhead h2 {
   font: 800 italic clamp(35px, 10.7vw, 49px)/1 var(--label);
   letter-spacing: -0.025em;

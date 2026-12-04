@@ -76,7 +76,7 @@ function vehicle(state, id) {
 function letter(ref, sender, address, body, fields, footer, business) {
   const art = billboards[`../art/billboards/${business}.webp`];
   const heading = art
-    ? `<h2><img src="${art}" alt="${sender}"></h2><span class="sr-only">${headlines[business]}</span>`
+    ? `<h2 class="billboard"><img src="${art}" alt="${sender}"></h2><span class="sr-only">${headlines[business]}</span>`
     : `<h2>${sender}</h2>`;
   return `<article class="letter paper"><div class="letter-ref"><span>${ref}</span><span>${address}</span></div>
     <div class="letterhead">${heading}</div>${body}
