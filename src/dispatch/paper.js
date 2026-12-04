@@ -1,7 +1,9 @@
-import { allLanes, allNodes, truckLane, TRUCK_TYPES } from '../../../src/sim.js';
-import { condition, wearKm, WEAR_RISK, WEAR_WARNING } from '../../../src/upkeep.js';
-import { icon } from '../../../src/icons.js';
-import { engraving } from '../../../src/art.js';
+import { allLanes, allNodes, truckLane, TRUCK_TYPES } from '../sim.js';
+import { condition, wearKm, WEAR_RISK, WEAR_WARNING } from '../upkeep.js';
+import { icon } from '../icons.js';
+import { mark } from './marks.js';
+import { engraving } from '../art.js';
+import emblem from '../art/print/dispatch-emblem.svg';
 import volume from 'lucide-static/icons/volume-2.svg?raw';
 import mute from 'lucide-static/icons/volume-x.svg?raw';
 
@@ -24,35 +26,33 @@ const cargoName = { food: 'Fresh food', materials: 'Materials', beams: 'Steel be
 const cargoIcon = { food: 'wheat', materials: 'boxes', beams: 'beam' };
 const laneLabel = (l) => names[l.from] + ' → ' + names[l.to] + ', ' + cargoName[l.cargo];
 function button(action, content, key = '', cls = '', attrs = '') {
-  return `<button type="button" class="${cls}" data-act="${action}" data-key="${key}" ${attrs}>${content}</button>`;
+  const attrKey = String(key).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+  return `<button type="button" class="${cls}" data-act="${action}" data-key="${attrKey}" ${attrs}>${content}</button>`;
 }
-function wheel() {
-  return `<i class="wings" aria-hidden="true"><b>✥</b></i>`;
-}
-const closeButton = (action = 'close') => button(action, icon('x'), '', 'square close', 'aria-label="Close panel"');
+const closeButton = (action = 'close') =>
+  button(action, icon('x'), '', 'square close', 'aria-label="Close panel"');
 function speeds(rate) {
   return `<div class="speeds" role="group" aria-label="Operating speed">${[0, 1, 4, 10].map((s) => button('speed', s ? s + '×' : icon('pause'), s, 'speed', `aria-label="${s ? 'Run at ' + s + '×' : 'Pause'}" aria-pressed="${rate === s}"`)).join('')}${button('step', icon('skip-forward'), '', 'speed', 'aria-label="Advance one day"')}</div>`;
 }
 function header(state, sound) {
-  return `<header class="console"><div class="rail"><div class="brand">${wheel()}<span>Trucks <i>&amp;</i> Stuff</span></div>
+  return `<header class="console"><div class="rail"><div class="brand"><img class="brand-emblem" src="${emblem}" alt=""><span>Trucks <i>&amp;</i> Stuff</span></div>
   ${button('cash', icon('coins') + `<b>${money(state.cash)}</b>`, '', 'cash', 'aria-label="Cash and daily accounts"')}
   <div class="day" aria-label="Operating day ${state.day}"><span>Day</span><b>${state.day}</b></div></div>
   <div class="clockrow">${speeds(state.speed)}<div class="utilities">${button('rules', icon('notebook-pen') + ' Rules', '', 'rules')}${button('sound', (sound ? volume : mute).replace('<svg', '<svg aria-hidden="true"'), '', 'sound', `aria-label="Sound" aria-pressed="${sound}"`)}</div></div></header>`;
 }
 function nav(view) {
   const tabs = [
-    ['map', 'Network', 'network'],
-    ['contract', 'Contracts', 'clipboard-list'],
-    ['fleet', 'Fleet', 'truck'],
-    ['ledger', 'Ledger', 'notebook-pen'],
+    ['map', 'Atlas', 'map'],
+    ['contract', 'Letters', 'contract'],
+    ['fleet', 'Fleet', 'standard'],
+    ['ledger', 'Ledger', 'ledger'],
   ];
-  return `<nav class="tabs" aria-label="Dispatch views">${tabs.map(([k, n, i]) => button('tab', icon(i) + n, k, 'tab', `aria-current="${k === view ? 'page' : 'false'}"`)).join('')}</nav>`;
+  return `<nav class="tabs" aria-label="Dispatch views">${tabs.map(([k, n, i]) => button('tab', mark(i) + n, k, 'tab', `aria-current="${k === view ? 'page' : 'false'}"`)).join('')}</nav>`;
 }
 function truckArt(type, cls = '') {
   return engraving(type, 'truck-art ' + cls);
 }
 function wear(truck) {
-  const status = condition(truck);
   const cls =
     truck.shopDays || wearKm(truck) >= WEAR_RISK ? 'risk' : wearKm(truck) >= WEAR_WARNING ? 'warning' : 'good';
   return `<span class="wear ${cls}"><i></i>${truck.shopDays ? 'In shop' : cls === 'good' ? 'Sound' : cls === 'risk' ? 'Risk' : 'Warning'}</span>`;
@@ -61,7 +61,7 @@ function row(truck, state, action = 'truck') {
   const lane = allLanes.find((l) => l.id === truckLane(state, truck.id));
   return button(
     action,
-    `<span class="unit">${truckArt(truck.type)}<b>${no(truck.id)}</b></span>
+    `<span class="unit">${mark(truck.type)}<b>${no(truck.id)}</b></span>
     <span class="assignment"><strong>${lane ? short[lane.from] + ' → ' + short[lane.to] : 'Idle reserve'}</strong><small>${TRUCK_TYPES[truck.type].label}${lane ? ' · ' + cargoName[lane.cargo] : ''}</small></span>
     <span class="mileage"><b>${number(truck.odometer ?? wearKm(truck))}</b>${wear(truck)}</span>`,
     truck.id,

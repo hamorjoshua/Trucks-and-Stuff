@@ -1,6 +1,8 @@
 """Check and photograph the review compositions with Python Playwright and Chromium."""
 import argparse
 import os
+import subprocess
+from functools import cache
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -10,9 +12,25 @@ SCENES = ("map", "contract", "fleet", "ledger", "controls")
 WIDTH, HEIGHT = 390, 844
 
 
+@cache
+def posting():
+    repo = Path(__file__).resolve().parents[3]
+    command = "import {tendedPosting} from './docs/design/dispatch/posting.js'; console.log(JSON.stringify(tendedPosting()))"
+    return subprocess.check_output(["node", "--input-type=module", "-e", command], cwd=repo, text=True).strip()
+
+
 def open_scene(page, url, scene):
-    # Each composition starts from the same posting in its own browsing context.
-    page.goto(url.rstrip("/") + "/#" + scene)
+    # Each isolated browser context gets a real save in the production format.
+    # Only the non-playable control sheet uses the specimen entry point.
+    if scene == "controls":
+        page.goto(url.rstrip("/") + "/docs/design/dispatch/#controls")
+    else:
+        page.add_init_script("const seed = " + posting() + "; seed.savedAt = Date.now();"
+                             "localStorage.setItem('trucks-and-stuff-v1', JSON.stringify(seed));")
+        page.goto(url.rstrip("/") + "/#" + scene)
+        if scene == "map":
+            page.locator('[data-act="routes"]').tap()
+            page.locator('dialog [data-act="lane"][data-key="cedar-lakeside"]').tap()
     page.locator("main").wait_for()
     page.evaluate("document.fonts.ready")
     page.evaluate("Promise.all([...document.images].map(i => i.decode()))")
@@ -147,7 +165,7 @@ def motion(browser, url, rate, reduced):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--url", default="http://localhost:3000/docs/design/dispatch/")
+    parser.add_argument("--url", default="http://localhost:3000")
     args = parser.parse_args()
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM", "/usr/bin/chromium"))

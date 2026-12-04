@@ -1,0 +1,29 @@
+// Solid field marks keep distinctive rooflines and truck bodies legible at 20 px.
+const shapes = {
+  map: '<path d="m2 5 6-3 8 3 6-3v16l-6 3-8-3-6 3z"/><path class="cut" d="M8 5v10m8-8v11M4 14l6-5 4 4 6-6"/>',
+  contract: '<path d="M2 5h20v15H2z"/><path class="cut" d="m3 7 9 7 9-7m-18 11 6-6m12 6-6-6"/>',
+  ledger: '<path d="M4 2h16v20H4z"/><path class="cut" d="M8 4v16m2-14h7m-7 4h7m-7 4h7m-7 4h7"/>',
+  cedar: '<path d="m2 12 6-7 6 7v8H2zM16 8l3-3 3 3v12h-6z"/><path class="cut" d="M6 20v-6h4v6M17 11h4"/>',
+  steelworks: '<path d="M2 20V11l6-4v4l6-4v4h1l1-9h3l1 9h2v9z"/><path class="cut" d="M5 15h3m3 0h3m3 0h2"/>',
+  crossroads:
+    '<path d="m1 12 8-7 8 7h-2v8H3v-8zm15-8 3-2 4 2v5h-1v11h-2V10h-2v10h-2z"/><path class="cut" d="M7 20v-6h4v6"/>',
+  northmarket:
+    '<path d="M2 10 5 5h14l3 5-2 3H4zM4 14h3v4h10v-4h3v7H4z"/><path class="cut" d="m9 6-1 4m6-4 1 4"/>',
+  bayport: '<path d="M3 20h13v-2h-5V7l8-2v5h2V2L7 5l-3 4h4v9H3z"/><path d="M16 12h7v5h-7z"/>',
+  lakeside:
+    '<path d="m2 12 9-7 9 7h-2v6H5v-6z"/><path class="cut" d="M9 18v-5h5v5"/><path d="M2 20q3 2 6 0 4 2 8 0 4 2 6 0v2H2z"/>',
+  quarry: '<path d="M2 19v-4h5v-4h5V7h5V3h5v18H2z"/><path class="cut" d="M12 15h7m-4-4h4m-13 7h8"/>',
+  fairhaven:
+    '<path d="m2 12 8-7 8 7h-2v8H4v-8zM9 3h2v3H9z"/><circle cx="18" cy="16" r="5"/><path class="cut" d="M15 16h6m-3-3v6"/>',
+  westbank: '<path d="m1 9 11-6 11 6v2H1zm2 4h18v5h-2v4h-2v-4H7v4H5v-4H3z"/>',
+  standard:
+    '<path d="M1 5h13v11H1zm14 3h5l3 6v4h-3a3 3 0 0 0-6 0H8a3 3 0 0 0-6 0H1v-1h14z"/><path class="cut" d="M17 10h2l2 4h-4"/><circle cx="5" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  refrigerated:
+    '<path d="M4 3h7v2H4zM1 6h13v10H1zm14 2h5l3 6v4h-3a3 3 0 0 0-6 0H8a3 3 0 0 0-6 0H1v-1h14z"/><path class="cut" d="M7 8v6m-3-5 6 4m0-4-6 4"/><circle cx="5" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  flatbed:
+    '<path d="M1 13h14V7h5l3 6v5h-3a3 3 0 0 0-6 0H8a3 3 0 0 0-6 0H1z"/><path class="cut" d="M17 9h2l2 4h-4"/><circle cx="5" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+};
+
+export function mark(key) {
+  return `<svg class="field-mark" viewBox="0 0 24 24" aria-hidden="true">${shapes[key]}</svg>`;
+}

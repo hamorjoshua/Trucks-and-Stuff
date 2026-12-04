@@ -1,7 +1,7 @@
 import { newGame, advanceDay, openSite } from '../../../src/sim.js';
 import { overhaulTruck, wearKm, WEAR_WARNING } from '../../../src/upkeep.js';
 
-// Reproduce the day-30 tended posting from docs/ui/check.mjs.
+// Deterministic day-30 posting for review captures and live-interface checks.
 export function tendedPosting() {
   let state = newGame(0);
   while (state.day < 30) {

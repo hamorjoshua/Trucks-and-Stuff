@@ -11,8 +11,9 @@
     <title>Trucks &amp; Stuff</title>
   </head>
   <body>
-    <div id="app"></div>
-    <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
+    <div id="dispatch"></div>
+    <dialog id="panel" aria-labelledby="panel-title"></dialog>
+    <div id="notice" class="sr-only" role="status" aria-live="polite"></div>
     <script type="module" src="/src/app.js"></script>
     <script type="module">
       if (import.meta.env.PROD && 'serviceWorker' in navigator) {
