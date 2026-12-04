@@ -819,7 +819,7 @@ img {
   border-bottom: 3px double var(--ink);
 }
 .letterhead .billboard {
-  --post-height: clamp(17px, 2.6dvh, 23px);
+  --post-height: clamp(9px, 1.25dvh, 11px);
   position: relative;
   width: fit-content;
   max-width: calc(100% - 8px);
@@ -849,9 +849,14 @@ img {
   background: #bd9a6b;
 }
 .billboard::after {
+  --post-width: clamp(14px, 5%, 18px);
   top: 100%;
   height: calc(var(--post-height) + 2px);
-  background: url('../art/print/billboard-supports.svg') center / 100% 100% no-repeat;
+  /* The lower rail overlaps two full-scale timber faces. The letter crops their length. */
+  background:
+    linear-gradient(#534737 1px, #c6ad85 1px 2px, #776048 2px 3px, #483d32 3px) top / 100% 4px no-repeat,
+    url('../art/print/billboard-post-left.webp') 18% 4px / var(--post-width) auto no-repeat,
+    url('../art/print/billboard-post-right.webp') 82% 4px / var(--post-width) auto no-repeat;
 }
 .letterhead:has(.billboard) { padding-block: 9px 0; }
 .letterhead h2 {
