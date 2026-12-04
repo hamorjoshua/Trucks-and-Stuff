@@ -3,8 +3,8 @@ import { activeLanes, allNodes, CONDITIONS } from '../sim.js';
 import { icon } from '../icons.js';
 import { laneLabel } from './paper.js';
 
-function marker(id, label, x, y, short) {
-  return `<button type="button" class="place ${id === 'crossroads' ? 'hub' : ''}" data-act="town" data-key="${id}" style="left:${x}%;top:${y}%" aria-label="Open ${label}${short ? ', ' + short.quantity + ' ' + short.cargo + ' short tomorrow' : ''}">${mark(id)}<i></i><b>${id === 'crossroads' ? 'Crossroads' : label}</b>${short ? `<em>−${short.quantity} ${short.cargo}</em>` : ''}</button>`;
+function marker(id, label, x, y, short, endpoint = '') {
+  return `<button type="button" class="place ${endpoint} ${id === 'crossroads' ? 'hub' : ''}" data-act="town" data-key="${id}" style="left:${x}%;top:${y}%" aria-label="Open ${label}${short ? ', ' + short.quantity + ' ' + short.cargo + ' short tomorrow' : ''}"><i></i><b>${mark(id)}${id === 'crossroads' ? 'Crossroads' : label}</b>${short ? `<em>−${short.quantity} ${short.cargo}</em>` : ''}</button>`;
 }
 function shortageAlert(total, name) {
   return `<button class="map-alert" data-act="alerts" aria-label="Open shortage at ${name}">${icon('circle-alert')}<b>${total}</b></button>`;
@@ -39,8 +39,17 @@ const bends = {
 function path(lane) {
   return 'M' + points[lane.from].join(' ') + ' ' + bends[lane.id];
 }
+function shortageLane(state, forecast) {
+  const gap = forecast.shortage[0];
+  if (!gap) return null;
+  const routes = activeLanes(state).filter((l) => l.to === gap.nodeId && l.cargo === gap.cargo);
+  return routes.find((l) => forecast.lanes[l.id].blocked !== 'closed') ?? routes[0];
+}
 function atlas(state, forecast, selected) {
   const lanes = activeLanes(state).sort((a, b) => Number(a.id === selected) - Number(b.id === selected));
+  const chosen = lanes.find((l) => l.id === selected);
+  const troubled = chosen && (forecast.lanes[chosen.id].blocked === 'closed' || forecast.shortage.some((s) => s.nodeId === chosen.to && s.cargo === chosen.cargo));
+  const endpoint = troubled ? 'endpoint troubled' : 'endpoint';
   const roads = lanes
     .map((l) => {
       const active = l.id === selected;
@@ -54,7 +63,7 @@ function atlas(state, forecast, selected) {
   const keys = lanes
     .map(
       (l) =>
-        `<path class="road-hit" d="${path(l)}" data-act="lane" data-key="${l.id}" tabindex="0" role="button" aria-label="Open ${laneLabel(l)}"/>`,
+        `<path class="road-hit" d="${path(l)}" data-act="lane" data-key="${l.id}" tabindex="0" role="button" aria-pressed="${l.id === selected}" aria-label="Open ${laneLabel(l)}"/>`,
     )
     .join('');
   const trucks = lanes
@@ -69,13 +78,12 @@ function atlas(state, forecast, selected) {
     .map((n) => {
       const [x, y] = points[n.id];
       const short = forecast.shortage.find((s) => s.nodeId === n.id);
-      return marker(n.id, n.name, x, y, short);
+      return marker(n.id, n.name, x, y, short, (n.id === chosen?.from || n.id === chosen?.to) ? endpoint : '');
     })
     .join('');
   const gaps = forecast.shortage;
   return `<div class="atlas"><div class="survey"><svg class="roads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Freight routes"><g>${roads}</g>${trucks}${keys}</svg>${nodes}
-      <div class="north" aria-hidden="true"><b>N</b><i></i></div>
       ${gaps.length ? shortageAlert(gaps.length, allNodes.find((n) => n.id === gaps[0].nodeId).name) : ''}
     </div><div class="map-key"><span><i></i> Hauling</span><span><i></i> Standby</span><span class="closed-key"><i></i> Closed</span><span>${icon(CONDITIONS[forecast.weather].icon)} ${CONDITIONS[forecast.weather].name}</span></div></div>`;
 }
-export { atlas, marker, shortageAlert };
+export { atlas, marker, shortageAlert, shortageLane };

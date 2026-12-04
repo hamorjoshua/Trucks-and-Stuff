@@ -29,8 +29,8 @@ def open_scene(page, url, scene):
                              "localStorage.setItem('trucks-and-stuff-v1', JSON.stringify(seed));")
         page.goto(url.rstrip("/") + "/#" + scene)
         if scene == "map":
-            page.locator('[data-act="routes"]').tap()
-            page.locator('dialog [data-act="lane"][data-key="cedar-lakeside"]').tap()
+            # The saved network's first shortage opens the playable bypass directly.
+            expect(page.locator('.road-hit[aria-pressed="true"]')).to_have_attribute("data-key", "cedar-lakeside")
     page.locator("main").wait_for()
     page.evaluate("document.fonts.ready")
     page.evaluate("Promise.all([...document.images].map(i => i.decode()))")

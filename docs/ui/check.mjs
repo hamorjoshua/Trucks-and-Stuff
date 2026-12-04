@@ -35,8 +35,8 @@ async function game(state, awayMs = 0) {
 async function checkSheets(page) {
   for (const view of ['map', 'contract', 'fleet', 'ledger']) {
     await action(page, 'tab', view).click();
-    for (const width of [360, 390, 430, 1024]) {
-      await page.setViewportSize({ width, height: 844 });
+    for (const [width, height] of [[320, 568], [360, 844], [390, 844], [430, 844], [844, 390], [1024, 844]]) {
+      await page.setViewportSize({ width, height });
       assert(
         await page.evaluate(
           () =>
@@ -91,6 +91,14 @@ try {
 
   const posting = tendedPosting();
   const live = await game(posting);
+  assert.equal(await live.locator('.road-hit[aria-pressed="true"]').getAttribute('data-key'), 'cedar-lakeside');
+  assert.equal(await live.locator('.place.endpoint').count(), 2);
+  await action(live, 'figure', 'Due out').click();
+  const forecast = await live.locator('dialog .loading-forecast').innerText();
+  await close(live);
+  await live.setViewportSize({ width: 1024, height: 768 });
+  assert.equal(await live.locator('.lane-paper .loading-forecast').innerText(), forecast);
+  await live.setViewportSize({ width: 390, height: 844 });
   await action(live, 'routes').click();
   await live.locator('dialog [data-act="lane"][data-key="cedar-lakeside"]').click();
   await action(live, 'allocate', 9).tap();

@@ -1,5 +1,7 @@
 // Solid field marks keep distinctive rooflines and truck bodies legible at 20 px.
 const shapes = {
+  calendar: '<path d="M2 5h20v17H2zM5 2h3v5H5zm11 0h3v5h-3z"/><path class="cut" d="M4 10h16m-14 4h4m3 0h4m-11 4h4"/>',
+  route: '<path d="m12 5 3-4 3 4-3 4zm-10 12 3-4 3 4-3 4zm14 2 3-4 3 4-3 4z"/><path fill="none" stroke="currentColor" stroke-width="2" d="m5 17 5-11h4m-4 0 9 13"/>',
   map: '<path d="m2 5 6-3 8 3 6-3v16l-6 3-8-3-6 3z"/><path class="cut" d="M8 5v10m8-8v11M4 14l6-5 4 4 6-6"/>',
   contract: '<path d="M2 5h20v15H2z"/><path class="cut" d="m3 7 9 7 9-7m-18 11 6-6m12 6-6-6"/>',
   ledger: '<path d="M4 2h16v20H4z"/><path class="cut" d="M8 4v16m2-14h7m-7 4h7m-7 4h7m-7 4h7"/>',

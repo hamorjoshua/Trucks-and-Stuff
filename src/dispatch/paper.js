@@ -61,7 +61,7 @@ function row(truck, state, action = 'truck') {
   const lane = allLanes.find((l) => l.id === truckLane(state, truck.id));
   return button(
     action,
-    `<span class="unit">${mark(truck.type)}<b>${no(truck.id)}</b></span>
+    `<span class="unit"><b>${no(truck.id)}</b></span>
     <span class="assignment"><strong>${lane ? short[lane.from] + ' → ' + short[lane.to] : 'Idle reserve'}</strong><small>${TRUCK_TYPES[truck.type].label}${lane ? ' · ' + cargoName[lane.cargo] : ''}</small></span>
     <span class="mileage"><b>${number(truck.odometer ?? wearKm(truck))}</b>${wear(truck)}</span>`,
     truck.id,

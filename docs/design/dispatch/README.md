@@ -16,7 +16,7 @@ The atlas and roster start with $6,732. Lakeside is 15 food pallets short tomorr
 
 | Starting point | Decision | Gesture |
 | --- | --- | --- |
-| Atlas | Which lane to inspect | Tap its road once. Tapping the shortage alert also opens the relevant lane. |
+| Atlas | Which lane to inspect | The atlas opens on a lane serving the first forecast shortage. Tap another road or the shortage alert once. The selected lane and both stops share an ink colour. |
 | Open lane | Send the named idle truck here | Tap **Assign** once. The row gives its forecast contribution before commitment. |
 | Fleet | Which vehicle, then which lane | Tap the unit, then its destination. The second tap posts it. Each option lists body-specific capacity. |
 | Fairhaven letter | Sign the stated agreement | Tap **Accept** once. The impression and impact sound accompany the posting. The idle vehicle is nominated on the form. Choosing a different vehicle is a separate assignment decision. |
@@ -26,9 +26,9 @@ The atlas and roster start with $6,732. Lakeside is 15 food pallets short tomorr
 
 ## Print and controls
 
-The atlas, featured vehicle and town profiles use detailed colour plates. Fairhaven’s letterhead uses a two-ink mill silhouette. Smaller town, vehicle and navigation marks have their own flat artwork. Barlow Condensed sets labels, Courier Prime sets figures and correspondence, and Caveat signs the buyer’s name. The local fonts and their licenses are in `src/art/print/`.
+The atlas, town profiles and vehicle detail use painted plates. The wide roster has room for a featured truck painting. The phone mast identifies its body with a two-ink side elevation. Unit numbers identify roster rows. Fairhaven’s letterhead uses a two-ink mill silhouette. Map stops and navigation have their own flat marks. Barlow Condensed sets labels, Courier Prime sets figures and correspondence, and Caveat signs the buyer’s name. The local fonts and their licenses are in `src/art/print/`.
 
-Navy identifies controls and open files. Shortage notices and closures use rust ink with text or distinct road patterns. A letter takes its own ink impression. Wear states pair colour with a shape and a word. Quantities have their own printed fields. A town’s materials stock and a road’s beam capacity can be read separately.
+Navy identifies controls and open files. Shortage notices and closures use rust ink with text or distinct road patterns. A letter takes its own ink impression. Wear states pair colour with a shape and a word. Stepped corner rules mark the active tab and primary actions. The operating account gives closing cash its own total line. Quantities have their own printed fields. The loading forecast reports available stock, the outstanding order or depot space, trucks hauling and fuel. It appears beside the map on a wide screen and under **Capacity** or **Due out** on a phone.
 
 ## Reproduction
 

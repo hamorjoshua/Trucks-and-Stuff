@@ -42,7 +42,8 @@ import {
   rivalDispatch,
   laneResult,
 } from './reports.js';
-import { atlas, marker, shortageAlert } from './map.js';
+import { vehicleProfile } from './vehicle-profile.js';
+import { atlas, marker, shortageAlert, shortageLane } from './map.js';
 import { mail, correspondence, line } from './mail.js';
 import {
   number,
@@ -92,6 +93,13 @@ const escapeText = (text) =>
   String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const title = (kicker, heading) =>
   `<div class="paper-title"><div class="eyebrow">${kicker}</div><h1>${heading}</h1></div>`;
+function loadingForecast(lane, run) {
+  const unit = lane.cargo === 'beams' ? ' bm' : ' plt';
+  const demand = lane.to === 'crossroads' ? 'Depot space' : 'Unfilled order';
+  return `<section class="loading-forecast"><h3>Loading forecast <small>Day ${forecast.day}</small></h3>
+    <dl>${line('Stock at loading', number(run.stock) + unit)}${line(demand + ' at loading', number(run.remaining) + unit)}
+    ${line('Trucks hauling', number(run.dispatched))}${line('Fuel for this lane', money(run.fuel))}</dl></section>`;
+}
 function laneSheet(l) {
   const run = forecast.lanes[l.id];
   const shortage = forecast.shortage.find((s) => s.nodeId === l.to && s.cargo === l.cargo);
@@ -100,6 +108,7 @@ function laneSheet(l) {
   );
   const gain = spare ? forecastDay(moveTruck(state, spare.id, l.id)).lanes[l.id].quantity - run.quantity : 0;
   const list = roster(state, l.id);
+  const assigned = list.length > 3 ? list.length + ' trucks assigned' : list.map((t) => '№ ' + no(t.id)).join(', ');
   const closed = run.blocked === 'closed';
   let outlook = 'Day ' + forecast.day + ' · ' + run.quantity + ' scheduled';
   if (run.inShop) outlook += ' · ' + run.inShop + ' in service';
@@ -119,7 +128,8 @@ function laneSheet(l) {
       .map(([k, v]) => button('figure', `<small>${k}</small><b>${v}</b>`, k, 'figure'))
       .join('')}</div>
     <div class="outlook ${shortage || closed ? 'shortfall' : ''}">${icon(shortage || closed ? 'circle-alert' : 'check')}${outlook}</div>
-    <div class="allocation">${spare ? `${mark(spare.type)}<div><b>No. ${no(spare.id)} · ${TRUCK_TYPES[spare.type].label}</b><small>Idle · +${gain} ${l.cargo === 'beams' ? 'beams' : 'pallets'}</small></div>${ctl('allocate', 'Assign', 'plus', spare.id, 'solid')}` : `<div><b>${list.length ? 'On lane · ' + list.map((t) => '№ ' + no(t.id)).join(', ') : 'No truck assigned'}</b></div>${ctl('lane-pick', 'Set roster', 'truck', l.id, 'solid')}`}</div>
+    <div class="allocation">${spare ? `${mark(spare.type)}<div><b>No. ${no(spare.id)} · ${TRUCK_TYPES[spare.type].label}</b><small>Idle · +${gain} ${l.cargo === 'beams' ? 'beams' : 'pallets'}</small></div>${ctl('allocate', 'Assign', 'plus', spare.id, 'solid')}` : `<div><b>${assigned || 'No truck assigned'}</b></div>${ctl('lane-pick', 'Set roster', 'truck', l.id, 'solid')}`}</div>
+    ${loadingForecast(l, run)}
   </article>`;
 }
 function mapScreen() {
@@ -139,7 +149,7 @@ function fleetScreen() {
   const reserve = roster(state, 'idle');
   const idle = reserve.length;
   const featured = truckById(featuredId) ?? reserve[0] ?? state.fleet[0];
-  return `<main class="fleet-page paper"><div class="fleet-mast">${title('Unit ' + no(featured.id) + ' · ' + TRUCK_TYPES[featured.type].label, 'Fleet roster')}<div class="fleet-totals">${state.trucks} units <i>/</i> ${idle} idle</div>${truckArt(featured.type, 'hero-truck')}</div>
+  return `<main class="fleet-page"><div class="fleet-mast">${title('Unit ' + no(featured.id) + ' · ' + TRUCK_TYPES[featured.type].label, 'Fleet roster')}<div class="fleet-totals">${state.trucks} units <i>/</i> ${idle} idle</div>${vehicleProfile(featured.type)}${truckArt(featured.type, 'fleet-plate')}</div>
   <div class="tools">${button('workshop', icon('wrench') + 'Workshop', '', 'control')}${button('buy', icon('plus') + 'Purchases', '', 'control')}${ctl('policy', 'Policy', 'route', '')}</div>
   <div class="roster-labels"><span>Unit</span><span>Lane / body</span><span>Odometer · km</span></div>
   <div class="roster">${state.fleet.map((t) => row(t, state)).join('')}</div></main>`;
@@ -147,21 +157,21 @@ function fleetScreen() {
 function ledger() {
   const report = state.report;
   const entry = state.history[0];
-  return `<main class="ledger-page">${title('Accounts department', 'Day ledger')}
+  return `<main class="ledger-page"><div class="paper-title"><h1>Day ledger</h1></div>
     <div class="ledger-content"><article class="tape paper"><header><h2>Operating account</h2><b>Day ${state.day}</b></header>
     <dl>${line('Freight revenue', money(report.revenue))}${line('Fuel', money(-report.fuel))}${line('Depot & service', money(-report.service))}${line('Contract balance', money(report.contracts))}${line('Operating profit', money(report.profit))}${line('Cash on hand', money(state.cash))}</dl></article>
-    <div class="ledger-links">${[
-      ['history', 'Dispatch history', 'notebook-pen'],
-      ['week', '7-day forecast', 'calendar-days'],
-      ['market-history', 'Market service', 'store'],
+    <div class="ledger-records"><div class="ledger-links">${[
+      ['history', 'Dispatch history', 'ledger'],
+      ['week', '7-day forecast', 'calendar'],
+      ['market-history', 'Market service', 'northmarket'],
       ['region', 'Regional report', 'route'],
     ]
-      .map(([k, n, i]) => ctl(k, n, i, ''))
+      .map(([k, n, i]) => button(k, mark(i) + n, '', 'control report-link'))
       .join('')}</div>
     ${entry ? `<div class="log-summary"><small>Latest entry · Day ${entry.day}</small><p>${escapeText(entry.title)}</p></div>` : ''}
     ${awayReport?.blocks ? `<p class="away-report">Away work · ${awayReport.blocks} ${awayReport.blocks === 1 ? 'batch' : 'batches'} · ${Object.values(awayReport.moved).reduce((a, b) => a + b, 0)} pallets consolidated${awayReport.capped ? ' · 8-hour limit' : ''}</p>` : ''}
     ${button('away', icon('warehouse') + ' Away work · ' + (state.awayEnabled ? 'On' : 'Off'), '', 'quiet', `aria-pressed="${state.awayEnabled}"`)}
-    ${saveFailed ? '<p>Device storage unavailable · session only</p>' : ''}</div></main>`;
+    ${saveFailed ? '<p>Device storage unavailable · session only</p>' : ''}</div></div></main>`;
 }
 function samples() {
   const risk = { ...state.fleet[0], wear: 5500 },
@@ -252,7 +262,8 @@ function panelContent(kind, key) {
     return [
       'Route index',
       activeLanes(state)
-        .map((l) => pick('lane', l.id, short[l.from] + ' → ' + short[l.to], cargoName[l.cargo]))
+        .map((l) => pick('lane', l.id, `${short[l.from]} → ${short[l.to]}<small>${cargoName[l.cargo]}</small>`,
+          forecast.lanes[l.id].blocked === 'closed' ? 'Closed' : forecast.lanes[l.id].quantity + (l.cargo === 'beams' ? ' bm' : ' plt')))
         .join(''),
     ];
   if (kind === 'incidents')
@@ -517,7 +528,7 @@ function panelContent(kind, key) {
       (rows || '<p>No trucks assigned to this lane.</p>') + pick('lane-pick', l.id, 'Assign vehicle', 'Roster'),
     ];
   }
-  return [key, `<p>Day ${forecast.day} · ${laneResult(l.id, run)}</p>`];
+  return [key, `<p>${laneResult(l.id, run)}</p>` + loadingForecast(l, run)];
 }
 function openPanel(kind, key) {
   details = { kind, key };
@@ -662,17 +673,9 @@ function take(a, k) {
       render();
       break;
     case 'alerts': {
-      const gap = forecast.shortage[0];
-      if (!gap) break;
-      laneId = (
-        activeLanes(state)
-          .filter((l) => l.to === gap.nodeId && l.cargo === gap.cargo)
-          .sort(
-            (x, y) =>
-              Number(forecast.lanes[x.id].blocked === 'closed') -
-              Number(forecast.lanes[y.id].blocked === 'closed'),
-          )[0] || activeLanes(state)[0]
-      ).id;
+      const lane = shortageLane(state, forecast);
+      if (!lane) break;
+      laneId = lane.id;
       visit('map');
       render();
       break;
@@ -840,7 +843,7 @@ export function startDispatch(initial, options = {}) {
   sound = state.dispatchSound ?? true;
   forecast = forecastDay(state);
   current = allowedView(location.hash.slice(1)) ? location.hash.slice(1) : 'map';
-  laneId = options.specimen ? 'cedar-lakeside' : 'crossroads-northmarket-food';
+  laneId = shortageLane(state, forecast)?.id ?? activeLanes(state)[0].id;
   donorId = roster(state, 'idle')[0]?.id ?? state.fleet[0].id;
   awayReport = options.away;
   last = Date.now();
