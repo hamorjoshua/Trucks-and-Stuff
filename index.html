@@ -10,14 +10,18 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <title>Trucks &amp; Stuff</title>
   </head>
-  <body>
+  <body class="office motion-desk live-office">
     <div id="app"></div>
     <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
     <script type="module" src="/src/app.js"></script>
     <script type="module">
       if (import.meta.env.PROD && 'serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register(new URL('./sw.js', document.baseURI)).catch(() => {
+          navigator.serviceWorker.register(new URL('./sw.js', document.baseURI)).then(async () => {
+            const worker = await navigator.serviceWorker.ready;
+            const urls = performance.getEntriesByType('resource').map(entry => entry.name);
+            worker.active?.postMessage({type:'visible-art',urls});
+          }).catch(() => {
             // Online play is still available where service workers cannot run.
           });
         }, { once: true });

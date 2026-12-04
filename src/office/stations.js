@@ -1,11 +1,11 @@
-import { activeLanes, allNodes, CARGOS, roster } from "../../../src/sim.js";
+import { activeLanes, allNodes, CARGOS, roster } from "../sim.js";
 import {
   condition,
   wearKm,
   WEAR_WARNING,
   WEAR_RISK,
-} from "../../../src/upkeep.js";
-import { growthProgress } from "../../../src/growth.js";
+} from "../upkeep.js";
+import { growthProgress } from "../growth.js";
 import { mark } from "./desk-parts.js";
 
 export const place = (id) =>
@@ -49,24 +49,26 @@ export function spike(items) {
 }
 function tag(truck, selected) {
   const wear = wearKm(truck);
+  const service = condition(truck);
+  const split = service.lastIndexOf(' ');
   const km = String(truck.odometer ?? wear).padStart(5, "0");
-  return `<div class="peg-seat"><button type="button" class="truck-set" data-truck="${truck.id}" aria-pressed="${selected === truck.id}" aria-label="Select ${truck.type} truck ${truck.id}">
+  return `<div class="peg-seat"><button type="button" class="truck-set truck-row" data-action="lift" data-truck="${truck.id}" aria-pressed="${selected === truck.id}" aria-label="Select ${truck.type} truck ${truck.id}" aria-describedby="mileage-${truck.id} service-${truck.id}">
     <i class="key-wire back"></i><i class="truck-key ${truck.type}"></i><span class="service-tag">
-    <i class="bore"></i><b>No. ${truck.id}</b><span>${truck.type}</span>
-    <strong class="tag-meter">${truck.id === 5 ? '<span id="wear"></span>' : km} km</strong>
-    <small class="condition ${wear >= WEAR_RISK ? "risk" : wear >= WEAR_WARNING ? "warn" : ""}">${condition(truck)}</small></span>
+    <i class="bore"></i><strong>No. ${truck.id}</strong><span>${truck.type}</span>
+    <b class="tag-meter" id="mileage-${truck.id}"><span data-reel="${truck.id}" ${truck.id === 5 ? 'id="wear"' : ''}>${km}</span> km</b>
+    <small id="service-${truck.id}" class="wear condition ${wear >= WEAR_RISK ? "risk" : wear >= WEAR_WARNING ? "warn" : ""}">${split < 0 ? '' : service.slice(0,split)+' '}<span>${service.slice(split+1)}</span></small></span>
     <i class="key-wire front"></i></button><i class="hook-nose" aria-hidden="true"></i></div>`;
 }
-export function keyBoard(state, selected) {
+export function keyBoard(state, selected, openRoutes = false) {
   const lanes = activeLanes(state);
   const first = lanes.find((l) => l.id === "crossroads-northmarket-food");
   const rows = [first, { id: "idle" }, ...lanes.filter((l) => l !== first)];
-  return `<section class="board assignments" id="fleet"><h2>Lane assignments</h2>
+  return `<section class="board assignments" id="fleet"><h2 id="fleet-assignment-title">Lane assignments</h2>
     <p class="board-instruction" role="status">${selected ? "Truck #" + selected + " · choose its destination plate" : "Lift a key tag, then tap its destination plate."}</p>
-    <div class="lane-grid">${rows
+    <div class="lane-grid fleet-lanes">${rows
       .map((lane) => {
         const trucks = roster(state, lane.id);
-        return `<div class="hook-row" data-lane="${lane.id}"><button class="lane-plate" data-destination="${lane.id}" ${selected ? "" : "disabled"}>
+        return `<div class="hook-row" data-lane="${lane.id}"><button class="lane-plate" data-action="hang" data-destination="${lane.id}" ${selected || (openRoutes && lane.from) ? "" : "disabled"}>
         ${lane.from ? `${place(lane.from)} → ${place(lane.to)}<small>${freight(lane.cargo)}</small>` : "Idle<small>Motor pool</small>"}</button>
         <div class="keys">${trucks.map((t) => tag(t, selected)).join("") || '<i class="bare-hook" aria-label="Empty hook"></i>'}</div></div>`;
       })
@@ -87,14 +89,28 @@ export function gauge(value) {
     .join("")}
   <g class="dial-needle" transform="rotate(${value * 1.8} 80 76)"><path d="M80 73L16 76l64 3z" fill="#8c3125"/></g><circle cx="80" cy="76" r="4" fill="#483e30"/></svg></footer>`;
 }
+const stationery = {
+  quarry: ['Slate Quarry','quarry','8 Mill Road · Lakeside','LAkeside 241','E. Shaw','Shipping superintendent'],
+  tideway: ['Tideway Freight','vessel','Pier 3 · Bayport','BAyport 630','R. Ellis','Traffic office'],
+  westbank: ['Westbank','mill','Receiving office · Westbank','WEstbank 215','M. Bell','Purchasing office'],
+  fairhaven: ['Fairhaven Foods','grain','Produce exchange · Fairhaven','FAirhaven 408','A. Green','Buyer']
+};
+export function letterhead(id) {
+  const [name,device,address,phone] = stationery[id];
+  return `<header class="letterhead">${mark(device)}<h2>${name}</h2><address>${address}<br>Telephone ${phone}</address></header>`;
+}
+export function signature(id) {
+  const [, , , , signer, title] = stationery[id];
+  return `<footer class="signature">${signer}<br><small>${title}</small></footer>`;
+}
 export function mail(state) {
   const rival = state.report.rival;
-  return `<div class="mail-stack"><article class="dispatch-letter"><header>${mark("quarry")}<h2>Slate Quarry</h2><address>8 Mill Road · Lakeside<br>Telephone LAkeside 241</address></header>
+  return `<div class="mail-stack"><article class="dispatch-letter">${letterhead('quarry')}
   <p>To the dispatch superintendent,</p><p>Our haulage file shows ${growthProgress(state, "quarry").replace(" · ", " and ")}.</p>
-  <p>${state.nodes.quarry ? "The quarry road is open." : "Please retain this statement with your application."}</p><footer>E. Shaw<br><small>Shipping superintendent</small></footer></article>
-  <article class="dispatch-letter tideway"><header>${mark("vessel")}<h2>Tideway Freight</h2><address>Pier 3 · Bayport<br>Telephone BAyport 630</address></header>
+  <p>${state.nodes.quarry ? "The quarry road is open." : "Please retain this statement with your application."}</p>${signature('quarry')}</article>
+  <article class="dispatch-letter tideway">${letterhead('tideway')}
   <p>Traffic memorandum · Day ${state.day}</p><p>${rival ? `${rival.capacity} spaces available. ${rival.specials.map((b) => b.label).join(", ") || "No special bids today."}` : "No competing bids on file."}</p>
-  <footer>R. Ellis<br><small>Traffic office</small></footer></article></div>`;
+  ${signature('tideway')}</article></div>`;
 }
 export const topics = {
   Dispatch:

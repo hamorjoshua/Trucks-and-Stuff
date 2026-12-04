@@ -1,3 +1,4 @@
+import { art } from "./art.js";
 // Decode once after the first gesture. A shared gain also silences in-flight clicks.
 const samples = new Map();
 let context,
@@ -18,7 +19,7 @@ export async function setSound(on) {
   loading ??= Promise.all(
     ["punch", "stamp", "click", "slide", "ratchet"].map(async (name) => {
       const response = await fetch(
-        new URL("../../../public/office/" + name + ".wav", import.meta.url),
+        art(name + ".wav"),
       );
       if (!response.ok) throw new Error("Could not load " + name);
       samples.set(

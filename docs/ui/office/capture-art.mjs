@@ -98,7 +98,7 @@ try {
   await reefer.goto(origin+"/docs/ui/office/specimen.html");
   await reefer.evaluate(async()=>{
     const sim=await import("../../../src/sim.js");
-    const {keyBoard}=await import("./stations.js");
+    const {keyBoard}=await import("../../../src/office/stations.js");
     const state=sim.buyTruck(sim.advanceDay(sim.newGame(0)),"refrigerated");
     document.querySelector(".board").outerHTML=keyBoard(state,null);
   });

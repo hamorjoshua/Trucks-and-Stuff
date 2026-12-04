@@ -1,3 +1,5 @@
+import { wall as officeWall, drawer, band } from "./shell.js";
+import { flyTag } from "./tag-motion.js";
 import {
   advanceDay,
   newGame,
@@ -11,14 +13,14 @@ import {
   DISRUPTIONS,
   DAY_MS,
   AWAY_BLOCK_MS,
-} from "../../../src/sim.js";
+} from "../sim.js";
 import {
   condition,
   overhaulTruck,
   wearKm,
   WEAR_WARNING,
-} from "../../../src/upkeep.js";
-import { OfficeMotion, drums, gestures } from "../../../src/office-motion.js";
+} from "../upkeep.js";
+import { OfficeMotion, drums, gestures } from "../office-motion.js";
 
 import { districtMap } from "./survey.js";
 import {
@@ -33,8 +35,6 @@ import {
 } from "./stations.js";
 import { fitForms } from "./office-assembly.js";
 import {
-  clock as timeClock,
-  speedBox,
   pointSelector,
   acceptedStamp,
   paintStrike,
@@ -42,6 +42,8 @@ import {
 } from "./desk-parts.js";
 import { play, setSound } from "./sound.js";
 
+document.querySelector('office-wall').outerHTML = officeWall(2,1,'<a class="manual-latch" href="#manual">Rules</a>');
+document.querySelector('office-drawer').outerHTML = drawer('network',true);
 const scene = document.querySelector("#scene");
 let selectedTruck = null;
 let topic = "Dispatch";
@@ -136,10 +138,6 @@ export function render() {
   );
   const fast = speed >= 4 || summarize;
   const wall = document.querySelector(".wall");
-  if (wall.querySelector("office-clock")) {
-    wall.querySelector("office-clock").outerHTML = timeClock(state.day);
-    wall.querySelector("office-speed").outerHTML = speedBox(dialRate);
-  }
   pointSelector(wall.querySelector(".speed-box"), dialRate);
   wall.querySelector(".speed-box").dataset.transport = speed
     ? "Running"
@@ -174,8 +172,6 @@ export function render() {
         text: `${entry.name} · days ${incident.start}–${incident.end}`,
       });
   }
-  const band = (plane, content, id = "") =>
-    `<div class="surface-band" data-plane="${plane}" ${id ? 'id="' + id + '"' : ""}><div class="band-inner">${content}</div></div>`;
   const filing = state.contracts
     .map(
       (c) =>
@@ -390,25 +386,7 @@ function rehang(id, destination) {
   render();
   const key = scene.querySelector(selector);
   const next = key.getBoundingClientRect();
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    key.style.zIndex = "8";
-    const flight = key.animate(
-      [
-        {
-          transform: `translate(${old.left - next.left}px,${old.top - next.top}px)`,
-        },
-        {
-          transform: `translate(${(old.left - next.left) * 0.6}px,${(old.top - next.top) * 0.6 - 20}px) rotate(-7deg)`,
-        },
-        { transform: "rotate(4deg)", offset: 0.84 },
-        { transform: "rotate(0deg)" },
-      ],
-      { duration: 670, easing: "ease-in-out" },
-    );
-    flight.onfinish = () => (key.style.zIndex = "");
-  }
-  if (old.bottom > 0 && old.top < innerHeight)
-    key.focus({ preventScroll: true });
+  flyTag(key,old,next);
   play("slide");
 }
 
@@ -516,3 +494,5 @@ setInterval(() => {
   }
 }, 100);
 render();
+
+import("./file-drawer.js");

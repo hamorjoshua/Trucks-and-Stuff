@@ -56,7 +56,7 @@ try {
       const before = await page.evaluate(() => window.starts.length);
       const repaint = () =>
         page.evaluate(async () => {
-          const { render } = await import("./motion.js");
+          const { render } = await import("../../../src/office/motion.js");
           render();
           render();
         });

@@ -1,8 +1,10 @@
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-import { newGame, advanceDay, openSite, moveTruck, forecastDay } from '../../src/sim.js';
-import { overhaulTruck, wearKm, WEAR_WARNING } from '../../src/upkeep.js';
+import { newGame, advanceDay, moveTruck, forecastDay } from '../../src/sim.js';
+import { wearKm, WEAR_WARNING } from '../../src/upkeep.js';
+
+import { reviewSave } from './review-save.mjs';
 
 async function openSave(browser, state) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
@@ -48,20 +50,7 @@ try {
   for (const [day, tended] of [[2, false], [30, false], [30, true]]) {
     const saveName = 'day-' + day + (tended ? '-tended' : '');
     const heights = [];
-    let state = newGame();
-    while (state.day < day) {
-      if (state.day === 24) {
-        state.growth.offers.quarry = state.day;
-        state.cash = Math.max(5000, state.cash);
-        state = openSite(state, 'quarry', state.fleet[0].id);
-      }
-      if (tended) {
-        for (const truck of state.fleet.filter(t => wearKm(t) > WEAR_WARNING)) {
-          state = overhaulTruck(state, truck.id);
-        }
-      }
-      state = advanceDay(state, { breakdownRoll: () => 1 });
-    }
+    const state = reviewSave(day,tended);
     if (tended) assert(state.fleet.every(t => wearKm(t) <= WEAR_WARNING || t.shopJob === 'overhaul'));
     if (day === 30) assert(state.nodes.quarry && state.report.rival);
     const page = await openSave(browser, state);

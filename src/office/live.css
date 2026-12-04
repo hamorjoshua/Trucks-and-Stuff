@@ -1,0 +1,164 @@
+.live-office {
+  --bond: url("../../public/office/bond-grain.png");
+  --order: url("../../public/office/order-stock-grain.png");
+  --carbon: url("../../public/office/carbon-blue-grain.png");
+  --shadow: 2px 4px 4px #28201566;
+  --printed: 700 14px/1.3 Manrope,sans-serif;
+  font: 16px/1.4 var(--type);
+}
+.live-office .band-inner {width:100%;max-width:660px;min-width:0;gap:20px;padding-inline:16px;grid-template-columns:minmax(0,1fr)}
+.live-office .wall-inner {max-width:500px}
+.live-office .transport {grid-column:1/-1;display:flex;align-items:center;gap:8px;justify-content:center}
+.live-office .transport button {min-height:44px}
+.clock-progress {width:72px;height:8px;background:#2d3429;border:1px solid #767763}
+.clock-progress > div {height:100%;background:#dec18b}
+.live-office .manual-latch {background:transparent url("../../public/office/rules-spine.webp") center/contain no-repeat;border:0;box-shadow:none;color:#fff7d8}
+.sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.live-office :focus-visible {outline:3px solid #13699a;outline-offset:2px}
+.live-office :is(.page-heading,.panel:not(.attention),.return-report,.away-work,.service-total) {
+  padding:16px;min-width:0;color:#29261d;background:#ebdfbf var(--bond) center/80px;box-shadow:var(--shadow);
+}
+.live-office .page-heading {margin-right:8%;border-left:8px solid #6c3928}
+.live-office .page-heading small {display:block;margin-top:8px}
+.live-office .morning {display:flex;align-items:flex-start;justify-content:space-around;gap:8px}
+.live-office .adding {flex:0 0 auto;max-width:52%;align-self:flex-start}
+.live-office .service-total {justify-self:start;padding:4px 12px;margin-top:-12px}
+.live-office .attention {width:auto;min-width:0;flex:1}
+.live-office .attention ul {padding:0;list-style:none}
+.live-office .attention li {padding:4px 4px 4px 12px;display:block;position:relative;margin:2px 0}
+.live-office .attention li button {padding:2px;border:0;box-shadow:none;background:transparent;text-align:left;text-transform:none}
+.live-office :is(.panel,.page-heading,.return-report,.away-work,.rules-sheet) :is(h2,h3,dt,summary,.dispatch-label,.chip),.live-office .panel-header {font:var(--printed)}
+.live-office :is(.panel,.page-heading,.rules-sheet) h2 {font-size:20px}
+.live-office .panel :is(p,dl,table,details,header,ul),.live-office .rules-sheet p {margin-block:8px}
+.live-office .panel :is(svg:not(.dial,.ink-mark)),.live-office .sheet-close svg,.live-office .return-report svg {width:16px;height:16px;vertical-align:middle}
+.live-office .panel-header,.live-office .panel-heading,.live-office .contract-top,.live-office .selected-lane,.live-office .depot-stock {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.live-office .panel-header {padding-bottom:8px;margin-bottom:8px;border-bottom:3px double #74684d;justify-content:space-between}
+.live-office .panel-heading {flex:1}
+.live-office .panel .panel-heading h2 {margin:0}
+.live-office .heading-icon {color:#5c4931}
+.live-office :is(.panel,.rules-sheet,.page-heading,.return-report,.away-work,.transport) :is(button:not([data-action=accept]),summary) {
+  color:#352c1f;cursor:pointer;font:var(--printed);font-size:13px;line-height:1.25;
+  min-width:44px;min-height:44px;max-width:100%;white-space:normal;
+  border:1px solid #8c7956;background:#e7d7b2 var(--bond) center/64px;
+  border-radius:0;box-shadow:1px 2px 1px #51453252;padding:8px;text-transform:none;
+}
+.live-office .attention.spike li button {background:none;border:0;box-shadow:none}
+.live-office :is(button,summary):disabled {color:#514c40;cursor:default;text-decoration:line-through double}
+.live-office .panel summary {display:list-item;text-align:left}
+.live-office .tap-picker {display:block}
+.live-office .tap-picker button,.live-office .lane-row {width:100%;text-align:left}
+.live-office .panel label,.live-office .panel progress {display:block}
+.live-office .panel progress {width:100%;accent-color:#495d44}
+.live-office .panel table {width:100%;border-collapse:collapse;font-size:13px}
+.live-office .panel :is(th,td) {padding:4px 2px;text-align:left;border-bottom:1px solid #87795d66;overflow-wrap:anywhere}
+.live-office .panel th {font:var(--printed);font-size:13px}
+.live-office .panel dl > div {display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:4px;border-bottom:1px dotted #8f8364}
+.live-office .panel dd {font-weight:bold;text-align:right}
+.live-office .panel .quantity {margin-block:8px}
+.live-office .panel-header .chip,.live-office .contract-top .chip {padding:4px;border:2px solid currentColor;color:#304736}
+.live-office .chip.urgent {color:#782c22}
+.live-office .dispatch-panel,.live-office .workshop {background:#e5cfa8 var(--order) center/80px;border-top:8px solid #815043}
+.live-office .contract-card,.live-office .empty-state {margin-block:12px;padding:12px;background:#f3e6c5 var(--order) center/64px;box-shadow:var(--shadow)}
+.live-office .contract-card .contract-actions {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.live-office .dispatch-letter {background:#f3e3bd url("../../public/office/site-letter-grain.png") center/80px;padding:20px;justify-self:stretch}
+.live-office .dispatch-letter.tideway {background-image:url("../../public/office/tideway-letter-grain.png")}
+.live-office .letterhead {text-align:center;padding-bottom:8px;border-bottom:3px double #665b42}
+.live-office .letterhead .ink-mark {width:40px;height:40px}
+.live-office .signature {text-align:right;font:italic 20px Georgia,serif}
+.live-office .signature small {font:var(--printed)}
+.live-office .catalogue {margin-right:4%;border-left:12px solid #655038}
+.live-office .quotation,.live-office .route-plan:not(.dispatch-letter) {background:#cad9d2 var(--carbon) center/72px}
+.live-office .log-panel,.live-office .accounts-panel {background:#eee5c7 var(--bond);border-left:12px solid #73583d}
+.live-office .log-entry {position:relative;padding:12px 0;border-bottom:1px solid #978b71}
+.live-office .log-entry time {display:block;text-align:right}
+.live-office .log-entry .log-icon {float:left;margin-right:8px}
+.live-office .week-detail[open] {padding-bottom:8px;border-bottom:1px dashed #756952}
+.live-office .week-detail[open] > summary {margin-bottom:8px;background-color:#d6cfad}
+.live-office :is(.rules-sheet) {width:min(500px,calc(100% - 24px));max-height:85dvh;overflow:auto;padding:12px 12px 20px 20px;border:8px solid #4f4c3c;background:#746246 url("../../public/office/board-fibre.png") center/96px;color:#2c291f}
+.rules-sheet::backdrop {background:#22231bc7}
+.rules-sheet > header {display:flex;align-items:center;justify-content:space-between;position:sticky;top:-12px;z-index:2;background:#e7d8b4 var(--bond);padding:8px}
+.rules-sheet .divider-index {display:flex;flex-wrap:wrap;gap:4px;padding:8px 0}
+.rules-sheet > section {scroll-margin-top:68px;background:#f1e4c4 var(--bond);border-left:4px double #9c8d73;padding:16px 16px 16px 32px;margin:12px 0;position:relative;box-shadow:var(--shadow)}
+.rules-sheet > section::before {content:"";position:absolute;left:-12px;top:0;bottom:0;width:36px;background:url("../../public/office/binder-rings.webp") center/auto 300px repeat-y;pointer-events:none}
+.office button.place-pin {min-height:44px;min-width:44px;width:44px;height:44px;translate:-50% -50%;border:0;background:none;box-shadow:none;padding:0;mask:none;filter:none}
+.office button.place-pin::before {left:calc(50% - 4px);top:calc(50% - 4px)}
+.office button.place-pin b {left:50%;top:calc(50% + 4px);font-size:13px}
+.live-office .truck-set .wear span {white-space:nowrap}
+.live-office :is(small,.punch-day span,.condition,.board-instruction,.map-key,.wear-card,.stamp-box,.lane-plate small,.adding th,.adding td,.adding .sum,.book-tabs button) {font-size:13px}
+.live-office .truck-set .condition {padding:2px;font:700 13px/1.1 "Courier Prime",monospace;max-width:none;letter-spacing:-.6px}
+.live-office .truck-set .service-tag {width:100px;left:28px}
+.live-office .truck-set .digit-window {vertical-align:baseline}
+.live-office :is(.week-detail,.log-entry,.contract-card,.route-plan,.workshop,.catalogue,.quotation) {content-visibility:auto;contain-intrinsic-size:auto 160px}
+@media(max-width:440px) {
+ .live-office .band-inner {padding-inline:12px}
+ .live-office .morning {display:grid;grid-template-columns:minmax(0,.93fr) minmax(0,1fr)}
+ .live-office .adding {max-width:none;width:100%}
+ .live-office .panel:not(.attention) {padding:12px}
+ .live-office .fleet-panel {padding-top:28px!important}
+}
+.live-office .truck-set .condition {max-width:96px;line-height:1;text-align:center}
+.live-office button.lane-plate:disabled {text-decoration:none}
+.live-office .adding {background-blend-mode:normal}
+.live-office .rules-sheet svg,.live-office .away-work svg {width:16px;height:16px}
+.live-office .page-heading,.live-office .panel:not(.attention),.live-office .service-total,.live-office .rules-sheet > section,.live-office .contract-card {background-blend-mode:multiply}
+.live-office .ledger-page summary,.live-office .log-entry {background-image:url("../../public/office/till-strip-grain.png");background-blend-mode:multiply}
+.live-office .ledger-page {padding-bottom:4px}
+.live-office .panel summary::marker {color:#51412a}
+.live-office .adding h2,.live-office .km-bar,.live-office .map-key .load-sample,.live-office .letterhead address,.live-office .wear-card b,.live-office button.lane-plate,.live-office .punch-day span {font-size:13px}
+.office .roads .selected-road {stroke:#264d41;stroke-width:4px}
+.office .roads .rival-road {stroke:#3e486e;stroke-width:2px;stroke-dasharray:2 3}
+.office .roads .road-target {stroke:transparent;stroke-width:16px;pointer-events:stroke;cursor:pointer}
+.live-office .map-key :is(.selected-road-sample,.rival-road-sample) {width:20px;border-top:4px solid #264d41}
+.live-office .map-key .rival-road-sample {border-top:2px dashed #3e486e}
+/* Registered hardware stays at the scale of its plate as the paper stack grows. */
+.live-office .contract-panel {
+  position:relative;isolation:isolate;border:0;padding:20px 20px 48px!important;
+  background:#344a35 url("../../public/office/in-tray.webp") center bottom/100% auto no-repeat;
+}
+.live-office .contract-panel::after {
+  content:"";position:absolute;bottom:0;left:0;right:0;aspect-ratio:566/573;pointer-events:none;
+  background:url("../../public/office/tray-lip.webp") bottom/contain no-repeat;
+}
+.live-office .contract-panel:has(#contract-offers-title)::before {
+  content:"IN";position:absolute;bottom:2%;left:40%;width:20%;text-align:center;z-index:1;
+  font:700 14px var(--type);color:#271e10;
+}
+.live-office .contract-panel .panel-header {background:#ecdfbc var(--bond);padding:8px}
+.live-office :is(.fleet-panel,.contract-panel:has(#accepted-contracts-title)) {
+  position:relative;border:0;padding:68px 16px 20px!important;background:#876447 url("../../public/office/clipboard-stock.webp") center bottom/100% auto no-repeat;
+}
+.live-office .fleet-panel::before,.live-office .contract-panel:has(#accepted-contracts-title)::after {
+  content:"";position:absolute;z-index:1;top:0;left:0;right:0;bottom:auto;width:100%;height:80px;
+  background:url("../../public/office/spring-clip.webp") center top/280px auto no-repeat;pointer-events:none;
+}
+.live-office .fleet-panel .fleet-body {padding:12px;background:#eee5ca var(--bond);background-blend-mode:multiply}
+.live-office .fleet-panel .panel-header {margin:0;padding:8px 12px;background:#e5d7b4 var(--bond)}
+.live-office .rules-sheet > section::before {left:-24px;width:64px;background-size:420px auto}
+.live-office .choice-field {margin-block:8px}
+.live-office .field-label {font:var(--printed);font-size:13px}
+.live-office .contract-card dl {margin-block:12px}
+.live-office .catalogue button {display:block;width:100%;text-align:left}
+.live-office .catalogue button::before {content:"";display:inline-block;vertical-align:middle;width:64px;height:32px;margin-right:8px;background:url("../../public/office/truck-standard.webp") center/contain no-repeat}
+.live-office .catalogue [data-action=buy-flatbed]::before {background-image:url("../../public/office/truck-flatbed.webp")}
+.live-office .catalogue [data-action=buy-refrigerated]::before {background-image:url("../../public/office/truck-refrigerated.webp")}
+.live-office .catalogue button svg {display:none}
+.live-office .dispatch-panel {border-top:0;border-inline:8px dotted #746c51}
+.live-office .log-entry,.live-office .accounts-panel {background:#eee7cf url("../../public/office/ledger-stock.webp") center/auto 560px}
+.live-office .week-detail[data-key^=receipts][open] {background:#d4dcd1 var(--carbon);padding:8px}
+.live-office .manual-latch {color:#271c12;text-shadow:none}
+.live-office .truck-set .condition {color:#120c08}
+.live-office .lane-plate:disabled {color:#231b12;background-color:#e4cea6}
+.live-office .truck-set .tag-meter {background:#242920;color:#fffaf0}
+.live-office .attention .slip-stack {grid-auto-rows:auto}
+.live-office .attention details .slip-stack::after {content:none}
+.live-office .disruption-notice {padding:12px;background:#e8cfab var(--order);background-blend-mode:multiply;color:#1e170d;border-left:4px solid #81472f;box-shadow:var(--shadow)}
+.live-office .disruption-notice span {display:block}
+.live-office .disruption-notice strong {font:var(--printed)}
+.live-office .surface-band + .surface-band > .band-inner {
+  content-visibility:auto;
+  contain-intrinsic-block-size:auto 640px;
+}
+.live-office .wall h1 {position:relative}
+.live-office .wall .home-sign {position:absolute;inset:0;width:100%;height:100%;min-height:44px;border:0;background:transparent;box-shadow:none;filter:none}
+.live-office .rules-sheet {border-color:#515847;background:#3e503d url("../../public/office/binder.webp") center top/auto 440px repeat-y}
+.live-office .rules-sheet .divider-index button {background:#d4c19a var(--bond);background-blend-mode:multiply;border-radius:0 8px 0 0;border-bottom:4px solid #876c49}

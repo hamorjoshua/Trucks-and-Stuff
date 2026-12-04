@@ -30,13 +30,13 @@ html {
   height: 11px;
   background: linear-gradient(#a69d79, #646b55 25%, #383e31);
 }
-.office .file-drawer a {
+.office .file-drawer :is(a,button) {
   flex: 1;
   display: grid;
   place-items: center;
   min-height: 46px;
   color: #342d20;
-  background: #c6ad77 url("../../../public/office/till-strip-grain.png")
+  background: #c6ad77 url("../../public/office/till-strip-grain.png")
     center/64px;
   background-blend-mode: multiply;
   border: 1px solid #937b52;
@@ -85,7 +85,7 @@ html {
   gap: 10px;
 }
 .office .adding {
-  background: url("../../../public/office/till-strip.webp") center/100% 100%;
+  background: url("../../public/office/till-strip.webp") center/100% 100%;
   filter: var(--prop-shadow);
   padding: 16px 12px 20px;
   margin: 0;
@@ -134,13 +134,13 @@ html {
   bottom: 0;
   width: 36px;
   height: 48px;
-  background: url("../../../public/office/receipt-spike.png") center/contain
+  background: url("../../public/office/receipt-spike.png") center/contain
     no-repeat;
   filter: drop-shadow(1px 2px 1px #3b2c2177);
 }
 .spike h2,
 .spiked-slip {
-  background: #ead7ad url("../../../public/office/till-strip-grain.png")
+  background: #ead7ad url("../../public/office/till-strip-grain.png")
     center/64px;
   background-blend-mode: multiply;
   box-shadow: 1px 2px 2px #36302466;
@@ -180,14 +180,14 @@ html {
 }
 .office .board.assignments {
   padding: 10px 7px 12px;
-  background: #9d8060 url("../../../public/office/peg-grid.png") 0 0/192px;
+  background: #9d8060 url("../../public/office/peg-grid.png") 0 0/192px;
   color: #231f19;
 }
 .office .board-instruction,
 .office .wear-card {
   width: fit-content;
   max-width: 100%;
-  background: #eee1bb url("../../../public/office/bond-grain.png") center/64px;
+  background: #eee1bb url("../../public/office/bond-grain.png") center/64px;
   background-blend-mode: multiply;
   box-shadow: 1px 2px 2px #30241570;
   padding: 6px 10px;
@@ -217,7 +217,7 @@ html {
   padding: 3px 8px;
   border: 2px ridge #9b8967;
   color: #262119;
-  background: #d6c593 url("../../../public/office/bond-grain.png") center/64px;
+  background: #d6c593 url("../../public/office/bond-grain.png") center/64px;
   background-blend-mode: multiply;
   box-shadow: 1px 2px 2px #41372888;
   font:
@@ -273,7 +273,7 @@ html {
   gap: 1px;
   line-height: 1.1;
   text-transform: capitalize;
-  background: url("../../../public/office/fleet-tag.png") center/100% 100%;
+  background: url("../../public/office/fleet-tag.png") center/100% 100%;
   filter: drop-shadow(2px 2px 1px #39291d80);
 }
 .service-tag .bore {
@@ -282,7 +282,7 @@ html {
   top: 2px;
   width: 12px;
   height: 12px;
-  background: url("../../../public/office/grommet.webp") center/contain;
+  background: url("../../public/office/grommet.webp") center/contain;
 }
 .truck-set .truck-key {
   position: absolute;
@@ -291,13 +291,13 @@ html {
   top: 33px;
   width: 44px;
   height: 88px;
-  background: url("../../../public/office/hanging-key-nickel.webp") center/100%
+  background: url("../../public/office/hanging-key-nickel.webp") center/100%
     100%;
   rotate: 23deg;
   transform-origin: 61.9% 8%;
 }
 .truck-set .flatbed {
-  background-image: url("../../../public/office/hanging-key-brass.webp");
+  background-image: url("../../public/office/hanging-key-brass.webp");
 }
 .truck-set .tag-meter {
   margin: 2px 0;
@@ -310,16 +310,16 @@ html {
   font:
     700 10px/1.15 Manrope,
     sans-serif;
-  background: #cbd2ad url("../../../public/office/service-stock.webp")
+  background: #cbd2ad url("../../public/office/service-stock.webp")
     center/100% 100%;
   padding: 3px 8px;
   text-transform: uppercase;
 }
 .truck-set .condition.warn {
-  background-image: url("../../../public/office/wear-stock.webp");
+  background-image: url("../../public/office/wear-stock.webp");
 }
 .truck-set .condition.risk {
-  background-image: url("../../../public/office/risk-stock.webp");
+  background-image: url("../../public/office/risk-stock.webp");
 }
 .truck-set .key-wire {
   position: absolute;
@@ -327,11 +327,11 @@ html {
   top: 0;
   width: 64px;
   height: 51px;
-  background: url("../../../public/office/ring-far.webp") center/100% 100%;
+  background: url("../../public/office/ring-far.webp") center/100% 100%;
 }
 .truck-set .key-wire.front {
   z-index: 3;
-  background-image: url("../../../public/office/ring-near.webp");
+  background-image: url("../../public/office/ring-near.webp");
 }
 .hook-nose,
 .bare-hook {
@@ -341,7 +341,7 @@ html {
   height: 23px;
   left: 62px;
   top: 0;
-  background: url("../../../public/office/wire.webp") center/contain no-repeat;
+  background: url("../../public/office/wire.webp") center/contain no-repeat;
   filter: drop-shadow(1px 2px 1px #3e3226aa);
 }
 .bare-hook {
@@ -468,7 +468,7 @@ html {
 .dispatch-letter {
   width: 90%;
   padding: 18px 19px 21px;
-  background: #f2e5be url("../../../public/office/site-letter-grain.png")
+  background: #f2e5be url("../../public/office/site-letter-grain.png")
     center/64px;
   box-shadow: 1px 3px 4px #3d322988;
   rotate: -1deg;
@@ -477,7 +477,7 @@ html {
   justify-self: end;
   margin-top: -7px;
   rotate: 1deg;
-  background-image: url("../../../public/office/tideway-letter-grain.png");
+  background-image: url("../../public/office/tideway-letter-grain.png");
 }
 .office .dispatch-letter header {
   border-bottom: 3px double #67583c;
@@ -555,7 +555,7 @@ html {
 .office .book-tabs button {
   flex: 1;
   min-height: 44px;
-  background: #ccb580 url("../../../public/office/till-strip-grain.png")
+  background: #ccb580 url("../../public/office/till-strip-grain.png")
     center/64px;
   background-blend-mode: multiply;
   border: 1px solid #786946;
@@ -590,7 +590,7 @@ html {
   font: 700 13px/1 var(--type);
 }
 .office .board.assignments h2 {
-  background: #e4d5af url("../../../public/office/bond-grain.png") center/64px;
+  background: #e4d5af url("../../public/office/bond-grain.png") center/64px;
   background-blend-mode: multiply;
   width: fit-content;
   padding: 5px 10px;
@@ -648,10 +648,10 @@ html {
   min-height: 44px;
   align-items: center;
 }
-.office .file-drawer a {
+.office .file-drawer :is(a,button) {
   border-bottom: 5px solid #b0925f;
 }
-.office .file-drawer a[aria-current] {
+.office .file-drawer :is(a,button)[aria-current] {
   border-bottom: 6px double #8d7048;
 }
 .office .desk-switches a {
@@ -834,7 +834,7 @@ html {
   border-top: 4px ridge #88876c;
   background: linear-gradient(#232921 0 8px, #575549 10px, #373c31 85%);
 }
-.office .file-drawer a {
+.office .file-drawer :is(a,button) {
   position: relative;
   isolation: isolate;
   border-radius: 8px 8px 0 0;
@@ -842,7 +842,7 @@ html {
     inset 1px 2px #f0d4a3,
     2px 1px 2px #292416;
 }
-.office .file-drawer a::after {
+.office .file-drawer :is(a,button)::after {
   content: "";
   position: absolute;
   left: -2px;
@@ -853,7 +853,7 @@ html {
   background: #b89b68;
   z-index: -1;
 }
-.office .file-drawer a[aria-current]::after {
+.office .file-drawer :is(a,button)[aria-current]::after {
   height: 25px;
   background: #c5a572;
   box-shadow:
@@ -907,7 +907,7 @@ html {
   top: -23px;
   width: 54px;
   height: 54px;
-  background: url("../../../public/office/receipt-spike.png") center/100% 100%;
+  background: url("../../public/office/receipt-spike.png") center/100% 100%;
   clip-path: inset(0 0 29%);
   filter: drop-shadow(1px 1px 1px #59442f);
 }
