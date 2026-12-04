@@ -1,168 +1,241 @@
-import { chromium } from 'playwright-core';
+// Run against the game root on a Vite server or a production preview.
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
-import { newGame, advanceDay, openSite, moveTruck, forecastDay } from '../../src/sim.js';
-import { overhaulTruck, wearKm, WEAR_WARNING } from '../../src/upkeep.js';
+import { chromium } from 'playwright-core';
+import { advanceDay, forecastDay, moveTruck, newGame, truckLane } from '../../src/sim.js';
+import { tendedPosting } from '../design/dispatch/posting.js';
 
-async function openSave(browser, state) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
-  await page.addInitScript(save => localStorage.setItem('trucks-and-stuff-v1', JSON.stringify({ ...save, speed: 0, savedAt: Date.now() })), state);
-  await page.clock.install();
-  await page.goto(process.env.UI_URL ?? 'http://localhost:3173');
+const url = process.env.UI_URL ?? 'http://localhost:3000';
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium' });
+const saveKey = 'trucks-and-stuff-v1';
+const errors = [];
+const saved = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), saveKey);
+const action = (page, name, key) =>
+  page.locator(`[data-act="${name}"]${key == null ? '' : `[data-key="${key}"]`}`);
+const close = (page) => page.locator('dialog [data-act="close"]').click();
+
+async function game(state, awayMs = 0) {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+    hasTouch: true,
+  });
+  page.on('pageerror', (error) => errors.push(error.message));
+  if (state)
+    await page.addInitScript(
+      ({ key, posting }) => {
+        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(posting));
+      },
+      { key: saveKey, posting: { ...state, savedAt: Date.now() - awayMs, speed: 0 } },
+    );
+  await page.goto(url);
+  await page.locator('.lane-paper').waitFor();
   return page;
 }
 
-async function checkSharedMarketShortage(browser) {
-  let state = newGame(0);
-  while (state.day < 21) state = advanceDay(state, { breakdownRoll: () => 1 });
-  const bypass = 'cedar-lakeside';
-  const depot = 'crossroads-lakeside-food';
-  state = moveTruck(moveTruck(state, 1, bypass), 2, bypass);
-  state.nodes.cedar.stock.food = 0;
-  state.disruptions = ['bridge', 'harvest'].map(kind => ({kind, start: 22, end: 23}));
-  assert.equal(state.lanes[bypass].trucks, 2);
-  assert.equal(state.lanes[depot].trucks, 1);
-  const gap = forecastDay(state).shortage.find(item => item.nodeId === 'lakeside' && item.cargo === 'food');
-  assert(gap?.quantity > 0);
-
-  const page = await openSave(browser, state);
-  const attention = page.locator('.attention');
-  const more = attention.locator('summary');
-  if (await more.count()) await more.click();
-  const foodAlerts = attention.locator(`button[data-value="${bypass}"], button[data-value="${depot}"]`).filter({hasText: 'short tomorrow'});
-  assert.equal(await foodAlerts.count(), 1, 'Two food lanes into Lakeside should produce one shortage entry');
-  assert.equal(await foodAlerts.textContent(), `Lakeside · ${gap.quantity} food pallets short tomorrow`);
-  assert.equal(await foodAlerts.getAttribute('data-value'), bypass);
-  await foodAlerts.click();
-  assert.equal(await page.locator('.dispatch-actions button').getAttribute('data-value'), bypass);
-  assert(await page.getByRole('button', {name: 'No change with this priority'}).isDisabled());
-  assert.equal(await page.locator('details[data-key="tideway"]').count(), 1);
-  await page.close();
-}
-
-const phase = process.argv[2] ?? 'after';
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', args: ['--no-sandbox'] });
-try {
-  if (phase === 'after') await checkSharedMarketShortage(browser);
-  console.log('Save                   Network   Fleet   Contracts   Logbook');
-  for (const [day, tended] of [[2, false], [30, false], [30, true]]) {
-    const saveName = 'day-' + day + (tended ? '-tended' : '');
-    const heights = [];
-    let state = newGame();
-    while (state.day < day) {
-      if (state.day === 24) {
-        state.growth.offers.quarry = state.day;
-        state.cash = Math.max(5000, state.cash);
-        state = openSite(state, 'quarry', state.fleet[0].id);
-      }
-      if (tended) {
-        for (const truck of state.fleet.filter(t => wearKm(t) > WEAR_WARNING)) {
-          state = overhaulTruck(state, truck.id);
-        }
-      }
-      state = advanceDay(state, { breakdownRoll: () => 1 });
+async function checkSheets(page) {
+  for (const view of ['map', 'contract', 'fleet', 'ledger']) {
+    await action(page, 'tab', view).click();
+    for (const [width, height] of [[320, 568], [360, 844], [390, 844], [430, 844], [844, 390], [1024, 844]]) {
+      await page.setViewportSize({ width, height });
+      assert(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth === innerWidth &&
+            document.documentElement.scrollHeight === innerHeight,
+        ),
+        view + ' overflow',
+      );
+      assert.equal(await page.locator('select').count(), 0);
+      assert(
+        await page.evaluate(() =>
+          [...document.querySelectorAll('button')]
+            .filter((b) => b.checkVisibility())
+            .every((b) => b.offsetWidth >= 44 && b.offsetHeight >= 44),
+        ),
+        view + ' target',
+      );
     }
-    if (tended) assert(state.fleet.every(t => wearKm(t) <= WEAR_WARNING || t.shopJob === 'overhaul'));
-    if (day === 30) assert(state.nodes.quarry && state.report.rival);
-    const page = await openSave(browser, state);
-    const dir = new URL('./' + phase + '/' + saveName + '/', import.meta.url);
-    if (phase !== 'measure') await mkdir(dir, { recursive: true });
-    for (const tab of ['Network', 'Fleet', 'Contracts', 'Logbook']) {
-      await page.getByRole('button', { name: tab, exact: true }).click();
-      await page.evaluate(() => document.fonts.ready);
-      heights.push(await page.evaluate(() => document.documentElement.scrollHeight));
-      if (phase === 'measure') continue;
-      await page.screenshot({ path: dir.pathname + tab + '.png', fullPage: true });
-      if (phase === 'before') continue;
-      const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-      assert(await fits(), tab + ' overflows');
-      for (const panel of await page.locator('.panel').all()) {
-        const links = panel.locator('button[data-action="rules"]');
-        assert(await links.count() <= 1, tab + ' repeated rule links');
-        if (await links.count()) assert(await links.evaluate(el => !!el.closest('.panel-header')));
-      }
-      if (tab === 'Network') {
-        const attention = page.locator('.attention');
-        const entries = attention.locator('li button');
-        const total = await entries.count();
-        assert.equal(await attention.locator('li button:visible').count(), Math.min(5, total));
-        if (total > 5) {
-          const more = attention.getByText('and ' + (total - 5) + ' more', {exact:true});
-          await more.click();
-          assert.equal(await attention.locator('li button:visible').count(), total);
-          await more.click();
-        }
-        if (day === 30) {
-          const offer = page.locator('.route-plan').filter({hasText:'Supply Fairhaven Foods'});
-          assert(await offer.getByRole('columnheader', {name:'Sign',exact:true}).isVisible());
-          assert.equal(await offer.locator('.shop-schedule li:visible').count(), 0);
-        }
-      }
-      if (tab === 'Fleet') {
-        const roster = page.locator('.fleet-lanes .truck-row');
-        const ids = await roster.evaluateAll(rows => rows.map(row => Number(row.dataset.truck)));
-        assert.deepEqual(ids.sort((a,b) => a-b), state.fleet.map(t => t.id).sort((a,b) => a-b));
-        assert(await page.getByRole('button', {name:'No change over the next 7 days'}).isDisabled());
-        assert(await roster.evaluateAll(rows => rows.every(row => {
-          const name = row.querySelector('strong');
-          const label = row.querySelector('.wear > span:last-child');
-          const range = document.createRange();
-          range.selectNodeContents(label);
-          return range.getClientRects().length === 1 && label.offsetTop >= name.offsetTop + name.offsetHeight &&
-            row.scrollWidth <= row.clientWidth;
-        })), 'Wear row wraps or overflows');
-        if (tended) assert(heights.at(-1) < 5744);
-      }
-      await page.getByRole('button', { name: 'Rules', exact: true }).click();
-      assert(await fits(), tab + ' overflows with Rules open');
-      const misplaced = await page.evaluate(async () => {
-        const { rules } = await import(document.querySelector('script[src*="/src/app.js"]').src);
-        const fragment = document.createElement('div');
-        return Object.entries(rules).flatMap(([key, section]) => section.paragraphs.filter(html => {
-          fragment.innerHTML = html;
-          const text = fragment.textContent;
-          return document.body.textContent.split(text).length !== 2 ||
-            !document.querySelector('#rule-' + key).textContent.includes(text);
-        }));
-      });
-      assert.deepEqual(misplaced, [], tab + ' rule placement');
-      if (tab === 'Network') {
-        const sheetHeight = await page.locator('dialog').evaluate(el => el.scrollHeight);
-        await page.screenshot({
-          path: dir.pathname + 'Rules.png', fullPage: true,
-          // Expand the scrollable modal for the capture. The live dialog is checked above.
-          style: `body > :not(dialog) {display:none} body {min-height:${sheetHeight + 32}px} dialog[open] {position:absolute;inset:0 0 auto;max-height:none;margin:1rem auto;overflow:visible}`,
-        });
-      }
-      await page.getByRole('button', { name: 'Close rules' }).click();
-    }
-    console.log([saveName.padEnd(19), ...heights.map(n => String(n).padStart(8))].join(' '));
-    if (phase === 'after') {
-      await page.getByRole('button', {name:'Run at 10×'}).click();
-      await page.getByRole('button', {name:'Rules',exact:true}).click();
-      const sheet = page.locator('dialog');
-      await sheet.evaluate(el => { el.scrollTop = 200; });
-      const offset = await sheet.evaluate(el => el.scrollTop);
-      await page.clock.fastForward(2000);
-      assert(await sheet.isVisible());
-      assert.equal(await sheet.evaluate(el => el.scrollTop), offset);
-      await page.getByRole('button', {name:'Close rules'}).click();
-      await page.getByRole('button', {name:'Fleet',exact:true}).click();
-      const picker = page.locator('#overhaul-truck');
-      await picker.focus();
-      const original = await picker.elementHandle();
-      await page.clock.fastForward(2000);
-      assert(await original.evaluate(el => el.isConnected && document.activeElement === el));
-      await picker.blur();
-      await page.getByRole('button', {name:'Logbook',exact:true}).click();
-      const disclosure = page.locator('details').first();
-      const summary = await disclosure.locator('summary').textContent();
-      await disclosure.locator('summary').click();
-      const scroll = await page.evaluate(() => scrollY);
-      await page.clock.fastForward(2000);
-      assert(await page.locator('details[open] > summary').filter({hasText:summary}).count());
-      assert.equal(await page.evaluate(() => scrollY), scroll);
-    }
-    await page.close();
+    await page.setViewportSize({ width: 390, height: 844 });
   }
-} finally { await browser.close(); }
+}
+try {
+  const fresh = await game();
+  await action(fresh, 'speed', '0').click();
+  assert.equal((await saved(fresh)).day, 1);
+  await checkSheets(fresh);
+  await action(fresh, 'tab', 'contract').click();
+  const offerId = (await saved(fresh)).offers[0].id;
+  await action(fresh, 'accept', offerId).click();
+  assert.equal((await saved(fresh)).contracts[0].id, offerId);
+  await fresh.reload();
+  await fresh.locator('.letter').waitFor();
+  assert((await saved(fresh)).contracts.some((c) => c.id === offerId));
+  await action(fresh, 'tab', 'ledger').click();
+  await action(fresh, 'away').click();
+  assert.equal((await saved(fresh)).awayEnabled, false);
+  await action(fresh, 'step').click();
+  assert.equal((await saved(fresh)).day, 2);
+  await fresh.close();
+
+  // Expose each sender in one posting, including the temporary wholesale offer.
+  const letters = newGame();
+  letters.day = 30;
+  letters.growth.offers = { quarry: 30, westbank: 30 };
+  letters.disruptions = [{ kind: 'harvest', announced: 29, start: 30, end: 32 }];
+  letters.nodes.crossroads.stock.food = 0;
+  const office = await game(letters);
+  await action(office, 'tab', 'contract').click();
+  const senders = [
+    ...letters.offers.map((o) => [o.id, o.nodeId === 'northmarket' ? 'Northmarket' : 'Lakeside']),
+    ['fairhaven', 'Fairhaven Foods'], ['quarry', 'Slate Quarry'],
+    ['westbank', 'Westbank'], ['relief', 'Crossroads Wholesale'],
+  ];
+  const artwork = new Set();
+  for (const [id, sender] of senders) {
+    await action(office, 'tray').click();
+    await action(office, 'read', id).click();
+    const image = office.getByRole('heading', { name: sender, exact: true }).locator('img');
+    artwork.add(await image.evaluate(async (el) => { await el.decode(); return el.currentSrc; }));
+  }
+  assert.equal(artwork.size, senders.length);
+  await office.close();
+
+  const legacy = newGame();
+  delete legacy.fleet;
+  for (const lane of Object.values(legacy.lanes)) delete lane.ids;
+  const restored = await game(legacy, 5 * 60 * 1000);
+  const migrated = await saved(restored);
+  assert.equal(migrated.fleet.length, legacy.trucks);
+  assert(migrated.fleet.every(t => t.type === 'standard'));
+  assert.equal(migrated.day, legacy.day);
+  await action(restored, 'tab', 'ledger').click();
+  assert.match(await restored.locator('.away-report').innerText(), /1 batch/);
+  await restored.close();
+
+  const posting = tendedPosting();
+  const live = await game(posting);
+  assert.equal(await live.locator('.road-hit[aria-pressed="true"]').getAttribute('data-key'), 'cedar-lakeside');
+  assert.equal(await live.locator('.place.endpoint').count(), 2);
+  await action(live, 'figure', 'Due out').click();
+  const forecast = await live.locator('dialog .loading-forecast').innerText();
+  await close(live);
+  await live.setViewportSize({ width: 1024, height: 768 });
+  assert.equal(await live.locator('.lane-paper .loading-forecast').innerText(), forecast);
+  await live.setViewportSize({ width: 390, height: 844 });
+  await action(live, 'routes').click();
+  await live.locator('dialog [data-act="lane"][data-key="crossroads-northmarket-food"]').click();
+  assert.match(await live.locator('.allocation').innerText(), /orders are already covered/i);
+  assert.equal(await action(live, 'allocate').count(), 0);
+  await action(live, 'lane-pick').click();
+  assert.equal(await action(live, 'allocate', 9).isEnabled(), true);
+  await close(live);
+  await action(live, 'routes').click();
+  await live.locator('dialog [data-act="lane"][data-key="crossroads-lakeside-food"]').click();
+  assert.match(await live.locator('.allocation').innerText(), /closed tomorrow/i);
+  assert.equal(await action(live, 'allocate').count(), 0);
+  await action(live, 'routes').click();
+  await live.locator('dialog [data-act="lane"][data-key="cedar-lakeside"]').click();
+  assert.match(await live.locator('.allocation').innerText(), /\+3 pallets/);
+  await action(live, 'allocate', 9).tap();
+  assert.equal(truckLane(await saved(live), 9), 'cedar-lakeside');
+  await action(live, 'tab', 'fleet').tap();
+  assert.equal(await live.locator('.fleet-mast h1').innerText(), 'Fleet roster');
+  const lineup = live.locator('.fleet-plate img');
+  await lineup.evaluate((img) => img.decode());
+  assert.equal(await lineup.evaluate((img) => img.naturalWidth), 1280);
+  await action(live, 'truck', 9).tap();
+  await action(live, 'move', 'idle').tap();
+  assert.equal(truckLane(await saved(live), 9), 'idle');
+  await action(live, 'tab', 'map').click();
+  await action(live, 'town', 'lakeside').click();
+  assert.equal(await live.locator('.town-entry img').count(), 1);
+  await close(live);
+  await action(live, 'town', 'northmarket').click();
+  await action(live, 'trial', 'northmarket/food').click();
+  assert((await saved(live)).nodes.northmarket.tideway.food.bid);
+  await action(live, 'dispatch-order').click();
+  assert.equal(await action(live, 'priority').count(), 1);
+  await close(live);
+  await action(live, 'tab', 'contract').click();
+  await action(live, 'comparison').click();
+  assert.equal(
+    await live
+      .locator('th')
+      .filter({ hasText: /^Sign$/ })
+      .count(),
+    1,
+  );
+  await action(live, 'policy', 'letter').click();
+  await action(live, 'cedar-first', 'cedar-fairhaven').click();
+  await close(live);
+  await action(live, 'sign').tap();
+  assert.equal((await saved(live)).cash, posting.cash - 4200);
+  assert.equal((await saved(live)).cedarFirst, 'cedar-fairhaven');
+  assert.equal(truckLane(await saved(live), 9), 'cedar-fairhaven');
+  await live.reload();
+  await action(live, 'tray').click();
+  await action(live, 'read', 'fairhaven').click();
+  assert.match(await live.locator('.impression').innerText(), /30/);
+  await action(live, 'tab', 'fleet').click();
+  await action(live, 'workshop').click();
+  await action(live, 'repair', 9).click();
+  assert.equal((await saved(live)).fleet.find((t) => t.id === 9).shopDays, 1);
+  const shop = action(live, 'truck', 9).locator('.wear.in-shop');
+  assert.equal(await shop.innerText(), 'In shop');
+  assert.equal(await shop.locator('svg').count(), 1);
+  await action(live, 'tab', 'ledger').click();
+  for (const section of ['week', 'region', 'history', 'market-history']) {
+    await action(live, section).click();
+    assert((await live.locator('.panel-body').innerText()).length > 10);
+    await close(live);
+  }
+  await live.close();
+
+  // The first compatible spare adds nothing during service. The second can load twelve.
+  const service = moveTruck(moveTruck(posting, 6, 'idle'), 8, 'idle');
+  service.serviceDue = 4;
+  const pickup = 'cedar-crossroads';
+  const baseline = forecastDay(service).lanes[pickup].quantity;
+  assert.equal(forecastDay(moveTruck(service, 6, pickup)).lanes[pickup].quantity, baseline);
+  const reserve = await game(service);
+  await action(reserve, 'routes').click();
+  await reserve.locator(`dialog [data-act="lane"][data-key="${pickup}"]`).click();
+  assert.match(await reserve.locator('.allocation').innerText(), /\+12 pallets/);
+  await action(reserve, 'allocate', 8).tap();
+  assert.equal(forecastDay(await saved(reserve)).lanes[pickup].quantity, baseline + 12);
+  await reserve.close();
+
+  const growth = advanceDay(posting);
+  growth.growth.offers.westbank = growth.day;
+  growth.cash = 15000;
+  const late = await game(growth);
+  await action(late, 'tab', 'contract').click();
+  await action(late, 'tray').click();
+  await action(late, 'read', 'westbank').click();
+  await action(late, 'first').click();
+  await action(late, 'open-site', 'westbank').click();
+  const expanded = await saved(late);
+  assert(expanded.nodes.westbank);
+  assert.equal(expanded.priority, 'crossroads-westbank-materials');
+  await action(late, 'tab', 'fleet').click();
+  await action(late, 'buy').click();
+  await action(late, 'order', 'refrigerated').click();
+  assert.equal((await saved(late)).fleet.at(-1).type, 'refrigerated');
+  const units = (await saved(late)).fleet;
+  assert.equal(await late.locator('.roster-row .truck-art').count(), units.length);
+  for (const type of ['standard', 'flatbed', 'refrigerated']) {
+    const unit = units.find((t) => t.type === type);
+    const src = await action(late, 'truck', unit.id).locator('img').getAttribute('src');
+    assert.match(src, new RegExp('/' + type + '[-.]'));
+  }
+  await action(late, 'buy').click();
+  await action(late, 'dock').click();
+  assert((await saved(late)).loadingDock);
+  await late.close();
+  assert.deepEqual(errors, []);
+  console.log(
+    'Live atlas, bookings, route agreements, expansion, roster, purchases, maintenance, policy, accounts and reload checks passed.',
+  );
+} finally {
+  await browser.close();
+}

@@ -1,0 +1,25 @@
+@font-face {
+  font-family: Barlow;
+  font-weight: 600;
+  src: url('./print/barlow-condensed-latin-600-normal.woff2');
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 700;
+  src: url('./print/barlow-condensed-latin-700-normal.woff2');
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 800;
+  font-style: italic;
+  src: url('./print/barlow-condensed-latin-800-italic.woff2');
+}
+@font-face {
+  font-family: Courier;
+  src: url('./print/courier-prime-latin-400-normal.woff2');
+}
+@font-face {
+  font-family: Courier;
+  font-weight: 700;
+  src: url('./print/courier-prime-latin-700-normal.woff2');
+}
