@@ -6,7 +6,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 OUT = Path(__file__).with_name("captures")
-SCENES = ("map", "contract", "fleet", "controls")
+SCENES = ("map", "contract", "fleet", "ledger", "controls")
 WIDTH, HEIGHT = 390, 844
 
 

@@ -1,7 +1,8 @@
 import { wearKm, condition, overhaulTruck, WEAR_WARNING, WEAR_RISK, OVERHAUL_COST } from './upkeep.js';
 import '@fontsource-variable/manrope';
-import '@fontsource-variable/space-grotesk';
+import { engraving } from './art.js';
 import './style.css';
+import './print-office.css';
 import { SITES, growthProgress } from './growth.js';
 import { daysUntilTransfer, RIVAL_DAY, toggleTrial } from './rival.js';
 import { icon } from './icons.js';
@@ -20,6 +21,8 @@ const TABS = [
   ['contracts', 'Contracts', 'clipboard-list'],
   ['logbook', 'Logbook', 'notebook-pen'],
 ];
+const VIEW_ART = { network: 'office', fleet: 'standard', contracts: 'correspondence', logbook: 'accounts' };
+const EVENT_ART = { delivery: 'standard', shipment: 'flatbed', finance: 'accounts', profit: 'accounts', service: 'workshop', contract: 'correspondence' };
 const EVENT_ICONS = {
   weather: 'cloud-rain', delivery: 'truck', shipment: 'truck', shortage: 'circle-alert',
   contract: 'clipboard-list', service: 'wrench', fleet: 'truck', finance: 'coins',
@@ -85,7 +88,7 @@ function save(now = Date.now()) {
 function header() {
   return `<header class="site-header">
     <div class="header-inner">
-      ${control('tab', 'Trucks & Stuff home', `<span class="wordmark-icon">${icon('truck')}</span><span class="wordmark-copy">Trucks <i>&amp;</i> Stuff</span>`, 'wordmark', 'data-value="network"')}
+      ${control('tab', 'Trucks & Stuff home', `<span class="wordmark-icon">${engraving('standard')}</span><span class="wordmark-copy">Trucks <i>&amp;</i> Stuff</span>`, 'wordmark', 'data-value="network"')}
       <nav class="main-nav" aria-label="Game views">
         ${TABS.map(([id, name, glyph]) => control('tab', name, `${icon(glyph)}<span>${name}</span>`,
           `nav-button${tab === id ? ' active' : ''}`, `data-value="${id}" ${tab === id ? 'aria-current="page"' : ''}`)).join('')}
@@ -214,7 +217,7 @@ function freightBoard(lane, forecast) {
           `<span aria-hidden="true" class="map-lane tideway-line" style="${routeStyle(LANE_NAMES[id])}"></span>`).join('')}
         ${shipments.map((shipment, index) => {
           const route = LANE_NAMES[shipment.laneId];
-          return `<span class="shipment cargo-${route.cargo}" aria-hidden="true" style="${routeStyle(route)};--stagger:${index % 7}">${icon(CARGOS[route.cargo].icon)} ${count(shipment.quantity)}</span>`;
+          return `<span class="shipment cargo-${route.cargo}" aria-hidden="true" style="${routeStyle(route)};--stagger:${index % 7}">${engraving(route.cargo)} ${count(shipment.quantity)}</span>`;
         }).join('')}
       </div>
       <span class="map-tag" >${icon(weather.icon)} ${weather.name}</span>
@@ -223,7 +226,7 @@ function freightBoard(lane, forecast) {
         const urgent = shortageAt(state.report, node.id);
         const warning = marketWarning(state.nodes[node.id], state.day);
         return control('node', `${node.name}${urgent ? `, ${plural(urgent, 'pallet')} short today` : ''} ${warning} ${marketSplit(node.id)}`,
-          `<span class="pin-symbol">${icon(node.icon)}${urgent || warning ? '<i class="pin-alert">!</i>' : ''}</span><span class="pin-label">${node.name}${marketSplit(node.id) ? `<small class="share-label">${marketSplit(node.id, true)}</small>` : ''}</span>`,
+          `<span class="pin-symbol">${engraving(node.id)}${urgent || warning ? '<i class="pin-alert">!</i>' : ''}</span><span class="pin-label">${node.name}${marketSplit(node.id) ? `<small class="share-label">${marketSplit(node.id, true)}</small>` : ''}</span>`,
           `map-pin kind-${node.kind}${selected.includes(node.id) ? ' selected' : ''}`,
           `data-value="${node.id}" style="--x:${node.x}%;--y:${node.y}%"`);
       }).join('')}
@@ -239,11 +242,11 @@ function freightBoard(lane, forecast) {
     ${rivalDispatch(state.report.rival)}
     <div class="selected-lane">
       <div class="lane-direction">${icon('route')} <strong>${NODE_NAMES[lane.from].name}</strong> ${icon('arrow-right')} <strong>${NODE_NAMES[lane.to].name}</strong></div>
-      <div class="selected-lane-meta">${icon(CARGOS[lane.cargo].icon)} ${CARGOS[lane.cargo].name} <span>·</span> ${lane.km} km</div>
+      <div class="selected-lane-meta">${engraving(lane.cargo)} ${CARGOS[lane.cargo].name} <span>·</span> ${lane.km} km</div>
     </div>
     <div class="depot-stock" aria-label="Crossroads Depot inventory">
       <strong>Crossroads stock</strong>
-      ${Object.entries(CARGOS).filter(([id]) => id !== 'beams').map(([id, cargo]) => `<span>${icon(cargo.icon)} <b>${count(state.nodes.crossroads.stock[id])}</b> ${cargo.name.toLowerCase()}</span>`).join('')}
+      ${Object.entries(CARGOS).filter(([id]) => id !== 'beams').map(([id, cargo]) => `<span>${engraving(id)} <b>${count(state.nodes.crossroads.stock[id])}</b> ${cargo.name.toLowerCase()}</span>`).join('')}
       ${state.loadingDock ? `<span class="dock-status">${icon('check')} Loading dock installed</span>` : ''}
     </div>
   </section>`;
@@ -269,7 +272,7 @@ const wearKey = 'Warning 4,400 · risk 5,400 · 7,000 km';
 
 function truckRow(truck) {
   return `<div class="truck-row" data-truck="${truck.id}">
-    <strong>${icon(TRUCK_TYPES[truck.type].icon)} ${truckName(truck)}</strong>
+    <strong>${engraving(truck.type)} ${truckName(truck)}</strong>
     <div class="wear">${meter(wearKm(truck), 7000, [WEAR_WARNING, WEAR_RISK, 7000], 'Truck wear in km')}
       <span>${count(wearKm(truck))} km · ${condition(truck)}</span>
     </div></div>`;
@@ -410,7 +413,7 @@ function watchPanel() {
 function logEntries(rows) {
   return `<div class="log-entries">
     ${rows.map((event) => `<article class="log-entry">
-      <span class="log-icon ${escape(event.type)}">${icon(event.type === 'weather' ? Object.values(CONDITIONS).find(w => event.title.includes(w.name))?.icon ?? 'cloud-sun' : EVENT_ICONS[event.type] ?? 'route')}</span>
+      <span class="log-icon ${escape(event.type)}">${engraving(EVENT_ART[event.type]) || icon(event.type === 'weather' ? Object.values(CONDITIONS).find(w => event.title.includes(w.name))?.icon ?? 'cloud-sun' : EVENT_ICONS[event.type] ?? 'route')}</span>
       <div class="log-copy"><h3>${escape(event.title)} ${event.laneId && LANE_NAMES[event.laneId] ? control('review-lane', 'Open affected lane', icon('arrow-up-right'), 'text-button log-link', `data-value="${escape(event.laneId)}"`) : ''}</h3><p>${escape(event.detail)}</p></div>
       <time>Day ${count(event.day)}</time>
       
@@ -445,7 +448,7 @@ function workshop(forecast) {
   const after = plan === state ? null : forecastDay(plan);
   const pallets = report => report.delivered.food + report.delivered.materials;
   return `<section class="panel workshop">${cardHeader('Workshop', 'wrench', '', '', 'workshop')}<div class="fleet-body">
-    <label for="overhaul-truck">Inspect a truck</label> <select id="overhaul-truck"><option value="">Select truck…</option>${state.fleet.map(t => `<option value="${t.id}" ${chosen?.id === t.id ? 'selected' : ''}>${truckName(t)} · ${condition(t)} · ${count(wearKm(t))} km</option>`).join('')}</select>
+    ${engraving('workshop', 'bench-plate')}<label for="overhaul-truck">Inspect a truck</label> <select id="overhaul-truck"><option value="">Select truck…</option>${state.fleet.map(t => `<option value="${t.id}" ${chosen?.id === t.id ? 'selected' : ''}>${truckName(t)} · ${condition(t)} · ${count(wearKm(t))} km</option>`).join('')}</select>
     ${chosen ? `<p>${truckName(chosen)} · ${condition(chosen)} · ${count(wearKm(chosen))} km since overhaul. ${after ? `Tomorrow’s breakdown risk if kept · ${Math.round(100 * (forecast.breakdownRisks[chosen.id] ?? 0))}%. Deliveries if kept / overhauled: ${pallets(forecast)} / ${pallets(after)} pallets. ${shopText(after.shop)}.` : 'Overhaul requires available cash and a truck with wear outside the workshop.'}</p>${control('overhaul', '', 'Book one shop day · ' + dollars(OVERHAUL_COST), 'secondary-button', after ? '' : 'disabled')}` : ''}
     </div></section>`;
 }
@@ -483,9 +486,9 @@ function fleetPanel(forecast) {
     </section>
     ${workshop(forecast)}
     ${shopCoverPolicy()}
-    <section class="panel fleet-body">${cardHeader('Purchases','coins')}        ${control('buy-refrigerated', '', icon('snowflake') + ' Refrigerated · ' + dollars(truckPrice(state, 'refrigerated')), 'secondary-button', state.cash < truckPrice(state, 'refrigerated') ? 'disabled' : '')}
-        ${control('buy-flatbed', '', icon('flatbed') + ' Flatbed · ' + dollars(truckPrice(state, 'flatbed')), 'secondary-button', state.cash < truckPrice(state, 'flatbed') ? 'disabled' : '')}
-        ${control('buy', '', `${icon('truck')} Standard · ${dollars(price)}`, 'secondary-button', state.cash < price ? 'disabled' : '')}
+    <section class="panel fleet-body">${cardHeader('Purchases','coins')}        ${control('buy-refrigerated', '', engraving('refrigerated') + ' Refrigerated · ' + dollars(truckPrice(state, 'refrigerated')), 'secondary-button', state.cash < truckPrice(state, 'refrigerated') ? 'disabled' : '')}
+        ${control('buy-flatbed', '', engraving('flatbed') + ' Flatbed · ' + dollars(truckPrice(state, 'flatbed')), 'secondary-button', state.cash < truckPrice(state, 'flatbed') ? 'disabled' : '')}
+        ${control('buy', '', `${engraving('standard')} Standard · ${dollars(price)}`, 'secondary-button', state.cash < price ? 'disabled' : '')}
         ${state.cash < price ? '<p class="form-note">Available cash is below the purchase price.</p>' : ''}
         </section><section class="panel fleet-body" aria-labelledby="depot-investment-title">
           ${cardHeader('Crossroads loading dock','warehouse','depot-investment-title','','depot')}
@@ -524,7 +527,7 @@ function contractCard(contract, forecast) {
   if (rush) subject = 'Materials for the Northmarket bridge crew';
   if (contract.regional) subject += ' · regional volume';
   return `<article class="contract-card">
-    <div class="contract-top"><span class="heading-icon">${icon(cargo.icon)}</span><div><h3>${market.name}</h3><p>${subject}</p></div>
+    <div class="contract-top"><span class="customer-plate">${engraving(market.id)}</span><div><h3>${market.name}</h3><p>${subject}</p></div>
       <span class="chip ${contract.status === 'failed' ? 'urgent' : 'steady'}">${statusLabel}</span></div>
     ${surplus ? '<p class="contract-note">Fill Lakeside’s daily food order first. Only extra food pallets count toward the fair. Each earns the usual freight rate.</p>' : ''}
     ${rush ? `<p class="contract-note">Deliver ${contract.quantity} materials pallets to Northmarket on any one day through Day ${count(contract.dueDay)}. Regular materials deliveries count. The crew buys the rest at the usual freight rate. Completion earns up to ${contract.reputationReward ?? 0} Northmarket confidence.</p>` : ''}
@@ -950,7 +953,7 @@ function render() {
   app.innerHTML = `${header()}
     <main id="main"${watching ? ' class="watch-view"' : ''}>
       ${metrics()}<div class="page-heading">
-        <div class="heading-copy"><h1>${title}</h1><p>${subtitle}</p></div>
+        <div class="heading-copy">${engraving(VIEW_ART[tab], 'view-plate plate-' + tab)}<div><h1>${title}</h1><p>${subtitle}</p></div></div>
         <div class="heading-actions">
           ${tab === 'network' ? control('watch', watching ? 'Exit watch mode' : 'Watch the network',
             `${icon(watching ? 'x' : 'eye')} <span>${watching ? 'Exit watch' : 'Watch network'}</span>`,

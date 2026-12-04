@@ -1,9 +1,10 @@
+import { engraving } from '../../../src/art.js';
 import { activeLanes, allNodes, CONDITIONS } from '../../../src/sim.js';
 import { icon } from '../../../src/icons.js';
 import { laneLabel } from './paper.js';
 
 function marker(id, label, x, y, short) {
-  return `<button type="button" class="place ${id === 'crossroads' ? 'hub' : ''}" data-act="town" data-key="${id}" style="left:${x}%;top:${y}%" aria-label="Open ${label}${short ? ', ' + short.quantity + ' ' + short.cargo + ' short tomorrow' : ''}"><i></i><b>${id === 'crossroads' ? 'Crossroads' : label}</b>${short ? `<em>−${short.quantity} ${short.cargo}</em>` : ''}</button>`;
+  return `<button type="button" class="place ${id === 'crossroads' ? 'hub' : ''}" data-act="town" data-key="${id}" style="left:${x}%;top:${y}%" aria-label="Open ${label}${short ? ', ' + short.quantity + ' ' + short.cargo + ' short tomorrow' : ''}">${engraving(id, 'landmark')}<i></i><b>${id === 'crossroads' ? 'Crossroads' : label}</b>${short ? `<em>−${short.quantity} ${short.cargo}</em>` : ''}</button>`;
 }
 function shortageAlert(total, name) {
   return `<button class="map-alert" data-act="alerts" aria-label="Open shortage at ${name}">${icon('circle-alert')}<b>${total}</b></button>`;

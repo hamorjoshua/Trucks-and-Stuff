@@ -1,28 +1,4 @@
-@font-face {
-  font-family: Barlow;
-  font-weight: 600;
-  src: url('./assets/barlow-condensed-latin-600-normal.woff2');
-}
-@font-face {
-  font-family: Barlow;
-  font-weight: 700;
-  src: url('./assets/barlow-condensed-latin-700-normal.woff2');
-}
-@font-face {
-  font-family: Barlow;
-  font-weight: 800;
-  font-style: italic;
-  src: url('./assets/barlow-condensed-latin-800-italic.woff2');
-}
-@font-face {
-  font-family: Courier;
-  src: url('./assets/courier-prime-latin-400-normal.woff2');
-}
-@font-face {
-  font-family: Courier;
-  font-weight: 700;
-  src: url('./assets/courier-prime-latin-700-normal.woff2');
-}
+@import '../../../src/art/print.css';
 @font-face {
   font-family: Sign;
   src: url('./assets/caveat-latin-500-normal.woff2');
@@ -313,7 +289,7 @@ img {
 .tray-head,
 .panel-body {
   background-color: var(--ivory);
-  background-image: url('./assets/stock.png');
+  background-image: url('../../../src/art/print/stock.png');
 }
 .paper {
   position: relative;
@@ -358,7 +334,7 @@ img {
   min-height: 0;
   isolation: isolate;
   overflow: hidden;
-  background: #d4cfab url('./assets/atlas.webp') center/100% 100% no-repeat;
+  background: #d4cfab url('../../../src/art/print/atlas.webp') center/100% 100% no-repeat;
 }
 .survey:after {
   content: '';
@@ -1272,7 +1248,7 @@ dialog::backdrop {
 .sample-map {
   position: relative;
   height: 48px;
-  background: #d3ccab url('./assets/atlas.webp') center 46% / 100% auto;
+  background: #d3ccab url('../../../src/art/print/atlas.webp') center 46% / 100% auto;
   border: 1px solid var(--rule);
   overflow: hidden;
 }
@@ -1284,4 +1260,62 @@ dialog::backdrop {
 }
 .lane-paper h2:focus {
   outline: 0;
+}
+
+/* The road junction stays visible at the foot of each landmark. */
+.landmark {
+  position: absolute;
+  bottom: calc(50% + 2px);
+  width: clamp(32px, 10vw, 45px);
+  height: 36px;
+  object-fit: contain;
+  object-position: bottom;
+  filter: drop-shadow(0 1px 1px #f6ead1);
+  pointer-events: none;
+}
+.mast-plate { width: 42px; height: 34px; object-fit: contain; margin-right: 8px; }
+.atlas-title > span, .tray-head > span { margin-left: auto; }
+.cargo-plate { width: 26px; height: 21px; object-fit: contain; }
+.town-entry { display: flex; align-items: center; gap: 14px; border-bottom: 3px double var(--rule); }
+.town-entry > img { width: 78px; height: 74px; object-fit: contain; margin-block: 6px; }
+.town-entry dl { flex: 1; }
+.shop-note, .pick:has(.truck-art) > span { display: flex; align-items: center; gap: 10px; }
+.shop-note img { width: 48px; height: 44px; object-fit: contain; }
+.pick .truck-art { width: 60px; height: 32px; object-fit: contain; }
+.office-scene { display: block; width: 100%; margin-bottom: 10px; }
+.tape { background: #fff7e7; border-block: 3px double var(--rule); }
+.tape-machine { float: right; width: 47px; height: 42px; object-fit: contain; }
+.tape dl { clear: both; }
+.tape .formline:last-child { border-top: 3px double var(--ink); font-weight: bold; }
+
+.letterhead { position: relative; }
+.letterhead .postage {
+  position: absolute;
+  top: 10px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 52px;
+  padding: 4px;
+  background: #e5d4ab;
+  border: 2px dashed #f4ecd7;
+  outline: 1px solid #ac9b79;
+  transform: rotate(6deg);
+}
+.letterhead .postage img { width: 100%; height: 100%; border: 1px solid #807254; padding: 2px; }
+.postage::after {
+  content: '';
+  position: absolute;
+  left: -11px;
+  bottom: 1px;
+  width: 26px;
+  height: 26px;
+  border: 3px double #3c4e5299;
+  border-radius: 50%;
+}
+.tools img { width: 36px; height: 28px; object-fit: contain; }
+@media (prefers-reduced-motion: no-preference) {
+  .posted { animation: post-entry .65s ease-out; }
+  @keyframes post-entry { from { box-shadow: inset 5px 0 var(--red); background-color: #e4c991; } }
 }

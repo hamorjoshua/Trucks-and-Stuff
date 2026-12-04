@@ -1,3 +1,4 @@
+import { engraving } from '../../../src/art.js';
 import {
   activeLanes,
   allLanes,
@@ -77,7 +78,7 @@ function laneSheet(l) {
   return `<article class="lane-paper paper">
     <div class="docket-top"><span>${icon('route')} Lane docket</span>${closeButton('fold')}</div>
     <h2 tabindex="-1">${short[l.from] === 'Cedar' ? 'Cedar Farms' : short[l.from]} <i>→</i> ${short[l.to]}</h2>
-    <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
+    <div class="lane-kind">${engraving(l.cargo, 'cargo-plate')} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
     <div class="lane-stats">${[
       ['Assigned', String(list.length)],
       ['Capacity', run.capacity + ' ' + (l.cargo === 'beams' ? 'bm' : 'plt')],
@@ -90,21 +91,21 @@ function laneSheet(l) {
   </article>`;
 }
 function mapScreen() {
-  return `<main class="map-page ${laneId ? 'withdrawn' : ''}"><div class="atlas-title"><h1>Freight atlas</h1><span>${Object.keys(state.nodes).length} stops</span></div>${atlas(state, forecast, laneId)}${laneId ? laneSheet(currentLane()) : ''}</main>`;
+  return `<main class="map-page ${laneId ? 'withdrawn' : ''}"><div class="atlas-title">${engraving('desk', 'mast-plate')}<h1>Freight atlas</h1><span>${Object.keys(state.nodes).length} stops</span></div>${atlas(state, forecast, laneId)}${laneId ? laneSheet(currentLane()) : ''}</main>`;
 }
 function fleetScreen() {
   const idle = roster(state, 'idle').length;
   return `<main class="fleet-page paper"><div class="fleet-mast">${title('Transport department', 'Fleet roster')}<div class="fleet-totals">${state.trucks} units <i>/</i> ${idle} idle</div>${truckArt('standard', 'hero-truck')}</div>
-  <div class="tools">${ctl('workshop', 'Workshop', 'wrench', '')}${ctl('buy', 'Purchases', 'truck', '')}</div>
+  <div class="tools">${button('workshop', engraving('workshop') + 'Workshop', '', 'control')}${button('buy', truckArt('refrigerated') + 'Purchases', '', 'control')}</div>
   <div class="roster-labels"><span>Unit</span><span>Lane / body</span><span>Odometer · km</span></div>
   <div class="roster">${state.fleet.map((t) => row(t, state)).join('')}</div></main>`;
 }
 function agreement() {
   const truck = truckById(signed?.truck ?? donorId);
   const available = !signed && state.cash >= FAIRHAVEN_COST;
-  return `<main class="contract-page"><div class="tray-head"><h1>Correspondence</h1><span>${signed ? 'Filed copy' : 'Incoming'}</span></div>
+  return `<main class="contract-page"><div class="tray-head">${engraving('correspondence', 'mast-plate')}<h1>Correspondence</h1><span>${signed ? 'Filed copy' : 'Incoming'}</span></div>
   <article class="letter paper"><div class="letter-ref"><span>Carrier agreement</span><span>Cedar / Fairhaven</span></div>
-  <div class="letterhead"><img src="${woodcut}" alt=""><h2>Fairhaven Foods</h2><div class="small-rule"><i></i> Purchasing Office <i></i></div></div>
+  <div class="letterhead"><img src="${woodcut}" alt=""><i class="postage" aria-hidden="true">${engraving('fairhaven')}</i><h2>Fairhaven Foods</h2><div class="small-rule"><i></i> Purchasing Office <i></i></div></div>
   <div class="salute"><span>To the carrier</span><span>Day ${signed?.day ?? state.day}</span></div>
   <p>We offer a standing route for fresh food from Cedar Farms. Deliveries shall run direct to Fairhaven, beginning the day after signature.</p>
   <dl class="terms">${line('Distance', '47 km')}${line('Opening cost', money(FAIRHAVEN_COST))}${line('Vehicle', signed ? 'No. ' + no(truck.id) + ' · ' + TRUCK_TYPES[truck.type].label : button('donor', 'No. ' + no(truck.id) + ' · ' + TRUCK_TYPES[truck.type].label + ' ' + icon('chevron-right'), '', 'entry-button', `aria-label="Change nominated truck ${truck.id}"`))}</dl>
@@ -114,7 +115,7 @@ function agreement() {
 }
 function ledger() {
   const report = state.report;
-  return `<main class="ledger-page paper">${title('Cash office', 'Day ledger')}<div class="tape"><h2>Operating day ${state.day}</h2><dl>${line('Freight revenue', money(report.revenue))}${line('Fuel', money(-report.fuel))}${line('Depot & service', money(-report.service))}${line('Contract balance', money(report.contracts))}${line('Operating profit', money(report.profit))}${line('Cash on hand', money(state.cash))}</dl></div></main>`;
+  return `<main class="ledger-page paper">${title('Cash office', 'Day ledger')}${engraving('office', 'office-scene')}<div class="tape">${engraving('accounts', 'tape-machine')}<h2>Operating day ${state.day}</h2><dl>${line('Freight revenue', money(report.revenue))}${line('Fuel', money(-report.fuel))}${line('Depot & service', money(-report.service))}${line('Contract balance', money(report.contracts))}${line('Operating profit', money(report.profit))}${line('Cash on hand', money(state.cash))}</dl></div></main>`;
 }
 function samples() {
   const risk = { ...state.fleet[0], wear: 5500 },
@@ -190,7 +191,7 @@ function panelContent(kind, key) {
           .join('');
     return [
       names[key],
-      `<dl class="terms">${facts}</dl>${lanes.map((l) => pick('lane', l.id, short[l.from] + ' → ' + short[l.to], cargoName[l.cargo])).join('')}`,
+      `<div class="town-entry">${engraving(key)}<dl class="terms">${facts}</dl></div>${lanes.map((l) => pick('lane', l.id, short[l.from] + ' → ' + short[l.to], cargoName[l.cargo])).join('')}`,
     ];
   }
   if (kind === 'truck') {
@@ -240,7 +241,7 @@ function panelContent(kind, key) {
   if (kind === 'workshop')
     return [
       'Workshop',
-      `<p>Overhaul · one operating day in shop.</p>` +
+      `<p class="shop-note">${engraving('workshop')} Overhaul · one operating day in shop.</p>` +
         state.fleet
           .map((t) =>
             pick(
@@ -258,7 +259,7 @@ function panelContent(kind, key) {
       'Purchases',
       Object.entries(TRUCK_TYPES)
         .map(([t, v]) =>
-          pick('order', t, v.label + ' truck', money(truckPrice(state, t)), state.cash < truckPrice(state, t)),
+          pick('order', t, truckArt(t) + v.label + ' truck', money(truckPrice(state, t)), state.cash < truckPrice(state, t)),
         )
         .join('') +
         pick(
@@ -301,7 +302,7 @@ function close() {
   if (dialog.open) dialog.close();
   details = null;
 }
-function noise() {
+function noise(frequency = 1100, volume = 0.55) {
   if (!sound) return;
   try {
     context ??= new AudioContext();
@@ -312,8 +313,8 @@ function noise() {
       filter = context.createBiquadFilter(),
       gain = context.createGain();
     filter.type = 'lowpass';
-    filter.frequency.value = 1100;
-    gain.gain.value = 0.55;
+    filter.frequency.value = frequency;
+    gain.gain.value = volume;
     src.buffer = buffer;
     src.connect(filter).connect(gain).connect(context.destination);
     context.resume();
@@ -391,6 +392,8 @@ function take(a, k) {
         visit('map');
       }
       update(moveTruck(state, Number(k), laneId));
+      root.querySelector('.lane-paper')?.classList.add('posted');
+      noise(2400, 0.16);
       announce('Truck ' + k + ' assigned');
       break;
     case 'move':
@@ -399,6 +402,8 @@ function take(a, k) {
       break;
     case 'repair':
       update(overhaulTruck(state, Number(k)));
+      root.querySelector(`.roster-row[data-key="${Number(k)}"]`)?.classList.add('posted');
+      noise(750, 0.28);
       announce('Overhaul booked for truck ' + k);
       break;
     case 'order':

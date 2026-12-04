@@ -104,7 +104,7 @@ h1 { font: 700 clamp(2.2rem, 4.5vw, 3.22rem)/1.01 var(--display); letter-spacing
 .text-button.active, .text-button[aria-pressed="true"] { background: #e2eccc; border-color: #c8d8a0; color: #385333; }
 
 .board-panel { display: flex; flex-direction: column; }
-.network-map { position: relative; z-index: 0; overflow: hidden; isolation: isolate; container-type: size; height: clamp(350px, 31vw, 462px); min-height: 350px; flex: 1 0 auto; background: #527564 url('/network.webp') center center/cover no-repeat; }
+.network-map { position: relative; z-index: 0; overflow: hidden; isolation: isolate; container-type: size; height: clamp(350px, 31vw, 462px); min-height: 350px; flex: 1 0 auto; background: #d3c7a8 url('./art/print/atlas.webp') center / 100% 100%; }
 .network-map::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(168deg, #19352929, #12291c30), radial-gradient(ellipse at center, #668c2f00 46%, #102b2670 100%); }
 .map-lane, .network-map .shipment { position: absolute; pointer-events: none; }
 .map-lane { z-index: 1; left: calc(var(--sx) * 1%); top: calc(var(--sy) * 1%); width: hypot(calc(var(--dx) * 1cqw), calc(var(--dy) * 1cqh)); height: 4px; transform-origin: left center; transform: translateY(-50%) rotate(atan2(calc(var(--dy) * 1cqh), calc(var(--dx) * 1cqw))) translateY(var(--lane-offset, 0px)); border-radius: 6px; background: #e9f5e176; box-shadow: 0 0 0 1px #1c433a65; }

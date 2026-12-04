@@ -1,8 +1,7 @@
 import { allLanes, allNodes, truckLane, TRUCK_TYPES } from '../../../src/sim.js';
 import { condition, wearKm, WEAR_RISK, WEAR_WARNING } from '../../../src/upkeep.js';
 import { icon } from '../../../src/icons.js';
-import van from './assets/van.webp';
-import flatbed from './assets/flatbed.webp';
+import { engraving } from '../../../src/art.js';
 import volume from 'lucide-static/icons/volume-2.svg?raw';
 import mute from 'lucide-static/icons/volume-x.svg?raw';
 
@@ -50,7 +49,7 @@ function nav(view) {
   return `<nav class="tabs" aria-label="Dispatch views">${tabs.map(([k, n, i]) => button('tab', icon(i) + n, k, 'tab', `aria-current="${k === view ? 'page' : 'false'}"`)).join('')}</nav>`;
 }
 function truckArt(type, cls = '') {
-  return `<img class="truck-art ${cls}" src="${type === 'flatbed' ? flatbed : van}" alt="">`;
+  return engraving(type, 'truck-art ' + cls);
 }
 function wear(truck) {
   const status = condition(truck);

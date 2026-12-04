@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 
-const publicFiles = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'network.webp'];
+const publicFiles = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 export default defineConfig({
   base: './',
