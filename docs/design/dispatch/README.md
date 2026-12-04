@@ -26,6 +26,8 @@ The atlas and roster start with $6,732. Lakeside is 15 food pallets short tomorr
 
 ## Print and controls
 
+[Compare four Fleet header patterns on a 390 px phone](fleet-patterns/comparison.png). Each proof uses the same truck illustration and day-30 roster. The individual plates are [A · Streamline](fleet-patterns/streamline.webp), [B · Punch ticket](fleet-patterns/punch-ticket.webp), [C · Flywheel](fleet-patterns/flywheel.webp) and [D · Signal steps](fleet-patterns/signal-steps.webp).
+
 The atlas, town profiles and vehicle detail use painted plates. Each roster row pairs its unit number with the original painting of its truck body. The Fleet header sets the supplied three-truck lineup against interlocking Art Deco fans in sage ink on warm ivory. Fairhaven Foods, Northmarket, Lakeside, Slate Quarry, Westbank and Crossroads Wholesale each print their own roadside advertisement across the head of their letters. Map stops and navigation have their own flat marks. Barlow Condensed sets labels, Courier Prime sets figures and correspondence, and Caveat signs the buyer’s name. The local fonts and their licenses are in `src/art/print/`.
 
 Navy identifies controls and open files. Shortage notices and closures use rust ink with text or distinct road patterns. A letter takes its own ink impression. Wear states pair colour with a shape and a word. Stepped corner rules mark the active tab and primary actions. The operating account gives closing cash its own total line. Quantities have their own printed fields. The loading forecast reports available stock, the outstanding order or depot space, trucks hauling and fuel. It appears beside the map on a wide screen and under **Capacity** or **Due out** on a phone.
