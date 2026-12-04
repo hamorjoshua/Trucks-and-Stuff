@@ -14,7 +14,15 @@ import {
 import { SITES } from '../growth.js';
 import { icon } from '../icons.js';
 import { button, cargoName, money, names, no, short } from './paper.js';
-import mill from '../art/print/mill.svg';
+const billboards = import.meta.glob('../art/billboards/*.webp', { eager: true, import: 'default' });
+const headlines = {
+  fairhaven: 'Fresh from Cedar Farms',
+  northmarket: 'Market day, every day',
+  lakeside: 'Trade by the water',
+  quarry: 'Cut from solid stone',
+  westbank: 'For the building trade',
+  relief: 'By the crate or carload',
+};
 
 export const line = (label, value) => `<div class="formline"><dt>${label}</dt><dd>${value}</dd></div>`;
 const status = { active: 'In force', completed: 'Fulfilled', failed: 'Missed deadline' };
@@ -65,9 +73,13 @@ function vehicle(state, id) {
     `<small class="donor-origin">${lane ? short[lane.from] + ' → ' + short[lane.to] : 'Idle reserve'}</small>`
   );
 }
-function letter(ref, sender, address, body, fields, footer, illustration = '') {
+function letter(ref, sender, address, body, fields, footer, business) {
+  const art = billboards[`../art/billboards/${business}.webp`];
+  const heading = art
+    ? `<h2><img src="${art}" alt="${sender}"></h2><span class="sr-only">${headlines[business]}</span>`
+    : `<h2>${sender}</h2>`;
   return `<article class="letter paper"><div class="letter-ref"><span>${ref}</span><span>${address}</span></div>
-    <div class="letterhead">${illustration}<h2>${sender}</h2></div>${body}
+    <div class="letterhead">${heading}</div>${body}
     <dl class="terms">${fields}</dl>${footer}</article>`;
 }
 function regional(state, file, donor, first) {
@@ -112,7 +124,7 @@ function regional(state, file, donor, first) {
     `<div class="salute"><span>To the carrier</span><span>Day ${signed ? (day ?? '—') : state.day}</span></div><p>${content}</p>`,
     fields,
     foot,
-    fair ? `<img class="mill" src="${mill}" alt="">` : '',
+    file.id,
   );
 }
 function booking(state, order) {
@@ -144,6 +156,7 @@ function booking(state, order) {
     `<p>${term}</p>${open || order.status === 'active' ? `<p class="forecast-note">Tomorrow · ${due} ${surplus ? 'extra ' : ''}pallets forecast.</p>` : ''}`,
     fields,
     foot,
+    order.nodeId,
   );
 }
 export function correspondence(state, file, donor, first) {
@@ -166,6 +179,7 @@ export function correspondence(state, file, donor, first) {
       '<p>One food lot is available for immediate delivery to Crossroads during the harvest shortage.</p>',
       line('Quantity', lot + ' pallets') + line('Price', money(lot * RELIEF_PRICE)) + estimate,
       `<footer class="sign-actions">${button('relief', 'Buy food', '', 'stamp', proposal === state ? 'disabled' : '')}</footer>`,
+      file.id,
     );
   } else if (file) body = regional(state, file, donor, first);
   return `<main class="contract-page"><div class="tray-head"><h1>Correspondence</h1>${button('tray', icon('clipboard-list') + ' Tray · ' + files.length, '', 'frame-button')}</div><div class="letter-well">${body}</div></main>`;

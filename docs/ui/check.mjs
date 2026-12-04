@@ -77,6 +77,29 @@ try {
   assert.equal((await saved(fresh)).day, 2);
   await fresh.close();
 
+  // Expose each sender in one posting, including the temporary wholesale offer.
+  const letters = newGame();
+  letters.day = 30;
+  letters.growth.offers = { quarry: 30, westbank: 30 };
+  letters.disruptions = [{ kind: 'harvest', announced: 29, start: 30, end: 32 }];
+  letters.nodes.crossroads.stock.food = 0;
+  const office = await game(letters);
+  await action(office, 'tab', 'contract').click();
+  const senders = [
+    ...letters.offers.map((o) => [o.id, o.nodeId === 'northmarket' ? 'Northmarket' : 'Lakeside']),
+    ['fairhaven', 'Fairhaven Foods'], ['quarry', 'Slate Quarry'],
+    ['westbank', 'Westbank'], ['relief', 'Crossroads Wholesale'],
+  ];
+  const artwork = new Set();
+  for (const [id, sender] of senders) {
+    await action(office, 'tray').click();
+    await action(office, 'read', id).click();
+    const image = office.getByRole('heading', { name: sender, exact: true }).locator('img');
+    artwork.add(await image.evaluate(async (el) => { await el.decode(); return el.currentSrc; }));
+  }
+  assert.equal(artwork.size, senders.length);
+  await office.close();
+
   const legacy = newGame();
   delete legacy.fleet;
   for (const lane of Object.values(legacy.lanes)) delete lane.ids;
@@ -165,6 +188,13 @@ try {
   await action(late, 'buy').click();
   await action(late, 'order', 'refrigerated').click();
   assert.equal((await saved(late)).fleet.at(-1).type, 'refrigerated');
+  const units = (await saved(late)).fleet;
+  assert.equal(await late.locator('.roster-row .truck-art').count(), units.length);
+  for (const type of ['standard', 'flatbed', 'refrigerated']) {
+    const unit = units.find((t) => t.type === type);
+    const src = await action(late, 'truck', unit.id).locator('img').getAttribute('src');
+    assert.match(src, new RegExp('/' + type + '[-.]'));
+  }
   await action(late, 'buy').click();
   await action(late, 'dock').click();
   assert((await saved(late)).loadingDock);

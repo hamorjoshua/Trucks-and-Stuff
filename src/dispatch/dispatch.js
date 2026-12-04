@@ -42,7 +42,7 @@ import {
   rivalDispatch,
   laneResult,
 } from './reports.js';
-import { vehicleProfile } from './vehicle-profile.js';
+import fleetEmblem from '../art/print/fleet.svg';
 import { atlas, marker, shortageAlert, shortageLane } from './map.js';
 import { mail, correspondence, line } from './mail.js';
 import {
@@ -68,7 +68,6 @@ let activeLetter, awayReport, details;
 let firstDispatch = false;
 let letterPolicy = {};
 let policyDraft = {};
-let featuredId;
 const totalPallets = (report) => report.delivered.food + report.delivered.materials;
 let sound = true,
   suspended = document.hidden,
@@ -146,10 +145,8 @@ function mapScreen() {
   return `<main class="map-page ${laneId ? 'withdrawn' : ''}"><div class="atlas-title"><h1>Freight atlas</h1><div class="atlas-tools">${noticeLink}${button('routes', 'Routes ' + icon('clipboard-list'), '', 'frame-button')}</div></div>${atlas(state, forecast, laneId)}${laneId ? laneSheet(currentLane()) : ''}</main>`;
 }
 function fleetScreen() {
-  const reserve = roster(state, 'idle');
-  const idle = reserve.length;
-  const featured = truckById(featuredId) ?? reserve[0] ?? state.fleet[0];
-  return `<main class="fleet-page"><div class="fleet-mast">${title('Unit ' + no(featured.id) + ' · ' + TRUCK_TYPES[featured.type].label, 'Fleet roster')}<div class="fleet-totals">${state.trucks} units <i>/</i> ${idle} idle</div>${vehicleProfile(featured.type)}${truckArt(featured.type, 'fleet-plate')}</div>
+  const idle = roster(state, 'idle').length;
+  return `<main class="fleet-page"><div class="fleet-mast"><div class="paper-title"><h1>Fleet roster</h1></div><div class="fleet-totals">${state.trucks} units <i>/</i> ${idle} idle</div><img class="fleet-emblem" src="${fleetEmblem}" alt=""></div>
   <div class="tools">${button('workshop', icon('wrench') + 'Workshop', '', 'control')}${button('buy', icon('plus') + 'Purchases', '', 'control')}${ctl('policy', 'Policy', 'route', '')}</div>
   <div class="roster-labels"><span>Unit</span><span>Lane / body</span><span>Odometer · km</span></div>
   <div class="roster">${state.fleet.map((t) => row(t, state)).join('')}</div></main>`;
@@ -579,7 +576,6 @@ function take(a, k) {
   const pending = details;
   const opener = document.activeElement;
   if (a === 'policy' && k !== 'letter') policyDraft = {};
-  if (a === 'truck') featuredId = Number(k);
   if (a === 'close') {
     close();
     return;
