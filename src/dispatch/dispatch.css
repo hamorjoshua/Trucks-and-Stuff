@@ -819,14 +819,17 @@ img {
   border-bottom: 3px double var(--ink);
 }
 .letterhead .billboard {
-  --post-height: clamp(9px, 1.25dvh, 11px);
+  --post-exposure: clamp(7px, calc(1.25dvh - 2px), 9px);
+  --rail-height: 5px;
+  --rail-grain: url('../art/print/billboard-rail.webp');
+  --rail-size: 100% calc(2 * var(--rail-height));
+  --foot-height: calc(var(--post-exposure) + var(--rail-height));
   position: relative;
   width: fit-content;
   max-width: calc(100% - 8px);
-  margin: 0 auto var(--post-height);
-  padding: 2px;
-  border: 2px solid #473e34;
-  background: #c6a878;
+  margin: 0 auto var(--foot-height);
+  padding-inline: 5px;
+  background: #70583e url('../art/print/billboard-stile.webp') left top / 10px 100% repeat-x;
 }
 .billboard img {
   display: block;
@@ -844,19 +847,18 @@ img {
 }
 .billboard::before {
   bottom: 100%;
-  height: 4px;
-  border-block: 1px solid #473e34;
-  background: #bd9a6b;
+  height: var(--rail-height);
+  background: #70583e var(--rail-grain) left top / var(--rail-size) no-repeat;
 }
 .billboard::after {
   --post-width: clamp(14px, 5%, 18px);
   top: 100%;
-  height: calc(var(--post-height) + 2px);
-  /* The lower rail overlaps two full-scale timber faces. The letter crops their length. */
+  height: var(--foot-height);
+  /* The bottom band of the same board supplies the sill. The paper crops the posts. */
   background:
-    linear-gradient(#534737 1px, #c6ad85 1px 2px, #776048 2px 3px, #483d32 3px) top / 100% 4px no-repeat,
-    url('../art/print/billboard-post-left.webp') 18% 4px / var(--post-width) auto no-repeat,
-    url('../art/print/billboard-post-right.webp') 82% 4px / var(--post-width) auto no-repeat;
+    var(--rail-grain) center calc(-1 * var(--rail-height)) / var(--rail-size) no-repeat,
+    url('../art/print/billboard-post-left.webp') 18% var(--rail-height) / var(--post-width) auto no-repeat,
+    url('../art/print/billboard-post-right.webp') 82% var(--rail-height) / var(--post-width) auto no-repeat;
 }
 .letterhead:has(.billboard) { padding-block: 9px 0; }
 .letterhead h2 {
