@@ -1,0 +1,924 @@
+/* The desktop file stays within reach at every station. */
+html {
+  scroll-padding: 14px 0 78px;
+}
+.office {
+  padding-bottom: 75px;
+}
+.office .file-drawer {
+  position: fixed;
+  z-index: 20;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  margin: auto;
+  max-width: 480px;
+  display: flex;
+  align-items: end;
+  padding: 12px 9px 7px;
+  background: linear-gradient(#2b332a, #56604e 82%, #30372d);
+  border: 3px ridge #787b64;
+  box-shadow: 1px -3px 8px #332e2277;
+}
+.file-drawer::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 11px;
+  background: linear-gradient(#a69d79, #646b55 25%, #383e31);
+}
+.office .file-drawer :is(a,button) {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  color: #342d20;
+  background: #c6ad77 url("../../public/office/till-strip-grain.png")
+    center/64px;
+  background-blend-mode: multiply;
+  border: 1px solid #937b52;
+  border-radius: 7px 7px 0 0;
+  box-shadow:
+    inset 1px 2px 0 #edcc94,
+    1px 2px 2px #292416;
+  text-decoration: none;
+  font: 700 14px var(--type);
+}
+.office .file-drawer [aria-current] {
+  transform: translateY(-8px) rotate(-1deg);
+  box-shadow:
+    2px 6px 2px #1c231aa6,
+    inset 0 -5px 0 #a18b63;
+}
+.office .desk-switches {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  align-items: center;
+}
+.desk-switches a,
+.desk-switches button {
+  min-height: 44px;
+  display: inline-grid;
+  place-items: center;
+}
+.office .manual-latch {
+  padding: 0 0 1px 0;
+}
+.office .timeclock .slot {
+  left: 55%;
+  width: 34%;
+  height: 66%;
+  top: -2%;
+}
+.office .timeclock .card {
+  height: 106px;
+  padding-top: 12px;
+}
+.office .morning {
+  display: grid;
+  grid-template-columns: minmax(118px, 0.82fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+.office .adding {
+  background: url("../../public/office/till-strip.webp") center/100% 100%;
+  filter: var(--prop-shadow);
+  padding: 16px 12px 20px;
+  margin: 0;
+  font: 12px/1.6 var(--type);
+  rotate: -2deg;
+}
+.office .adding > dt,
+.office .spike h2,
+.office .wear-card b {
+  font:
+    700 12px/1.2 Manrope,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.adding > dt {
+  padding-bottom: 8px;
+  border-bottom: 1px dashed #81755d;
+}
+.adding > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 3px;
+}
+.adding dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.adding .sum {
+  border-top: 1px solid #756950;
+  font-weight: bold;
+}
+.office .spike {
+  position: relative;
+  isolation: isolate;
+  margin: 14px 0 0;
+  padding: 0 0 19px;
+  color: #31291f;
+}
+.spike::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  left: -8px;
+  bottom: 0;
+  width: 36px;
+  height: 48px;
+  background: url("../../public/office/receipt-spike.png") center/contain
+    no-repeat;
+  filter: drop-shadow(1px 2px 1px #3b2c2177);
+}
+.spike h2,
+.spiked-slip {
+  background: #ead7ad url("../../public/office/till-strip-grain.png")
+    center/64px;
+  background-blend-mode: multiply;
+  box-shadow: 1px 2px 2px #36302466;
+}
+.spike h2 {
+  width: fit-content;
+  padding: 5px 7px;
+  margin: 0 0 -1px 5px;
+}
+.spiked-slip {
+  margin: 0 1px -2px 0;
+  position: relative;
+  padding: 8px 8px 9px 19px;
+  font: 14px/1.18 var(--type);
+  rotate: 2deg;
+}
+.spiked-slip:nth-of-type(even) {
+  rotate: -2deg;
+  left: 3px;
+}
+.office .confidence {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #685f49;
+}
+.office .confidence strong {
+  display: block;
+  font: 700 16px var(--type);
+}
+.dial {
+  width: 104px;
+  height: 58px;
+  background: #e4d8b6;
+  border: 2px ridge #81795f;
+  border-radius: 50% 50% 4px 4px;
+}
+.office .board.assignments {
+  padding: 10px 7px 12px;
+  background: #9d8060 url("../../public/office/peg-grid.png") 0 0/192px;
+  color: #231f19;
+}
+.office .board-instruction,
+.office .wear-card {
+  width: fit-content;
+  max-width: 100%;
+  background: #eee1bb url("../../public/office/bond-grain.png") center/64px;
+  background-blend-mode: multiply;
+  box-shadow: 1px 2px 2px #30241570;
+  padding: 6px 10px;
+  margin: 5px auto 10px;
+  font: 13px/1.22 var(--type);
+}
+.office .board-instruction {
+  margin: 0 3px 10px;
+}
+.lane-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 8px 4px;
+}
+.hook-row {
+  min-width: 0;
+  position: relative;
+  padding: 3px 0 6px;
+  border-top: 1px solid #4c372a64;
+}
+.office button.lane-plate {
+  display: grid;
+  place-content: center;
+  width: 100%;
+  min-height: 47px;
+  padding: 3px 8px;
+  border: 2px ridge #9b8967;
+  color: #262119;
+  background: #d6c593 url("../../public/office/bond-grain.png") center/64px;
+  background-blend-mode: multiply;
+  box-shadow: 1px 2px 2px #41372888;
+  font:
+    700 12px/1.1 Manrope,
+    sans-serif;
+}
+.office .lane-plate:disabled {
+  opacity: 1;
+}
+.lane-plate small {
+  font: 12px/1.25 var(--type);
+}
+.board:has([aria-pressed="true"]) .lane-plate {
+  outline: 2px solid #e5ce88;
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: start;
+  gap: 2px;
+}
+.office button.truck-set {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  background: none;
+  width: 128px;
+  height: 141px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: 14px var(--type);
+  color: #251f16;
+  transform-origin: 50% 8%;
+  text-transform: none;
+}
+.truck-set[aria-pressed="true"] .service-tag {
+  outline: 3px double #ffe5a5;
+  translate: 0 -2px;
+}
+.truck-set .service-tag {
+  position: absolute;
+  z-index: 2;
+  left: 35px;
+  top: 37px;
+  width: 90px;
+  height: 100px;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  padding: 14px 4px 3px;
+  gap: 1px;
+  line-height: 1.1;
+  text-transform: capitalize;
+  background: url("../../public/office/fleet-tag.png") center/100% 100%;
+  filter: drop-shadow(2px 2px 1px #39291d80);
+}
+.service-tag .bore {
+  position: absolute;
+  left: calc(50% - 6px);
+  top: 2px;
+  width: 12px;
+  height: 12px;
+  background: url("../../public/office/grommet.webp") center/contain;
+}
+.truck-set .truck-key {
+  position: absolute;
+  z-index: 1;
+  left: 30px;
+  top: 33px;
+  width: 44px;
+  height: 88px;
+  background: url("../../public/office/hanging-key-nickel.webp") center/100%
+    100%;
+  rotate: 23deg;
+  transform-origin: 61.9% 8%;
+}
+.truck-set .flatbed {
+  background-image: url("../../public/office/hanging-key-brass.webp");
+}
+.truck-set .tag-meter {
+  margin: 2px 0;
+  font: 700 13px var(--type);
+  background: #373b32;
+  color: #fff3d7;
+  padding: 2px 3px;
+}
+.truck-set .condition {
+  font:
+    700 10px/1.15 Manrope,
+    sans-serif;
+  background: #cbd2ad url("../../public/office/service-stock.webp")
+    center/100% 100%;
+  padding: 3px 8px;
+  text-transform: uppercase;
+}
+.truck-set .condition.warn {
+  background-image: url("../../public/office/wear-stock.webp");
+}
+.truck-set .condition.risk {
+  background-image: url("../../public/office/risk-stock.webp");
+}
+.truck-set .key-wire {
+  position: absolute;
+  left: 37px;
+  top: 0;
+  width: 64px;
+  height: 51px;
+  background: url("../../public/office/ring-far.webp") center/100% 100%;
+}
+.truck-set .key-wire.front {
+  z-index: 3;
+  background-image: url("../../public/office/ring-near.webp");
+}
+.hook-nose,
+.bare-hook {
+  position: absolute;
+  z-index: 4;
+  width: 15px;
+  height: 23px;
+  left: 62px;
+  top: 0;
+  background: url("../../public/office/wire.webp") center/contain no-repeat;
+  filter: drop-shadow(1px 2px 1px #3e3226aa);
+}
+.bare-hook {
+  position: relative;
+  display: block;
+  left: auto;
+  top: auto;
+  margin: 3px 0;
+}
+.office .wear-card {
+  rotate: -1deg;
+  padding: 9px 12px;
+  margin: 9px 0 0 8px;
+}
+.office .map-face .acetate {
+  position: absolute;
+  inset: 1px;
+  border: 1px solid #ede4cf88;
+  box-shadow:
+    inset 1px 2px 2px #fff7d28a,
+    1px 1px 2px #241e1977;
+  background: linear-gradient(
+    121deg,
+    transparent 30%,
+    #fff8dd33 36%,
+    transparent 48%
+  );
+}
+.office .roads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.roads line {
+  stroke: #533b28;
+  stroke-width: 1.4px;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 3 2;
+}
+.roads .busy {
+  stroke: #993b23;
+  stroke-width: 2.5px;
+  stroke-dasharray: none;
+}
+.place-pin {
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 3;
+}
+.place-pin::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(at 33% 25%, #fff3c9, #a97940 43%, #4b341d 83%);
+  box-shadow: 1px 2px 1px #433529;
+}
+.place-pin b {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  translate: -50% 0;
+  background: #efe3bd;
+  padding: 1px 3px;
+  white-space: nowrap;
+  font: 700 10px/1.1 var(--type);
+  color: #34291e;
+}
+.office .map-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 9px;
+  font: 12px var(--type);
+  background: #e9ddbd;
+  padding: 5px 7px;
+  box-shadow: 1px 2px 2px #56463266;
+}
+.map-key .haul {
+  color: #773020;
+}
+.km-bar {
+  border-bottom: 3px solid #443b2e;
+  line-height: 1.1;
+  font: 11px var(--type);
+}
+.office .order-stack {
+  display: grid;
+  align-items: start;
+  gap: 0;
+  padding-bottom: 8px;
+}
+.office .form-tray {
+  width: 94%;
+  margin: 0 0 -8px auto;
+}
+.office .form-tray .bill {
+  inset: 7% 6.3% 7%;
+  min-height: 0;
+  max-height: none;
+  padding: 10px 18px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  overflow: auto;
+}
+.office .clipboard {
+  width: 85%;
+  margin: -6px 8% 0 0;
+}
+.office .bill-foot {
+  gap: 4px;
+  align-items: center;
+}
+.office .mail-stack {
+  display: grid;
+  padding: 6px 0 0;
+  gap: 0;
+}
+.dispatch-letter {
+  width: 90%;
+  padding: 18px 19px 21px;
+  background: #f2e5be url("../../public/office/site-letter-grain.png")
+    center/64px;
+  box-shadow: 1px 3px 4px #3d322988;
+  rotate: -1deg;
+}
+.dispatch-letter.tideway {
+  justify-self: end;
+  margin-top: -7px;
+  rotate: 1deg;
+  background-image: url("../../public/office/tideway-letter-grain.png");
+}
+.office .dispatch-letter header {
+  border-bottom: 3px double #67583c;
+  text-align: center;
+  padding-bottom: 6px;
+}
+.dispatch-letter header .ink-mark {
+  width: 26px;
+  height: 24px;
+}
+.dispatch-letter p,
+.dispatch-letter footer,
+.office .receipt p,
+.office .ledger-events li {
+  font: 14px/1.32 var(--type);
+}
+.dispatch-letter address {
+  font:
+    600 11px/1.3 Manrope,
+    sans-serif;
+}
+.dispatch-letter footer {
+  font:
+    italic 18px Georgia,
+    serif;
+}
+.dispatch-letter footer small {
+  font: 12px var(--type);
+}
+.office
+  :is(.sheet, .bill, .receipt, .ledger, .dispatch-letter, .binder)
+  :is(h2, dt, .ticket-head h3) {
+  font:
+    800 14px/1.18 Manrope,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+}
+.office
+  :is(.sheet, .bill, .receipt, .ledger)
+  :is(
+    .destination,
+    h3:not(.ticket-head h3),
+    h4,
+    dd,
+    .gap strong,
+    .pencil,
+    .ticket-head span,
+    .bill-foot > span
+  ) {
+  font: 700 15px/1.22 var(--type);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.office .entries {
+  margin: 4px 0;
+}
+.office .entries > div {
+  padding: 3px 0;
+  border-bottom: 1px solid #6e6c5f70;
+}
+.office .binder {
+  margin: 48px 0 5px;
+  width: 98%;
+}
+.office .book-tabs {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: -35px;
+  display: flex;
+  gap: 2px;
+  align-items: end;
+}
+.office .book-tabs button {
+  flex: 1;
+  min-height: 44px;
+  background: #ccb580 url("../../public/office/till-strip-grain.png")
+    center/64px;
+  background-blend-mode: multiply;
+  border: 1px solid #786946;
+  border-radius: 7px 7px 0 0;
+  font: 700 12px var(--type);
+  padding: 2px;
+}
+.office .book-tabs [aria-pressed="true"] {
+  transform: translateY(-5px);
+}
+.office .binder .binder-leaf {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: start;
+  gap: 30px;
+}
+.office .binder .manual-page p,
+.office .binder-leaf p {
+  font: 14px/1.29 var(--type);
+}
+.office #logbook::before {
+  content: none;
+}
+.office .day-control {
+  justify-self: end;
+  margin-top: -5px;
+}
+.office .surface-band .band-inner {
+  gap: 9px;
+}
+.office .form-tray .in-plate {
+  font: 700 13px/1 var(--type);
+}
+.office .board.assignments h2 {
+  background: #e4d5af url("../../public/office/bond-grain.png") center/64px;
+  background-blend-mode: multiply;
+  width: fit-content;
+  padding: 5px 10px;
+  margin: 3px 0 4px 3px;
+  min-height: 0;
+  font:
+    800 16px Manrope,
+    sans-serif;
+}
+.office .place-pin b {
+  font-size: 11px;
+}
+.office .map-face .freight-tag {
+  left: 63%;
+  top: 40%;
+}
+.office .km-bar {
+  display: block;
+  width: 11%;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 9px;
+  border-width: 3px;
+}
+.office .map-key {
+  padding: 5px 8px;
+  line-height: 1.4;
+}
+.truck-set .truck-key {
+  rotate: 38deg;
+}
+.truck-set .service-tag {
+  clip-path: polygon(37% 0, 63% 0, 100% 22%, 100% 100%, 0 100%, 0 22%);
+}
+.truck-set .tag-meter {
+  text-transform: none;
+}
+.office .board .truck-set .service-tag {
+  padding-top: 16px;
+}
+.office .spike::after {
+  width: 42px;
+  height: 70px;
+  left: -5px;
+  bottom: -4px;
+}
+.office .spiked-slip {
+  padding-left: 20px;
+  margin-left: 0;
+}
+.office .spiked-slip a {
+  color: inherit;
+  text-decoration: none;
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+}
+.office .file-drawer :is(a,button) {
+  border-bottom: 5px solid #b0925f;
+}
+.office .file-drawer :is(a,button)[aria-current] {
+  border-bottom: 6px double #8d7048;
+}
+.office .desk-switches a {
+  color: #23231d;
+  background: #e4d4ae;
+  padding: 4px 8px;
+  font: 700 14px var(--type);
+}
+.office .adding .sum dd {
+  font: 700 13px var(--type);
+}
+.office .assignments .truck-set .condition {
+  max-width: 88px;
+}
+.office .order-stack .clipboard {
+  margin-top: 12px;
+}
+.office .form-tray .bill {
+  inset: 5.8% 6.3% 9%;
+  justify-content: space-between;
+}
+.office .form-tray .entries > div {
+  padding: 1px 0;
+  min-height: 0;
+}
+.office .form-tray .bill .ticket-head {
+  padding-bottom: 4px;
+}
+.office .form-tray .bill .entries {
+  margin: 3px 0;
+}
+.office .binder .binder-leaf {
+  gap: 52px;
+}
+.office .binder .binder-leaf h2 {
+  overflow-wrap: anywhere;
+}
+.office .form-tray .bill {
+  padding-bottom: 17px;
+}
+.office .form-tray .bill .ticket-head h2 {
+  margin: 0;
+}
+.office .form-tray .bill-foot {
+  margin: 0;
+}
+.office .receipt .file-rule {
+  border-bottom: 1px solid #78615d;
+  padding: 4px 0;
+}
+.office .receipt .file-rule small {
+  font:
+    700 10px Manrope,
+    sans-serif;
+  text-transform: uppercase;
+}
+.office .receipt .file-rule p {
+  margin: 2px 0;
+}
+.peg-seat {
+  position: relative;
+  width: 128px;
+}
+.peg-seat .hook-nose {
+  pointer-events: none;
+}
+.office .map-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.office .map-key i {
+  display: inline-block;
+  position: static;
+  transform: none;
+  rotate: 0deg;
+  border: 0;
+  padding: 0;
+}
+.office .map-key .pin-sample {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(at 33% 25%, #fff3c9, #a97940 43%, #4b341d 83%);
+}
+.office .map-key .road-sample,
+.office .map-key .haul-sample {
+  width: 17px;
+  height: 0;
+  background: none;
+  border-bottom: 2px dashed #533b28;
+}
+.office .map-key .haul-sample {
+  border-bottom: 3px solid #993b23;
+}
+.office .map-key .load-sample {
+  width: auto;
+  height: auto;
+  color: #31281b;
+  background: #f2dfad;
+  padding: 1px 3px;
+  border: 1px solid #a49170;
+  font: 700 10px var(--type);
+}
+.office button.punch-day {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  cursor: pointer;
+}
+.office .punch-day span {
+  position: absolute;
+  left: 54%;
+  top: 76%;
+  transform: none;
+  width: 35%;
+  font: 700 9px/1 var(--type);
+  padding: 2px 0;
+  color: #f5e3ba;
+  background: #364336;
+  text-align: center;
+}
+.office .speed-box::after {
+  content: attr(data-transport);
+  position: absolute;
+  bottom: 6px;
+  left: 11px;
+  pointer-events: none;
+  font: 700 9px var(--type);
+  color: #f3dfb6;
+}
+.office .morning {
+  grid-template-columns: minmax(172px, 1.06fr) minmax(0, 1fr);
+}
+.office .adding {
+  padding: 12px 8px 20px;
+}
+.office .adding h2 {
+  margin: 0;
+  padding: 3px 0 6px;
+  border-bottom: 1px dashed #756950;
+  font:
+    800 12px Manrope,
+    sans-serif;
+  text-transform: uppercase;
+}
+.office .adding table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 11px/1.6 var(--type);
+  color: #272218;
+}
+.office .adding th {
+  padding: 0;
+  text-align: left;
+  font-weight: 400;
+}
+.office .adding td,
+.office .adding th:not(:first-child) {
+  padding: 0;
+  text-align: right;
+}
+.office .adding thead th {
+  font:
+    700 10px/1.7 Manrope,
+    sans-serif;
+  text-transform: uppercase;
+}
+.office .adding .sum {
+  display: flex;
+  justify-content: space-between;
+}
+.office .file-drawer {
+  padding: 12px 8px 10px;
+  border-top: 4px ridge #88876c;
+  background: linear-gradient(#232921 0 8px, #575549 10px, #373c31 85%);
+}
+.office .file-drawer :is(a,button) {
+  position: relative;
+  isolation: isolate;
+  border-radius: 8px 8px 0 0;
+  box-shadow:
+    inset 1px 2px #f0d4a3,
+    2px 1px 2px #292416;
+}
+.office .file-drawer :is(a,button)::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: 80%;
+  height: 16px;
+  border: 1px solid #8b7654;
+  background: #b89b68;
+  z-index: -1;
+}
+.office .file-drawer :is(a,button)[aria-current]::after {
+  height: 25px;
+  background: #c5a572;
+  box-shadow:
+    inset 0 2px #d5b888,
+    0 3px 2px #463a25;
+}
+.truck-set .truck-key {
+  left: 33px;
+  top: 38px;
+}
+.office .form-tray > .in-plate {
+  color: #130e06;
+}
+.office.motion-desk button.punch-day {
+  mask: none;
+}
+.office .spike {
+  padding: 0 0 4px;
+}
+.spike::after {
+  content: none;
+}
+.slip-stack {
+  position: relative;
+  display: grid;
+  isolation: isolate;
+  grid-auto-rows: minmax(56px, auto);
+}
+.office .spiked-slip {
+  grid-column: 1;
+  display: flex;
+  align-items: end;
+  margin: 0;
+  left: 0;
+  padding: 3px 5px 3px 17px;
+  rotate: 1deg;
+  transform-origin: 10px 12px;
+}
+.office .spiked-slip:nth-of-type(even) {
+  rotate: -1deg;
+}
+.office .spiked-slip a {
+  padding: 2px 0;
+}
+.slip-stack::after {
+  content: "";
+  position: absolute;
+  z-index: 100;
+  pointer-events: none;
+  left: -15px;
+  top: -23px;
+  width: 54px;
+  height: 54px;
+  background: url("../../public/office/receipt-spike.png") center/100% 100%;
+  clip-path: inset(0 0 29%);
+  filter: drop-shadow(1px 1px 1px #59442f);
+}
+.slip-stack .spiked-slip:first-child::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 11px;
+  width: 6px;
+  height: 4px;
+  background: #625339;
+  border-radius: 50%;
+  box-shadow: 1px 1px 0 #eee0b8;
+}
