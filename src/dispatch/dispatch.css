@@ -1369,9 +1369,7 @@ body { background: var(--hatch), #101f29; }
 .fleet-plate img {
   display: block;
   width: 100%;
-  height: clamp(58px, 9.2dvh, 83px);
-  object-fit: contain;
-  mix-blend-mode: multiply;
+  height: auto;
 }
 .tools { gap: 4px; padding: 4px; background: #142c37; }
 .tools .control:not(:disabled) { border: 1px solid #8b907b; }
