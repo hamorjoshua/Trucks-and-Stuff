@@ -191,7 +191,7 @@ function freightBoard(lane, forecast) {
     : `<div class="lane-ledger">${activeLanes(state).map((item) => {
       const latest = laneReport(state.report, item.id);
       return control('lane', laneDescription(item),
-        `<span class="lane-row-icon">${truckBadges(item)}</span><span class="lane-row-route"><strong>${NODE_NAMES[item.from].name} ${icon('arrow-right')} ${NODE_NAMES[item.to].name}</strong><small>${CARGOS[item.cargo].name} · ${item.km} km</small></span><span>${laneResult(item.id, latest)}</span><span>${plural(state.lanes[item.id].trucks, 'truck')}</span>`,
+        `<span class="lane-row-icon">${truckBadges(item)}</span><span class="lane-row-route"><strong>${NODE_NAMES[item.from].name} ${icon('arrow-right')} ${NODE_NAMES[item.to].name}</strong> <small>· ${CARGOS[item.cargo].name} · ${item.km} km</small></span> <span>${laneResult(item.id, latest)}</span> <span>· ${plural(state.lanes[item.id].trucks, 'truck')}</span>`,
         `lane-row${lane.id === item.id ? ' selected' : ''}`, `data-value="${item.id}" aria-pressed="${lane.id === item.id}"`);
     }).join('')}</div>`}
     ${rivalDispatch(state.report.rival)}
@@ -346,7 +346,7 @@ function dispatchPanel(lane, forecast) {
       ${state.nodes.fairhaven && lane.from === 'cedar' ? control('tab', 'Review Cedar loading and service policy', 'Review Cedar pickup order', 'text-button', 'data-value="fleet"') : priorityControls(lane, forecast)}
       ${routes.length ? `<div class="dispatch-lanes"><h3>Other lanes to ${destination.name}</h3>${routes.map((item) =>
         control('lane', laneDescription(item),
-          `${icon(CARGOS[item.cargo].icon)} <span>${NODE_NAMES[item.from].name} <small>${CARGOS[item.cargo].name}</small></span> <span class="lane-count">${state.lanes[item.id].trucks} ${icon('truck')}</span> ${icon('chevron-right')}`,
+          `${icon(CARGOS[item.cargo].icon)} <span>${NODE_NAMES[item.from].name} <small> · ${CARGOS[item.cargo].name}</small></span> <span class="lane-count"> · ${plural(state.lanes[item.id].trucks, 'truck')}</span> ${icon('chevron-right')}`,
           'dispatch-lane', `data-value="${item.id}"`)).join('')}</div>` : ''}
     </div>
   </section>`;

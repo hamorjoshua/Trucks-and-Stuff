@@ -6,10 +6,19 @@ const browser = await chromium.launch({
   executablePath:process.env.CHROMIUM ?? "/usr/bin/chromium", args:["--no-sandbox"],
 });
 try {
-  const names = process.env.LIVE_URL ? ["Network","Fleet","Contracts","Logbook","Rules"] : ["specimen","motion"];
+  const review = process.env.COMPOSITION_URL;
+  const names = review ? ['map','route','contracts','fleet','controls'] : process.env.LIVE_URL ? ["Network","Fleet","Contracts","Logbook","Rules"] : ["specimen","motion"];
   for (const name of names) {
     const page = await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1});
-    if (process.env.LIVE_URL) {
+    if (review) {
+      const query = name === 'route' ? '?sheet=route' : '?view='+name;
+      await page.goto(review+query);
+      await page.waitForSelector('main');
+      if (name === 'contracts') {
+        await page.getByRole('button',{name:'Accept agreement'}).click();
+        await page.locator('.striking').evaluate(el=>el.getAnimations({subtree:true}).forEach(a=>a.finish()));
+      }
+    } else if (process.env.LIVE_URL) {
       await page.addInitScript(state => localStorage.setItem('trucks-and-stuff-v1',JSON.stringify({...state,speed:0,savedAt:Date.now()})),reviewSave(30));
       await page.goto(process.env.LIVE_URL);
       await page.getByRole('button',{name,exact:true}).click();
