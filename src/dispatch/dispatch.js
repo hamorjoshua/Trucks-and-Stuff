@@ -42,7 +42,7 @@ import {
   rivalDispatch,
   laneResult,
 } from './reports.js';
-import fleetLineup from '../art/print/fleet-deco.webp';
+import fleetPoster from '../art/print/fleet-poster.webp';
 import { atlas, marker, shortageAlert, shortageLane } from './map.js';
 import { mail, correspondence, line } from './mail.js';
 import {
@@ -171,7 +171,7 @@ function mapScreen() {
 }
 function fleetScreen() {
   const idle = roster(state, 'idle').length;
-  return `<main class="fleet-page"><header class="fleet-mast"><div class="paper-title"><h1>Fleet roster</h1></div><div class="fleet-totals">${state.trucks} units <i>/</i> ${idle} idle</div><div class="fleet-plate"><img src="${fleetLineup}" width="1280" height="264" alt="Yellow box truck, red flatbed and blue refrigerated truck"></div></header>
+  return `<main class="fleet-page"><header class="fleet-mast"><div class="paper-title"><h1>Fleet roster</h1></div><div class="fleet-totals">${state.trucks} units <i>/</i> ${idle} idle</div><div class="fleet-plate"><img src="${fleetPoster}" width="1280" height="264" alt="A freight poster showing a mustard box truck, red flatbed and cream refrigerated truck"></div></header>
   <div class="tools">${button('workshop', icon('wrench') + 'Workshop', '', 'control')}${button('buy', icon('plus') + 'Purchases', '', 'control')}${ctl('policy', 'Policy', 'route', '')}</div>
   <div class="roster-labels"><span>Unit</span><span>Lane / body</span><span>Odometer · km</span></div>
   <div class="roster">${state.fleet.map((t) => row(t, state)).join('')}</div></main>`;
