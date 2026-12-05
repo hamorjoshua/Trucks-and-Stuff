@@ -1,4 +1,4 @@
-import { assignmentTrials } from './choices.js';
+import { assignmentTrials, placeName, transferText } from './choices.js';
 import { activeLanes } from '../sim.js';
 
 export const gapKey = gap => gap && gap.nodeId + '/' + gap.cargo;
@@ -32,7 +32,7 @@ export function shortageCause(state, forecast, gap) {
   const fixes = [];
   const replenishment = new Map();
   for (const lane of [...deliveryRoutes, ...feeders]) {
-    for (const { truck, from, next, networkRelief } of assignmentTrials(state, forecast, lane)) {
+    for (const { truck, from, next, sourceLoss, following, baselineFollowing, networkRelief } of assignmentTrials(state, forecast, lane)) {
       const extra = next.lanes[lane.id].quantity - run(lane).quantity;
       if (extra <= 0) continue;
       const remaining = next.shortage.find(s => gapKey(s) === gapKey(gap))?.quantity ?? 0;
@@ -40,9 +40,12 @@ export function shortageCause(state, forecast, gap) {
       const bypassRelief = sharedStock && relief === 0 && bypasses.includes(lane)
         && forecast.shortage.some(s => s.nodeId === lane.to && s.cargo === lane.cargo
           && s.quantity > (next.shortage.find(g => gapKey(g) === gapKey(s))?.quantity ?? 0));
-      if (networkRelief > 0 && deliveryRoutes.includes(lane) && (relief > 0 || bypassRelief)) {
-        const lost = from === 'idle' ? 0 : Math.max(0, forecast.lanes[from].quantity - next.lanes[from].quantity);
-        fixes.push({ lane, truck, relief, networkRelief, lost, idle: from === 'idle' });
+      const suppliesTown = feeders.includes(lane) && sharedStock
+        && (baselineFollowing.shortage.find(s => gapKey(s) === gapKey(gap))?.quantity ?? 0)
+          > (following.shortage.find(s => gapKey(s) === gapKey(gap))?.quantity ?? 0);
+      if (networkRelief > 0 && ((deliveryRoutes.includes(lane) && (relief > 0 || bypassRelief)) || suppliesTown)) {
+        const lost = sourceLoss.reduce((sum, quantity) => sum + quantity, 0);
+        fixes.push({ lane, truck, from, sourceLoss, relief, networkRelief, lost, idle: from === 'idle' });
       }
       if (feeders.includes(lane)) {
         const netInbound = feeders.reduce((sum, feeder) => sum + next.lanes[feeder.id].quantity - run(feeder).quantity, 0);
@@ -60,11 +63,17 @@ export function shortageCause(state, forecast, gap) {
     else if (routes.some(l => l.from === 'crossroads' && run(l).stock <= run(l).quantity && run(l).stock < run(l).remaining)) {
       cause = `Crossroads lacks ${gap.cargo} at loading.`;
     }
-    const action = best.idle ? 'Assigning' : 'Moving';
+    const action = best.idle ? `Assign idle truck ${best.truck.id}` :
+      `Move truck ${best.truck.id} from ${transferText(best.from, best.sourceLoss)}`;
+    let connection = '';
+    if (best.lane.to !== gap.nodeId) {
+      connection = best.lane.to === 'crossroads'
+        ? `This run supplies Crossroads for ${placeName(gap.nodeId)} the day after tomorrow.`
+        : `The direct ${placeName(best.lane.to)} run frees depot ${gap.cargo} for ${placeName(gap.nodeId)}.`;
+    }
     return {
-      lane: best.lane,
-      truckId: best.truck.id,
-      reason: `${cause} ${action} truck ${best.truck.id} here cuts tomorrow’s total shortage by ${best.networkRelief}.`,
+      lane: best.lane, truckId: best.truck.id, connection,
+      reason: `${cause} ${action}. Two-day total shortage falls by ${best.networkRelief}.`,
     };
   }
   const candidates = routes.map(lane => {
@@ -92,7 +101,7 @@ export function shortageCause(state, forecast, gap) {
           let issue = replenishment.get(feeder.id) > 0 ? 'This supply route can bring in more stock.' : 'This route supplies the depot.';
           if (supply.blocked === 'closed') issue = 'This supply road is closed.';
           else if (supply.quantity === supply.stock) issue = 'The supplier has too little stock to load.';
-          return { lane: feeder, rank: depotShort ? 6 : 4, reason: `${sharedStock ? stockReason : `Crossroads lacks ${gap.cargo} at loading.`} ${issue} Incoming loads arrive after dispatch and can help the day after tomorrow.` };
+          return { lane: feeder, rank: depotShort ? 6 : 4, reason: `${sharedStock ? stockReason : `Crossroads lacks ${gap.cargo} at loading.`} ${issue} Incoming loads can supply ${placeName(gap.nodeId)} the day after tomorrow.` };
         }
       }
       return { lane, rank: 3, reason: `There is too little ${gap.cargo} at the loading end to fill the order.` };

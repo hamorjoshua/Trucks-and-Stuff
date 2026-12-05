@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { tendedPosting } from '../docs/design/dispatch/posting.js';
 import { activeLanes, advanceDay, forecastDay, moveTruck, newGame } from '../src/sim.js';
 import { gapKey, nextGap, shortageCause } from '../src/dispatch/alerts.js';
-import { laneChoices } from '../src/dispatch/choices.js';
+import { bodyCapacities, laneChoices } from '../src/dispatch/choices.js';
 
 function foodCause(state) {
   const forecast = forecastDay(state);
@@ -22,7 +22,7 @@ test('day 10 opens the unstaffed Cedar bypass that can fill Lakeside’s four-pa
   assert.equal(forecast.lanes[bypass].stock, 48);
   const cause = shortageCause(state, forecast, gap);
   assert.equal(cause.lane.id, bypass);
-  assert.match(cause.reason, /shortage by 4/);
+  assert.match(cause.reason, /Two-day total shortage falls/);
   assert.ok(!forecastDay(moveTruck(state, cause.truckId, bypass)).shortage.some(g => gapKey(g) === gapKey(gap)));
 });
 
@@ -56,15 +56,19 @@ test('alerts cycle between a tomorrow fix and a feeder for the day after', () =>
   assert.equal(nextGap(forecast, gapKey(second)), first);
 });
 
-test('30-day replay: every alert and docket recommendation strictly reduces total shortages', () => {
-  const total = report => report.shortage.reduce((sum, gap) => sum + gap.quantity, 0);
+test('30-day replay: every alert and docket recommendation strictly reduces two-day shortages', () => {
+  const total = state => {
+    const next = advanceDay(state, { breakdownRoll: () => 1 });
+    const following = advanceDay(next, { breakdownRoll: () => 1, announce: false });
+    return [...next.report.shortage, ...following.report.shortage].reduce((sum, gap) => sum + gap.quantity, 0);
+  };
   let state = newGame();
   let applied = 0;
   for (let day = 1; day <= 30; day++) {
     const baseline = forecastDay(state);
-    const before = total(baseline);
+    const before = total(state);
     const check = (id, lane) => {
-      const after = total(forecastDay(moveTruck(state, id, lane)));
+      const after = total(moveTruck(state, id, lane));
       assert.ok(after < before, `day ${day}, truck ${id} on ${lane}: ${before} → ${after}`);
       return before - after;
     };
@@ -101,4 +105,42 @@ test('day 3 materials alert explains the stock shared between the two towns', ()
   assert.match(cause.reason, /Crossroads won't have enough materials for both towns tomorrow/);
   assert.equal(cause.lane.to, 'crossroads');
   assert.match(cause.reason, /day after tomorrow/);
+});
+
+test('day-7 heatwave weighs the depot feeder and explains a direct run to the other town', () => {
+  let state = newGame();
+  while (state.day < 7) state = advanceDay(state);
+  state = moveTruck(state, 9, 'crossroads-northmarket-food');
+  // Recreate the reported orders and thirteen available depot pallets.
+  state.nodes.northmarket.reputation = 78;
+  state.nodes.lakeside.reputation = 58;
+  state.nodes.crossroads.stock.food = 13;
+  const forecast = forecastDay(state);
+  assert.equal(forecast.weather, 'heatwave');
+  assert.deepEqual(forecast.shortage.filter(g => g.cargo === 'food').map(g => [g.nodeId, g.quantity]),
+    [['lakeside', 11], ['northmarket', 6]]);
+  const gap = forecast.shortage.find(g => g.nodeId === 'northmarket' && g.cargo === 'food');
+  const cause = shortageCause(state, forecast, gap);
+  assert.equal(cause.lane.id, 'cedar-lakeside');
+  assert.notEqual(cause.truckId, 1);
+  assert.match(cause.connection, /direct Lakeside run frees depot food for Northmarket/);
+  assert.match(cause.reason, /Move truck .* from .* → .*loses/);
+  const bodies = bodyCapacities(cause.lane, forecast, state.loadingDock);
+  assert.deepEqual(bodies.map(b => [b.label, b.capacity]), [['Refrigerated', 10], ['Standard', 7], ['Flatbed', 3]]);
+  const { options } = laneChoices(state, forecast, cause.lane);
+  assert.ok(options.find(o => o.truck.id === cause.truckId).relief > options.find(o => o.truck.id === 1).relief);
+});
+
+test('day 12 rejects stripping the Cedar feeder for a one-day improvement', () => {
+  let state = newGame();
+  while (state.day < 12) state = advanceDay(state);
+  const forecast = forecastDay(state);
+  const bypass = activeLanes(state).find(l => l.id === 'cedar-lakeside');
+  const total = report => report.shortage.reduce((sum, gap) => sum + gap.quantity, 0);
+  const moved = moveTruck(state, 1, bypass.id);
+  assert.equal(total(forecast) - total(forecastDay(moved)), 1);
+  const dayAfter = state => advanceDay(advanceDay(state, { breakdownRoll: () => 1 }),
+    { breakdownRoll: () => 1, announce: false }).report;
+  assert.equal(total(dayAfter(moved)) - total(dayAfter(state)), 2);
+  assert.ok(!laneChoices(state, forecast, bypass).options.some(o => o.truck.id === 1));
 });

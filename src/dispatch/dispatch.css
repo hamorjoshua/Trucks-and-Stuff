@@ -572,6 +572,10 @@ img {
   min-height: 32px;
   font: 700 15px var(--label);
 }
+.body-capacity {
+  margin-block: 4px;
+  font: 600 14px/1.2 var(--label);
+}
 .outlook svg {
   width: 15px;
 }
