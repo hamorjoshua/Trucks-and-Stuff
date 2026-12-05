@@ -125,7 +125,7 @@ def gestures(browser, url):
     expect(page.locator(".lane-paper h2")).to_contain_text("Cedar Farms")
     page.get_by_role("button", name="Options", exact=True).tap()
     page.locator('dialog [data-act="allocate"][data-key="9"]').tap()
-    expect(page.locator(".outlook")).to_contain_text("12 food short")
+    expect(page.locator('[data-act="figure"][data-key="Short"]')).to_contain_text("12 plt")
     page.get_by_role("button", name="Fleet", exact=True).tap()
     truck = page.locator('.roster-row[data-key="9"]')
     expect(truck).to_contain_text("Cedar → Lakeside")

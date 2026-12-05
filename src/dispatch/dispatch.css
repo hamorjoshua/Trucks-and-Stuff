@@ -546,6 +546,10 @@ img {
   border-right: 1px solid var(--line);
   min-height: 50px;
 }
+.lane-stats .figure { padding-inline: 5px; }
+.lane-stats .figure:nth-child(2) { flex: 1.4; }
+.capacity-count { font: 600 13px var(--label); white-space: nowrap; }
+.short-flag { background: var(--red); color: var(--ivory); padding-inline: 4px; font-weight: 700; }
 .figure:first-child {
   padding-left: 0;
 }
@@ -565,19 +569,9 @@ img {
 .figure b {
   font: 700 17px var(--type);
 }
-.outlook {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  font: 700 15px var(--label);
-}
 .body-capacity {
   margin-block: 4px;
   font: 600 14px/1.2 var(--label);
-}
-.outlook svg {
-  width: 15px;
 }
 .shortfall,
 .caution {
@@ -1153,9 +1147,6 @@ dialog::backdrop {
 @media (max-height: 700px) {
   .lane-paper {
     padding-bottom: 4px;
-  }
-  .outlook {
-    min-height: 27px;
   }
   .lane-stats .figure {
     min-height: 44px;

@@ -1,4 +1,5 @@
 import { assignmentTrials, placeName, transferText } from './choices.js';
+import { bottleneckText, docketLimit } from './docket.js';
 import { activeLanes } from '../sim.js';
 
 export const gapKey = gap => gap && gap.nodeId + '/' + gap.cargo;
@@ -55,14 +56,9 @@ export function shortageCause(state, forecast, gap) {
   }
   const best = fixes.sort((a, b) => b.networkRelief - a.networkRelief || b.relief - a.relief || a.lost - b.lost || Number(b.idle) - Number(a.idle))[0];
   if (best) {
-    const others = routes.filter(lane => lane !== best.lane).map(run);
-    let cause = 'This route needs more hauling capacity.';
-    if (sharedStock) cause = stockReason;
-    else if (others.some(r => r.blocked === 'closed')) cause = 'The alternate road is closed.';
-    else if (others.some(r => r.blocked === 'crew')) cause = 'The depot loading crew is at capacity.';
-    else if (routes.some(l => l.from === 'crossroads' && run(l).stock <= run(l).quantity && run(l).stock < run(l).remaining)) {
-      cause = `Crossroads lacks ${gap.cargo} at loading.`;
-    }
+    const r = run(best.lane);
+    let cause = bottleneckText(best.lane, r, placeName(best.lane.from));
+    if (sharedStock && best.lane.from === 'crossroads' && docketLimit(best.lane, r) === 'stock') cause += ' ' + stockReason;
     const action = best.idle ? `Assign idle truck ${best.truck.id}` :
       `Move truck ${best.truck.id} from ${transferText(best.from, best.sourceLoss)}`;
     let connection = '';
@@ -101,7 +97,7 @@ export function shortageCause(state, forecast, gap) {
           let issue = replenishment.get(feeder.id) > 0 ? 'This supply route can bring in more stock.' : 'This route supplies the depot.';
           if (supply.blocked === 'closed') issue = 'This supply road is closed.';
           else if (supply.quantity === supply.stock) issue = 'The supplier has too little stock to load.';
-          return { lane: feeder, rank: depotShort ? 6 : 4, reason: `${sharedStock ? stockReason : `Crossroads lacks ${gap.cargo} at loading.`} ${issue} Incoming loads can supply ${placeName(gap.nodeId)} the day after tomorrow.` };
+          return { lane: feeder, rank: depotShort ? 6 : 4, reason: `${issue} Incoming loads can supply ${placeName(gap.nodeId)} the day after tomorrow.` };
         }
       }
       return { lane, rank: 3, reason: `There is too little ${gap.cargo} at the loading end to fill the order.` };

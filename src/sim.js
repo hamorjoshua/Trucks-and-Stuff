@@ -102,7 +102,7 @@ function constructionOrder(state, market) {
 
 const LONG_HAUL_KM = 100;
 
-function iceSpaces(type, lane, weather) {
+export function iceSpaces(type, lane, weather) {
   if (lane.cargo !== 'food' || type === 'refrigerated') return 0;
   if (lane.km >= LONG_HAUL_KM) return 5;
   return weather === 'heatwave' ? 4 : 0;

@@ -115,7 +115,15 @@ try {
   const posting = tendedPosting();
   const live = await game(posting);
   assert.equal(await live.locator('.road-hit[aria-pressed="true"]').getAttribute('data-key'), 'cedar-lakeside');
-  assert.match(await live.locator('.outlook').innerText(), /road is closed/);
+  const figures = live.locator('.lane-stats .figure');
+  assert.deepEqual(await figures.locator('small').allTextContents(), ['Ordered', 'Capacity', 'Due out', 'Short !']);
+  const atLoading = await figures.locator('b').allTextContents();
+  assert.equal(parseInt(atLoading[0]), parseInt(atLoading[2]) + parseInt(atLoading[3]));
+  assert.match(atLoading[1], /plt · 0 trucks/);
+  await action(live, 'figure', 'Short').tap();
+  assert.match(await live.locator('dialog').innerText(), /short of truck space/);
+  assert.doesNotMatch(await live.locator('dialog').innerText(), /road is closed|enough food for both towns/i);
+  await close(live);
   assert.equal(await live.locator('.place.endpoint').count(), 2);
   await action(live, 'figure', 'Due out').click();
   const forecast = await live.locator('dialog .loading-forecast').innerText();
@@ -125,6 +133,10 @@ try {
   await live.setViewportSize({ width: 390, height: 844 });
   await action(live, 'routes').click();
   await live.locator('dialog [data-act="lane"][data-key="crossroads-northmarket-food"]').click();
+  assert.equal(await live.locator('.short-flag').count(), 0);
+  await action(live, 'figure', 'Short').tap();
+  assert.match(await live.locator('dialog').innerText(), /order is covered/i);
+  await close(live);
   assert.match(await live.locator('.allocation').innerText(), /orders are already covered/i);
   assert.equal(await action(live, 'allocate').count(), 0);
   await action(live, 'choices').click();
@@ -222,11 +234,25 @@ try {
   heatwave.nodes.crossroads.stock.food = 13;
   const heatAtlas = await game(heatwave);
   await action(heatAtlas, 'alerts').tap();
-  const explanation = await heatAtlas.locator('.outlook').innerText();
+  await action(heatAtlas, 'figure', 'Short').tap();
+  const explanation = await heatAtlas.locator('dialog').innerText();
   assert.match(explanation, /Northmarket · 6 food short/);
+  assert.doesNotMatch(explanation, /enough food for both towns/);
   assert.match(explanation, /Move truck .* from .*loses/);
   assert.match(explanation, /direct Lakeside run frees depot food for Northmarket/);
   assert.match(await heatAtlas.locator('.body-capacity').innerText(), /Refrigerated 10.*Standard 7/);
+  await close(heatAtlas);
+  await action(heatAtlas, 'routes').click();
+  await heatAtlas.locator('dialog [data-act="lane"][data-key="crossroads-lakeside-food"]').click();
+  await action(heatAtlas, 'figure', 'Short').tap();
+  const stockLimit = await heatAtlas.locator('dialog').innerText();
+  assert.match(stockLimit, /too little food at Crossroads/i);
+  assert.match(stockLimit, /won't have enough food for both towns/);
+  assert.match(stockLimit, /Heatwave: ice takes 4 pallets per standard/);
+  await close(heatAtlas);
+  await action(heatAtlas, 'routes').click();
+  await heatAtlas.locator('dialog [data-act="lane"][data-key="cedar-crossroads"]').click();
+  assert.equal(await heatAtlas.locator('.lane-stats small').first().innerText(), 'DEPOT SPACE');
   await heatAtlas.close();
 
   const noIdle = await game(moveTruck(posting, 9, 'quarry-lakeside'));
@@ -242,10 +268,16 @@ try {
   for (const truck of parked.fleet) parked = moveTruck(parked, truck.id, 'idle');
   const alerts = await game(parked);
   const gaps = forecastDay(parked).shortage;
-  const labels = [await alerts.locator('.outlook').innerText()];
+  async function alertDetail() {
+    await action(alerts, 'figure', 'Short').tap();
+    const label = await alerts.locator('dialog').innerText();
+    await close(alerts);
+    return label;
+  }
+  const labels = [await alertDetail()];
   for (const gap of gaps) {
     await action(alerts, 'alerts').tap();
-    labels.push(await alerts.locator('.outlook').innerText());
+    labels.push(await alertDetail());
   }
   assert.equal(new Set(labels).size, gaps.length);
   assert.equal(labels.at(-1), labels[0]);
