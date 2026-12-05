@@ -114,7 +114,7 @@ try {
 
   const posting = tendedPosting();
   const live = await game(posting);
-  assert.equal(await live.locator('.road-hit[aria-pressed="true"]').getAttribute('data-key'), 'crossroads-lakeside-food');
+  assert.equal(await live.locator('.road-hit[aria-pressed="true"]').getAttribute('data-key'), 'cedar-lakeside');
   assert.match(await live.locator('.outlook').innerText(), /road is closed/);
   assert.equal(await live.locator('.place.endpoint').count(), 2);
   await action(live, 'figure', 'Due out').click();
