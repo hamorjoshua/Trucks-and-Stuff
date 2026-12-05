@@ -1,3 +1,4 @@
+import { advanceDay, forecastDay, newGame } from '../src/sim.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { conditionsNote, docketLimit } from '../src/dispatch/docket.js';
@@ -22,4 +23,27 @@ test('conditions explain the applicable cooling spaces per truck', () => {
   assert.match(conditionsNote(lane, 'heatwave', false), /Heatwave: ice takes 4 pallets per standard/);
   assert.match(conditionsNote({ ...lane, km: 113 }, 'heatwave', false), /Long-haul cooling: ice takes 5/);
   assert.match(conditionsNote(lane, 'rain', false), /2 pallets per truck/);
+});
+
+test('truck segments account for every shipped pallet and every unused space', () => {
+  let state = newGame();
+  let partial = false, empty = false, loaded = false, mixedShortfall = false;
+  for (let day = 1; day <= 15; day++) {
+    for (const run of Object.values(forecastDay(state).lanes)) {
+      let shipped = 0, unused = 0;
+      for (const truck of run.trucks) {
+        assert.ok(truck.loaded >= 0 && truck.loaded <= truck.capacity);
+        shipped += truck.loaded;
+        unused += truck.capacity - truck.loaded;
+        partial ||= truck.loaded > 0 && truck.loaded < truck.capacity;
+        empty ||= truck.loaded === 0 && truck.capacity > 0;
+        loaded ||= truck.loaded > 0 && truck.loaded === truck.capacity;
+      }
+      assert.equal(shipped, run.quantity);
+      assert.equal(shipped + unused, run.truckCapacity);
+      mixedShortfall ||= unused > 0 && run.remaining > shipped;
+    }
+    state = advanceDay(state);
+  }
+  assert.ok(partial && empty && loaded && mixedShortfall);
 });

@@ -531,10 +531,6 @@ img {
 .lane-kind span {
   color: var(--rule);
 }
-.lane-stats {
-  display: flex;
-  border-block: 1px solid var(--rule);
-}
 .figure {
   flex: 1;
   min-width: 48px;
@@ -546,9 +542,6 @@ img {
   border-right: 1px solid var(--line);
   min-height: 50px;
 }
-.lane-stats .figure { padding-inline: 5px; }
-.lane-stats .figure:nth-child(2) { flex: 1.4; }
-.capacity-count { font: 600 13px var(--label); white-space: nowrap; }
 .short-flag { background: var(--red); color: var(--ivory); padding-inline: 4px; font-weight: 700; }
 .figure:first-child {
   padding-left: 0;
@@ -1148,9 +1141,6 @@ dialog::backdrop {
   .lane-paper {
     padding-bottom: 4px;
   }
-  .lane-stats .figure {
-    min-height: 44px;
-  }
   .lane-paper h2 {
     font-size: 26px;
   }
@@ -1553,3 +1543,47 @@ dialog[open] { bottom: max(7px, env(safe-area-inset-bottom)); }
   text-align: center;
 }
 #game-update button { padding-inline: 12px; text-decoration: underline; }
+
+/* Printed loading diagram: the thin order rule ends at the order quantity.
+   Beneath it, each truck occupies its full capacity on the same scale. */
+.load-chart {
+  display: block;
+  width: 100%;
+  padding: 5px 7px 4px;
+  text-align: left;
+  color: var(--ink);
+  background: #e8dfc9;
+  border-block: 3px double #84795f;
+  font: 600 14px var(--label);
+}
+.load-heading, .load-caption { display: flex; align-items: baseline; justify-content: space-between; }
+.load-heading strong { text-transform: uppercase; letter-spacing: .05em; }
+.load-heading b { margin-left: 3px; font: 700 14px var(--type); letter-spacing: 0; text-transform: none; }
+.load-heading:has(.short-flag) > span { color: var(--red); }
+.short-flag { font-style: normal; }
+.order-rule, .load-track { display: flex; width: 100%; }
+.order-rule { height: 5px; margin: 3px 0 2px; }
+.order-rule i { border-top: 2px solid var(--ink); }
+.order-rule i:first-child { border-left: 1px solid var(--ink); }
+.order-rule .order-missing { border-top: 2px dashed var(--red); color: var(--red); }
+.order-rule i:last-child { border-right: 1px solid currentColor; }
+.load-track { height: 25px; background: #ddd4bf; }
+.load-truck, .load-gap { position: relative; min-width: 0; height: 100%; }
+.load-truck, .unused-key i {
+  background: repeating-linear-gradient(135deg,#c0bba8 0 1px,#e6e0ce 1px 4px);
+}
+.load-truck { container-type: inline-size; overflow: hidden; border-right: 1px solid #e9d8ad; }
+.load-ink { display: block; height: 100%; background: #254a50; }
+.load-label {
+  position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content;
+  display: flex; gap: 3px; align-items: center; padding: 0 3px; background: #254a50;
+  color: #fff1cf; font: 700 13px var(--type); --mark-cut: #254a50;
+}
+.load-truck.empty .load-label { background: #e6e0ce; color: #35484b; --mark-cut: #e6e0ce; }
+.load-label .field-mark { width: 20px; height: 18px; }
+@container (max-width: 39px) { .load-label .field-mark { display: none; } }
+@container (max-width: 17px) { .load-label { display: none; } }
+.load-gap { background: repeating-linear-gradient(135deg,#c7977b 0 1px,#edcfb8 1px 6px); border-block: 1px dashed #a16149; }
+.load-caption { font-size: 13px; margin-top: 2px; }
+.load-caption i { display: inline-block; width: 10px; height: 8px; margin-right: 4px; background-color: #254a50; }
+.load-caption .unused-key i { border: 1px solid #938c77; }

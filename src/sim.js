@@ -446,8 +446,10 @@ function dispatch(state, order, disruptions, breakdownRoll) {
     if (from === 'crossroads') loadingRoom -= quantity;
     let left = quantity, dockExtra = 0;
     const drivers = [];
+    const manifest = [];
     for (const { truck, payload } of loads) {
       const cargoLoaded = Math.min(left, payload);
+      manifest.push({ id: truck.id, type: truck.type, capacity: payload, loaded: cargoLoaded });
       if (!cargoLoaded) continue;
       drivers.push(truck.id);
       left -= cargoLoaded;
@@ -462,7 +464,7 @@ function dispatch(state, order, disruptions, breakdownRoll) {
     state.report.lanes[id] = { assigned, dispatched, truckCapacity, capacity, quantity, fuel, blocked, inShop, stock, remaining, drivers,
       longHaulIce: cargo === 'food' && km >= LONG_HAUL_KM,
       coolingLoss: working[id].reduce((sum, t) => sum + iceSpaces(t.type, lane, state.weather), 0),
-      trucks: working[id].map(t => ({ id: t.id, type: t.type })) };
+      trucks: manifest };
     state.report.dockExtraPallets += dockExtra;
     if (beam) {
       const reason = blocked === 'flatbed' && state.report.shop.some(t => t.type === 'flatbed' && t.home === id)
