@@ -39,8 +39,12 @@ const bends = {
 function path(lane) {
   return 'M' + points[lane.from].join(' ') + ' ' + bends[lane.id];
 }
-function shortageLane(state, forecast) {
-  const gap = forecast.shortage[0];
+function nextGap(forecast, selected) {
+  const index = forecast.shortage.findIndex(gap => gap.nodeId === selected?.to && gap.cargo === selected?.cargo);
+  return forecast.shortage[index + 1] ?? forecast.shortage[0];
+}
+function shortageLane(state, forecast, selected) {
+  const gap = nextGap(forecast, activeLanes(state).find(l => l.id === selected));
   if (!gap) return null;
   const routes = activeLanes(state).filter((l) => l.to === gap.nodeId && l.cargo === gap.cargo);
   return routes.find((l) => forecast.lanes[l.id].blocked !== 'closed') ?? routes[0];
@@ -82,8 +86,9 @@ function atlas(state, forecast, selected) {
     })
     .join('');
   const gaps = forecast.shortage;
+  const next = nextGap(forecast, chosen);
   return `<div class="atlas"><div class="survey"><svg class="roads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Freight routes"><g>${roads}</g>${trucks}${keys}</svg>${nodes}
-      ${gaps.length ? shortageAlert(gaps.length, allNodes.find((n) => n.id === gaps[0].nodeId).name) : ''}
+      ${gaps.length ? shortageAlert(gaps.length, allNodes.find((n) => n.id === next.nodeId).name + ' · ' + next.cargo) : ''}
     </div><div class="map-key"><span><i></i> Hauling</span><span><i></i> Standby</span><span class="closed-key"><i></i> Closed</span><span>${icon(CONDITIONS[forecast.weather].icon)} ${CONDITIONS[forecast.weather].name}</span></div></div>`;
 }
 export { atlas, marker, shortageAlert, shortageLane };

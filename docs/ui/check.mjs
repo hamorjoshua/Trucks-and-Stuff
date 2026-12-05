@@ -135,7 +135,11 @@ try {
   assert.equal(await action(live, 'allocate').count(), 0);
   await action(live, 'routes').click();
   await live.locator('dialog [data-act="lane"][data-key="cedar-lakeside"]').click();
-  assert.match(await live.locator('.allocation').innerText(), /\+3 pallets/);
+  assert.match(await live.locator('.allocation').innerText(), /\+7 pallets/);
+  assert.equal(await action(live, 'allocate', 1).count(), 1);
+  await action(live, 'choices').tap();
+  assert.deepEqual(await live.locator('dialog [data-act="allocate"] b').allTextContents(),
+    ['+7 pallets', '+7 pallets', '+3 pallets']);
   await action(live, 'allocate', 9).tap();
   assert.equal(truckLane(await saved(live), 9), 'cedar-lakeside');
   await action(live, 'tab', 'fleet').tap();
@@ -201,9 +205,27 @@ try {
   await action(reserve, 'routes').click();
   await reserve.locator(`dialog [data-act="lane"][data-key="${pickup}"]`).click();
   assert.match(await reserve.locator('.allocation').innerText(), /\+12 pallets/);
-  await action(reserve, 'allocate', 8).tap();
+  assert.equal(await action(reserve, 'allocate', 7).count(), 1);
+  const origin = truckLane(service, 7);
+  await action(reserve, 'allocate', 7).tap();
+  assert.equal(truckLane(await saved(reserve), 7), pickup);
+  assert.equal(forecastDay(await saved(reserve)).lanes[origin].quantity, forecastDay(service).lanes[origin].quantity);
   assert.equal(forecastDay(await saved(reserve)).lanes[pickup].quantity, baseline + 12);
   await reserve.close();
+
+  let parked = posting;
+  for (const truck of parked.fleet) parked = moveTruck(parked, truck.id, 'idle');
+  const alerts = await game(parked);
+  const gaps = forecastDay(parked).shortage;
+  const selected = () => alerts.locator('.road-hit[aria-pressed="true"]').getAttribute('data-key');
+  const lanes = [await selected()];
+  for (const gap of gaps) {
+    await action(alerts, 'alerts').tap();
+    lanes.push(await selected());
+  }
+  assert.equal(new Set(lanes).size, gaps.length);
+  assert.equal(lanes.at(-1), lanes[0]);
+  await alerts.close();
 
   const growth = advanceDay(posting);
   growth.growth.offers.westbank = growth.day;

@@ -30,6 +30,7 @@ import {
 } from '../sim.js';
 import { overhaulTruck, wearKm, OVERHAUL_COST } from '../upkeep.js';
 import { icon } from '../icons.js';
+import { laneChoices } from './choices.js';
 import { mark } from './marks.js';
 import { toggleTrial } from '../rival.js';
 import { SITES, growthProgress } from '../growth.js';
@@ -99,33 +100,28 @@ function loadingForecast(lane, run) {
     <dl>${line('Stock at loading', number(run.stock) + unit)}${line(demand + ' at loading', number(run.remaining) + unit)}
     ${line('Trucks hauling', number(run.dispatched))}${line('Fuel for this lane', money(run.fuel))}</dl></section>`;
 }
+function truckOrigin(from) {
+  const source = laneById(from);
+  return source ? short[source.from] + ' → ' + short[source.to] : 'Idle';
+}
+function addedLoad(lane, gain) {
+  return '+' + gain + ' ' + (lane.cargo === 'beams' ? 'beam' : 'pallet') + (gain === 1 ? '' : 's');
+}
 function allocation(lane, run) {
-  const idle = roster(state, 'idle');
-  const available = idle.filter((truck) => !truck.shopDays);
-  const candidates = available.filter((truck) => truckPayload(truck.type, lane, forecast.weather, state.loadingDock) > 0);
-  const unit = lane.cargo === 'beams' ? 'beam' : 'pallet';
-  let crewLimited = false;
-  if (run.blocked !== 'closed') {
-    for (const truck of candidates) {
-      const next = forecastDay(moveTruck(state, truck.id, lane.id)).lanes[lane.id];
-      const gain = next.quantity - run.quantity;
-      if (gain > 0)
-        return `${mark(truck.type)}<div><b>No. ${no(truck.id)} · ${TRUCK_TYPES[truck.type].label}</b><small>Idle · +${gain} ${unit}${gain === 1 ? '' : 's'}</small></div>${ctl('allocate', 'Assign', 'plus', truck.id, 'solid')}`;
-      if (next.blocked === 'crew') crewLimited = true;
-    }
+  const { options, compatible, crewLimited, donorNeeded } = laneChoices(state, forecast, lane);
+  if (options.length) {
+    const { truck, from, gain } = options[0];
+    return `<div><b>No. ${no(truck.id)} · ${TRUCK_TYPES[truck.type].label}</b><small>${truckOrigin(from)} · ${addedLoad(lane, gain)}</small></div>${ctl('choices', 'Options', 'clipboard-list', lane.id)}${ctl('allocate', 'Assign', 'plus', truck.id, 'solid')}`;
   }
-
   let reason;
   if (run.blocked === 'closed') reason = 'The road is closed tomorrow.';
-  else if (!idle.length) reason = 'Every truck already has a lane.';
-  else if (!available.length) reason = 'The idle reserve is in the workshop.';
-  else if (!candidates.length) reason = 'This load needs an available flatbed.';
   else if (run.remaining <= run.quantity) {
     if (lane.to === 'crossroads') reason = 'All depot space for this cargo is booked.';
     else reason = run.remaining ? 'Tomorrow’s orders are already covered.' : 'No orders for this cargo tomorrow.';
   } else if (run.stock <= run.quantity) {
     reason = run.stock ? 'All available stock is booked to ship.' : 'No stock available to load tomorrow.';
   } else if (crewLimited) reason = 'The depot loading crew is at capacity.';
+  else if (donorNeeded) reason = 'Other lanes need their trucks tomorrow.';
   else reason = 'Tomorrow’s service roster uses the spare capacity.';
   return `<div><b>No extra freight tomorrow</b><small>${reason}</small></div>${ctl('lane-pick', 'Set roster', 'truck', lane.id)}`;
 }
@@ -458,6 +454,13 @@ function panelContent(kind, key) {
         pick('move', 'idle', 'Idle reserve', at === 'idle' ? 'Assigned' : 'Park', at === 'idle'),
     ];
   }
+  if (kind === 'choices') {
+    const lane = currentLane();
+    const { options } = laneChoices(state, forecast, lane);
+    return ['Truck options', options.map(({ truck, from, gain }) =>
+      pick('allocate', truck.id, `No. ${no(truck.id)} · ${TRUCK_TYPES[truck.type].label}<small>${truckOrigin(from)}</small>`, addedLoad(lane, gain))
+    ).join('') + pick('lane-pick', lane.id, 'Full roster', 'Open')];
+  }
   if (kind === 'donor' || kind === 'lane-pick')
     return [
       kind === 'donor' ? 'Nominate vehicle' : 'Assign vehicle',
@@ -620,6 +623,7 @@ function take(a, k) {
       'town',
       'truck',
       'lane-pick',
+      'choices',
       'workshop',
       'buy',
       'rules',
@@ -694,7 +698,7 @@ function take(a, k) {
       render();
       break;
     case 'alerts': {
-      const lane = shortageLane(state, forecast);
+      const lane = shortageLane(state, forecast, laneId);
       if (!lane) break;
       laneId = lane.id;
       visit('map');
