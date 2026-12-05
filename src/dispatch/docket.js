@@ -19,6 +19,18 @@ export function bottleneckText(lane, run, sourceName) {
   }
 }
 
+// A word or two on why this truck carries more or less than its body's usual
+// load on this lane today.
+export function loadNote(type, lane, weather, dock) {
+  if (lane.cargo === 'beams') return '';
+  const parts = [];
+  const ice = iceSpaces(type, lane, weather);
+  if (ice) parts.push(`ice −${ice}${iceSpaces(type, lane, 'clear') ? ' on the long run' : ' in the heat'}`);
+  if (weather === 'rain') parts.push('rain −2');
+  if (dock && lane.from === 'crossroads') parts.push('dock +2');
+  return parts.join(', ');
+}
+
 export function conditionsNote(lane, weather, dock) {
   const parts = [];
   const ice = iceSpaces('standard', lane, weather);
