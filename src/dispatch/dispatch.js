@@ -30,6 +30,7 @@ import {
 } from '../sim.js';
 import { overhaulTruck, wearKm, OVERHAUL_COST } from '../upkeep.js';
 import { icon } from '../icons.js';
+import { gapKey, nextGap, shortageCause } from './alerts.js';
 import { laneChoices } from './choices.js';
 import { mark } from './marks.js';
 import { toggleTrial } from '../rival.js';
@@ -44,7 +45,7 @@ import {
   laneResult,
 } from './reports.js';
 import fleetPoster from '../art/print/fleet-poster.webp';
-import { atlas, marker, shortageAlert, shortageLane } from './map.js';
+import { atlas, marker, shortageAlert } from './map.js';
 import { mail, correspondence, line } from './mail.js';
 import {
   number,
@@ -65,6 +66,7 @@ import {
 } from './paper.js';
 
 let state, forecast, current, laneId, donorId, session;
+let alertKey;
 let activeLetter, awayReport, details;
 let firstDispatch = false;
 let letterPolicy = {};
@@ -108,13 +110,15 @@ function addedLoad(lane, gain) {
   return '+' + gain + ' ' + (lane.cargo === 'beams' ? 'beam' : 'pallet') + (gain === 1 ? '' : 's');
 }
 function allocation(lane, run) {
-  const { options, compatible, crewLimited, donorNeeded } = laneChoices(state, forecast, lane);
-  if (options.length) {
-    const { truck, from, gain } = options[0];
+  const { options, crewLimited, donorNeeded } = laneChoices(state, forecast, lane);
+  const idle = options.find(option => option.from === 'idle');
+  if (idle) {
+    const { truck, from, gain } = idle;
     return `<div><b>No. ${no(truck.id)} · ${TRUCK_TYPES[truck.type].label}</b><small>${truckOrigin(from)} · ${addedLoad(lane, gain)}</small></div>${ctl('choices', 'Options', 'clipboard-list', lane.id)}${ctl('allocate', 'Assign', 'plus', truck.id, 'solid')}`;
   }
   let reason;
-  if (run.blocked === 'closed') reason = 'The road is closed tomorrow.';
+  if (options.length) reason = 'Other routes can spare a truck.';
+  else if (run.blocked === 'closed') reason = 'The road is closed tomorrow.';
   else if (run.remaining <= run.quantity) {
     if (lane.to === 'crossroads') reason = 'All depot space for this cargo is booked.';
     else reason = run.remaining ? 'Tomorrow’s orders are already covered.' : 'No orders for this cargo tomorrow.';
@@ -123,9 +127,9 @@ function allocation(lane, run) {
   } else if (crewLimited) reason = 'The depot loading crew is at capacity.';
   else if (donorNeeded) reason = 'Other lanes need their trucks tomorrow.';
   else reason = 'Tomorrow’s service roster uses the spare capacity.';
-  return `<div><b>No extra freight tomorrow</b><small>${reason}</small></div>${ctl('lane-pick', 'Set roster', 'truck', lane.id)}`;
+  return `<div><b>No idle trucks can help</b><small>${reason}</small></div>${ctl('choices', 'Options', 'clipboard-list', lane.id)}`;
 }
-function laneSheet(l) {
+function laneSheet(l, alert) {
   const run = forecast.lanes[l.id];
   const shortage = forecast.shortage.find((s) => s.nodeId === l.to && s.cargo === l.cargo);
   const list = roster(state, l.id);
@@ -136,6 +140,7 @@ function laneSheet(l) {
   if (closed)
     outlook =
       'Road closed' + (shortage ? ' · ' + shortage.quantity + ' ' + l.cargo + ' short tomorrow' : ' tomorrow');
+  if (alert) outlook = `${short[alert.gap.nodeId]} · ${alert.gap.quantity} ${alert.gap.cargo} short tomorrow. ${alert.reason}`;
   return `<article class="lane-paper paper">
     <div class="docket-top"><span>${icon('route')} Lane docket</span>${button('dispatch-order', state.priority === l.id ? 'First dispatch' : 'Priority', l.id, 'priority-link')}${closeButton('fold')}</div>
     <h2 tabindex="-1">${short[l.from] === 'Cedar' ? 'Cedar Farms' : short[l.from]} <i>→</i> ${short[l.to]}</h2>
@@ -147,12 +152,16 @@ function laneSheet(l) {
     ]
       .map(([k, v]) => button('figure', `<small>${k}</small><b>${v}</b>`, k, 'figure'))
       .join('')}</div>
-    <div class="outlook ${shortage || closed ? 'shortfall' : ''}">${icon(shortage || closed ? 'circle-alert' : 'check')}${outlook}</div>
+    <div class="outlook ${alert || shortage || closed ? 'shortfall' : ''}">${icon(alert || shortage || closed ? 'circle-alert' : 'check')}${outlook}</div>
     <div class="allocation">${allocation(l, run)}</div>
     ${loadingForecast(l, run)}
   </article>`;
 }
 function mapScreen() {
+  const gap = forecast.shortage.find(g => gapKey(g) === alertKey);
+  const cause = gap && shortageCause(state, forecast, gap);
+  if (cause) laneId = cause.lane.id;
+  else alertKey = null;
   const notices = networkNotices(state);
   const noticeLink = notices.length
     ? button(
@@ -163,7 +172,7 @@ function mapScreen() {
         `aria-label="Road notices, ${notices.length}"`,
       )
     : '';
-  return `<main class="map-page ${laneId ? 'withdrawn' : ''}"><div class="atlas-title"><h1>Freight atlas</h1><div class="atlas-tools">${noticeLink}${button('routes', 'Routes ' + icon('clipboard-list'), '', 'frame-button')}</div></div>${atlas(state, forecast, laneId)}${laneId ? laneSheet(currentLane()) : ''}</main>`;
+  return `<main class="map-page ${laneId ? 'withdrawn' : ''}"><div class="atlas-title"><h1>Freight atlas</h1><div class="atlas-tools">${noticeLink}${button('routes', 'Routes ' + icon('clipboard-list'), '', 'frame-button')}</div></div>${atlas(state, forecast, laneId, nextGap(forecast, alertKey), Boolean(cause))}${laneId ? laneSheet(currentLane(), cause && { gap, reason: cause.reason }) : ''}</main>`;
 }
 function fleetScreen() {
   const idle = roster(state, 'idle').length;
@@ -457,9 +466,16 @@ function panelContent(kind, key) {
   if (kind === 'choices') {
     const lane = currentLane();
     const { options } = laneChoices(state, forecast, lane);
-    return ['Truck options', options.map(({ truck, from, gain }) =>
-      pick('allocate', truck.id, `No. ${no(truck.id)} · ${TRUCK_TYPES[truck.type].label}<small>${truckOrigin(from)}</small>`, addedLoad(lane, gain))
-    ).join('') + pick('lane-pick', lane.id, 'Full roster', 'Open')];
+    const rows = options.map(({ truck, from, gain, kept }) => {
+      const source = laneById(from);
+      const origin = source
+        ? `Move from ${truckOrigin(from)} · keeps shipping ${kept} ${source.cargo === 'beams' ? 'beams' : 'pallets'}`
+        : 'Idle reserve';
+      return pick(source ? 'transfer' : 'allocate', truck.id,
+        `No. ${no(truck.id)} · ${TRUCK_TYPES[truck.type].label}<small>${origin}</small>`,
+        (source ? 'Move ' : 'Assign ') + addedLoad(lane, gain));
+    });
+    return ['Truck options', (rows.join('') || '<p>No truck can add freight tomorrow.</p>') + pick('lane-pick', lane.id, 'Full roster', 'Open')];
   }
   if (kind === 'donor' || kind === 'lane-pick')
     return [
@@ -468,6 +484,12 @@ function panelContent(kind, key) {
         .map((t) => {
           const at = laneById(truckLane(state, t.id)),
             l = kind === 'lane-pick' ? currentLane() : null;
+          if (l && at && at !== l) {
+            const after = forecastDay(moveTruck(state, t.id, l.id)).lanes;
+            return pick('transfer', t.id,
+              `No. ${no(t.id)} · ${TRUCK_TYPES[t.type].label}<small>Move from ${truckOrigin(at.id)} · keeps shipping ${after[at.id].quantity} ${at.cargo === 'beams' ? 'beams' : 'pallets'}</small>`,
+              'Move', !truckPayload(t.type, l, forecast.weather, state.loadingDock));
+          }
           return pick(
             kind === 'donor' ? 'nominate' : 'allocate',
             t.id,
@@ -656,6 +678,7 @@ function take(a, k) {
     case 'open-site': {
       const opened = openSite(state, k, donorId, firstDispatch);
       if (opened === state) break;
+      alertKey = null;
       laneId = SITES[k].lane.id;
       update(opened);
       visit('map');
@@ -693,19 +716,19 @@ function take(a, k) {
       visit('ledger');
       break;
     case 'fold':
+      alertKey = null;
       laneId = null;
       visit('map');
       render();
       break;
     case 'alerts': {
-      const lane = shortageLane(state, forecast, laneId);
-      if (!lane) break;
-      laneId = lane.id;
+      alertKey = gapKey(nextGap(forecast, alertKey));
       visit('map');
       render();
       break;
     }
     case 'lane':
+      alertKey = null;
       laneId = k;
       visit('map');
       render();
@@ -726,6 +749,7 @@ function take(a, k) {
       donorId = Number(k);
       render();
       break;
+    case 'transfer':
     case 'allocate':
       if (current === 'controls') {
         laneId = 'cedar-lakeside';
@@ -868,7 +892,8 @@ export function startDispatch(initial, options = {}) {
   sound = state.dispatchSound ?? true;
   forecast = forecastDay(state);
   current = allowedView(location.hash.slice(1)) ? location.hash.slice(1) : 'map';
-  laneId = shortageLane(state, forecast)?.id ?? activeLanes(state)[0].id;
+  alertKey = gapKey(forecast.shortage[0]);
+  laneId = activeLanes(state)[0].id;
   donorId = roster(state, 'idle')[0]?.id ?? state.fleet[0].id;
   awayReport = options.away;
   last = Date.now();
