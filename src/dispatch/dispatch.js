@@ -33,6 +33,7 @@ import { icon } from '../icons.js';
 import { depotSupply, gapKey, nextGap, shortageCause } from './alerts.js';
 import { laneChoices, bodyCapacities, transferText, moveOutlook } from './choices.js';
 import { docketLimit, bottleneckText, conditionsNote } from './docket.js';
+import { loadBar } from './load-bar.js';
 import { mark } from './marks.js';
 import { toggleTrial } from '../rival.js';
 import { SITES, growthProgress } from '../growth.js';
@@ -101,7 +102,7 @@ function loadingForecast(lane, run) {
   const demand = lane.to === 'crossroads' ? 'Depot space' : 'Unfilled order';
   return `<section class="loading-forecast"><h3>Loading forecast <small>Day ${forecast.day}</small></h3>
     <dl>${line('Stock at loading', number(run.stock) + unit)}${line(demand + ' at loading', number(run.remaining) + unit)}
-    ${line('Trucks hauling', number(run.dispatched))}${line('Fuel for this lane', money(run.fuel))}</dl></section>`;
+    ${line('Fuel for this lane', money(run.fuel))}</dl></section>`;
 }
 function addedLoad(lane, gain) {
   return '+' + gain + ' ' + (lane.cargo === 'beams' ? 'beam' : 'pallet') + (gain === 1 ? '' : 's');
@@ -128,27 +129,11 @@ function allocation(lane, run) {
 }
 function laneSheet(l) {
   const run = forecast.lanes[l.id];
-  const unit = l.cargo === 'beams' ? 'bm' : 'plt';
-  const shortfall = run.remaining - run.quantity;
-  const count = run.trucks.length;
-  const bodies = bodyCapacities(l, forecast, state.loadingDock);
-  const bodyNote = bodies.length && (bodies.length === 1 || bodies[0].capacity !== bodies.at(-1).capacity)
-    ? `<div class="body-capacity">Capacity per truck · ${bodies.map(b => b.label + ' ' + b.capacity).join(' / ')} ${l.cargo === 'beams' ? 'beams' : 'pallets'}</div>` : '';
   return `<article class="lane-paper paper">
     <div class="docket-top"><span>${icon('route')} Lane docket</span>${button('dispatch-order', state.priority === l.id ? 'First dispatch' : 'Priority', l.id, 'priority-link')}${closeButton('fold')}</div>
     <h2 tabindex="-1">${short[l.from] === 'Cedar' ? 'Cedar Farms' : short[l.from]} <i>→</i> ${short[l.to]}</h2>
     <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
-    <div class="lane-stats">${[
-      [l.to === 'crossroads' ? 'Depot space' : 'Ordered', run.remaining],
-      ['Capacity', run.truckCapacity],
-      ['Due out', run.quantity],
-      ['Short', shortfall],
-    ].map(([label, value]) => {
-      const flag = label === 'Short' && shortfall > 0 ? '<span class="short-flag" aria-hidden="true">!</span>' : '';
-      const trucks = label === 'Capacity' ? `<span class="capacity-count"> · ${count} ${count === 1 ? 'truck' : 'trucks'}</span>` : '';
-      return button('figure', `<small>${label}${flag ? ' ' + flag : ''}</small><b>${value} ${unit}${trucks}</b>`, label, 'figure');
-    }).join('')}</div>
-    ${bodyNote}
+    ${loadBar(l, run)}
     <div class="allocation">${allocation(l, run)}</div>
     ${loadingForecast(l, run)}
   </article>`;
@@ -581,8 +566,16 @@ function panelContent(kind, key) {
     const connection = selected && !cause.connection && l.to === 'crossroads'
       ? `Inbound loads supply ${short[gap.nodeId]} the day after tomorrow.` : cause?.connection;
     const context = selected ? `<p>${short[gap.nodeId]} · ${gap.quantity} ${gap.cargo} short tomorrow. ${connection || ''}</p>` : '';
-    return ['Lane shortfall', `<p><b>${names[l.from]} → ${names[l.to]}</b></p><p>${limitText}</p>
-      <p>${conditionsNote(l, forecast.weather, state.loadingDock)}</p>${context}<p>${advice}</p>` + loadingForecast(l, run)];
+    const unit = l.cargo === 'beams' ? 'bm' : 'plt';
+    const exact = [
+      [l.to === 'crossroads' ? 'Depot space' : 'Ordered', run.remaining],
+      ['Capacity', run.truckCapacity], ['Due out', run.quantity], ['Short', run.remaining - run.quantity],
+    ].map(([label, value]) => line(label, value + ' ' + unit)).join('');
+    const manifest = run.trucks.map(t => line(`No. ${no(t.id)} · ${TRUCK_TYPES[t.type].label}`, `${t.loaded} / ${t.capacity} ${unit}`)).join('');
+    const bodies = bodyCapacities(l, forecast, state.loadingDock);
+    const bodyNote = `<p class="body-capacity">Capacity per truck · ${bodies.map(b => b.label + ' ' + b.capacity).join(' / ')} ${unit}</p>`;
+    return ['Lane shortfall', `<p><b>${names[l.from]} → ${names[l.to]}</b></p><dl class="terms">${exact}</dl><p>${limitText}</p>
+      <p>${conditionsNote(l, forecast.weather, state.loadingDock)}</p>${bodyNote}${context}<p>${advice}</p>${manifest ? `<h3>Truck loads</h3><dl class="terms">${manifest}</dl>` : ''}` + loadingForecast(l, run) + pick('figure', 'Assigned', 'Assigned vehicles', 'Roster')];
   }
   if (key === 'Assigned') {
     const trucks = roster(state, l.id);

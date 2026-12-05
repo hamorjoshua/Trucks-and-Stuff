@@ -109,6 +109,11 @@ def photograph(browser, url):
             page.screenshot(path=OUT / f"{scene}@{scale}x.png", full_page=True)
             print(scene, scale, page.evaluate("document.documentElement.scrollHeight"),
                   f"minimum tested contrast {contrast(page):.2f}:1", flush=True)
+            if scene == "map" and scale == 1:
+                page.locator('[data-act="allocate"]').first.tap()
+                page.locator('[data-act="choices"]').tap()
+                page.locator('dialog [data-act="transfer"]').first.tap()
+                page.screenshot(path=OUT / 'lane-load.png')
             page.close()
 
 
@@ -125,7 +130,7 @@ def gestures(browser, url):
     expect(page.locator(".lane-paper h2")).to_contain_text("Cedar Farms")
     page.get_by_role("button", name="Options", exact=True).tap()
     page.locator('dialog [data-act="allocate"][data-key="9"]').tap()
-    expect(page.locator('[data-act="figure"][data-key="Short"]')).to_contain_text("12 plt")
+    expect(page.locator('[data-act="figure"][data-key="Short"]')).to_contain_text("12 short")
     page.get_by_role("button", name="Fleet", exact=True).tap()
     truck = page.locator('.roster-row[data-key="9"]')
     expect(truck).to_contain_text("Cedar → Lakeside")
