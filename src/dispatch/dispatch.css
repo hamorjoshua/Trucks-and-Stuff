@@ -1544,6 +1544,31 @@ dialog[open] { bottom: max(7px, env(safe-area-inset-bottom)); }
 }
 #game-update button { padding-inline: 12px; text-decoration: underline; }
 
+/* The installed window owns the two safe areas. Each page scrolls inside the middle grid row. */
+@media (display-mode: standalone) {
+  html {height:100%;overflow:hidden}
+  body {position:fixed;inset:0;height:auto;padding:0;overflow:hidden}
+  #dispatch {overflow:hidden}
+  .machine {
+    width:100%;border:0;overflow:hidden;
+    grid-template-columns:max(env(safe-area-inset-left), (100% - 1060px)/2) minmax(0,1fr) max(env(safe-area-inset-right), (100% - 1060px)/2);
+  }
+  .console,.tabs {grid-column:1 / -1}
+  .machine > main {grid-column:2;min-height:0}
+  .console {
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    background:var(--enamel);
+  }
+  .tabs {
+    padding-inline:max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right));
+    padding-bottom:calc(3px + env(safe-area-inset-bottom));
+  }
+  #game-update:not([hidden]) {border-top:env(safe-area-inset-top) solid var(--enamel)}
+  body:has(#game-update:not([hidden])) .console {padding-top:0}
+  dialog::backdrop {inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  dialog {max-height:min(76dvh,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 14px))}
+}
+
 /* Printed loading diagram: the thin order rule ends at the order quantity.
    Beneath it, each truck occupies its full capacity on the same scale. */
 .load-chart {

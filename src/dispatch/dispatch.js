@@ -538,12 +538,18 @@ function panelContent(kind, key) {
   if (kind === 'rules')
     return [
       'Dispatch rules',
-      Object.values(rules)
+      (session.restart ? ctl('new-game', 'Start a new game', 'plus', '') : '') + Object.values(rules)
         .map(
           (rule) =>
             `<details><summary>${rule.title}</summary>${rule.paragraphs.map((p) => '<p>' + p + '</p>').join('')}</details>`,
         )
         .join(''),
+    ];
+  if (kind === 'new-game')
+    return [
+      'Start a new game?',
+      '<p>This replaces your saved trucking company on this device, including its fleet, contracts and ledger. This cannot be undone.</p>' +
+        button('rules', 'Cancel', '', 'control') + button('replace-game', 'Replace save and start', '', 'control solid'),
     ];
   if (kind === 'short-note') return ['Route distance', '<p>Cedar Farms to Lakeside is 113 km each way.</p>'];
   const l = currentLane(),
@@ -638,6 +644,19 @@ function noise(frequency = 1100, volume = 0.55) {
 function take(a, k) {
   const pending = details;
   const opener = document.activeElement;
+  if (a === 'new-game' && session.restart) {
+    openPanel('new-game');
+    dialog.querySelector('[data-act="rules"]').focus();
+    return;
+  }
+  if (a === 'replace-game' && pending?.kind === 'new-game') {
+    try {
+      session.restart(sound);
+    } catch {
+      dialog.querySelector('.panel-body p').textContent = 'The new game could not be saved. Your current game is still open.';
+    }
+    return;
+  }
   if (a === 'policy' && k !== 'letter') policyDraft = {};
   if (a === 'close') {
     close();
