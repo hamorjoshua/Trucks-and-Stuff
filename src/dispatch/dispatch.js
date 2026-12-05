@@ -32,7 +32,7 @@ import { overhaulTruck, wearKm, OVERHAUL_COST } from '../upkeep.js';
 import { icon } from '../icons.js';
 import { depotSupply, gapKey, nextGap, shortageCause } from './alerts.js';
 import { laneChoices, bodyCapacities, transferText, moveOutlook } from './choices.js';
-import { docketLimit, bottleneckText, conditionsNote } from './docket.js';
+import { docketLimit, bottleneckText, conditionsNote, loadNote } from './docket.js';
 import { loadBar } from './load-bar.js';
 import { mark } from './marks.js';
 import { toggleTrial } from '../rival.js';
@@ -241,6 +241,21 @@ function visit(to) {
 function pick(action, key, label, value, disabled = false) {
   return button(action, `<span>${label}</span><b>${value}</b>`, key, 'pick', disabled ? 'disabled' : '');
 }
+const bodyTraits = {
+  standard: 'The all-rounder. Loses space to ice on long or hot food runs.',
+  refrigerated: 'Keeps its full food load on long and hot runs. Carries less of everything else.',
+  flatbed: 'Open deck: best for materials and the only body that carries beams. Poor for fresh food.',
+};
+const loadUnit = (cargo, n) => cargo === 'beams' ? (n === 1 ? 'beam' : 'beams') : 'plt';
+// What a body carries of each cargo on a short run in clear weather.
+function specSheet(type) {
+  const body = TRUCK_TYPES[type];
+  const cell = (cargo) => `<div class="spec${body[cargo] ? '' : ' none'}">${icon(cargoIcon[cargo])}<b>${body[cargo] ? body[cargo] + ' ' + loadUnit(cargo, body[cargo]) : '—'}</b><small>${cargoName[cargo]}</small></div>`;
+  return `<div class="spec-sheet">${cell('food')}${cell('materials')}${cell('beams')}</div><p class="spec-trait">${bodyTraits[type]}</p>`;
+}
+const specLine = (type) => ['food', 'materials', 'beams']
+  .filter((cargo) => TRUCK_TYPES[type][cargo])
+  .map((cargo) => `${cargoName[cargo]} ${TRUCK_TYPES[type][cargo]}`).join(' · ');
 function nearestRoad(svg, x, y) {
   let best,
     min = Infinity;
@@ -422,16 +437,18 @@ function panelContent(kind, key) {
     );
     return [
       'Assign No. ' + no(truck.id),
-      `<div class="truck-profile">${truckArt(truck.type)}<div><strong>${TRUCK_TYPES[truck.type].label}</strong><small>${number(truck.odometer ?? wearKm(truck))} km · ${wear(truck)}</small></div></div><p class="picker-note">Assignment · capacity per run</p>` +
+      `<div class="truck-profile">${truckArt(truck.type)}<div><strong>${TRUCK_TYPES[truck.type].label}</strong><small>${number(truck.odometer ?? wearKm(truck))} km · ${wear(truck)}</small></div></div>${specSheet(truck.type)}<p class="picker-note">Routes · this truck's load per run</p>` +
         lanes
           .map((l) => {
             const plan = forecastDay(moveTruck(state, truck.id, l.id));
             const capacity = truckPayload(truck.type, l, forecast.weather, state.loadingDock);
-            const unit = l.cargo === 'beams' ? 'bm' : 'plt';
+            const unit = loadUnit(l.cargo, capacity);
+            const note = loadNote(truck.type, l, forecast.weather, state.loadingDock);
             const estimate =
-              at === l.id
+              (at === l.id
                 ? cargoName[l.cargo]
-                : `${cargoName[l.cargo]} · ${forecast.lanes[l.id].quantity} → ${plan.lanes[l.id].quantity} due · ${money(plan.profit)} profit`;
+                : `${cargoName[l.cargo]} · ships tomorrow ${forecast.lanes[l.id].quantity} → ${plan.lanes[l.id].quantity} · day's profit ${money(plan.profit)}`) +
+              (note ? ` · ${note}` : '');
             const source = at === 'idle' || at === l.id ? '' :
               ' · Move from ' + transferText(at, moveOutlook(state, forecast, truck, l).sourceLoss);
             return pick(
@@ -517,7 +534,7 @@ function panelContent(kind, key) {
           pick(
             'order',
             t,
-            mark(t) + v.label + ' truck',
+            mark(t) + v.label + ' truck' + `<small>${specLine(t)} per run · ${bodyTraits[t]}</small>`,
             money(truckPrice(state, t)),
             state.cash < truckPrice(state, t),
           ),
