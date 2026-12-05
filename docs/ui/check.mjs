@@ -140,8 +140,10 @@ try {
   assert.match(await live.locator('.allocation').innerText(), /\+3 pallets/);
   assert.equal(await action(live, 'allocate', 9).count(), 1);
   await action(live, 'choices').tap();
-  assert.deepEqual(await live.locator('dialog [data-act="transfer"] b').allTextContents(),
-    ['Move +7 pallets', 'Move +7 pallets']);
+  const ranked = live.locator('dialog [data-act="transfer"], dialog [data-act="allocate"]');
+  const netGains = (await ranked.allTextContents()).map(text => Number(text.match(/total shortage −(\d+)/)[1]));
+  assert(netGains.length >= 2 && netGains.every(gain => gain > 0));
+  assert.deepEqual(netGains, [...netGains].sort((a,b) => b-a));
   await live.locator('dialog [data-act="allocate"][data-key="9"]').tap();
   assert.equal(truckLane(await saved(live), 9), 'cedar-lakeside');
   await action(live, 'tab', 'fleet').tap();
@@ -206,15 +208,10 @@ try {
   const reserve = await game(service);
   await action(reserve, 'routes').click();
   await reserve.locator(`dialog [data-act="lane"][data-key="${pickup}"]`).click();
-  assert.match(await reserve.locator('.allocation').innerText(), /\+12 pallets/);
-  assert.equal(await action(reserve, 'allocate', 8).count(), 1);
-  const origin = truckLane(service, 7);
+  assert.equal(await reserve.locator('.allocation [data-act="allocate"]').count(), 0);
   await action(reserve, 'choices').tap();
-  assert.match(await action(reserve, 'transfer', 7).innerText(), /Move from .*keeps shipping/);
-  await action(reserve, 'transfer', 7).tap();
-  assert.equal(truckLane(await saved(reserve), 7), pickup);
-  assert.equal(forecastDay(await saved(reserve)).lanes[origin].quantity, forecastDay(service).lanes[origin].quantity);
-  assert.equal(forecastDay(await saved(reserve)).lanes[pickup].quantity, baseline + 12);
+  assert.equal(await reserve.locator('dialog [data-act="transfer"], dialog [data-act="allocate"]').count(), 0);
+  assert.match(await reserve.locator('dialog').innerText(), /No move here reduces/);
   await reserve.close();
 
   const noIdle = await game(moveTruck(posting, 9, 'quarry-lakeside'));
