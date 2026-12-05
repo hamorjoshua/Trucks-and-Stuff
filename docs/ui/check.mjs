@@ -214,13 +214,28 @@ try {
   assert.match(await reserve.locator('dialog').innerText(), /No move here reduces/);
   await reserve.close();
 
+  let heatwave = newGame();
+  while (heatwave.day < 7) heatwave = advanceDay(heatwave);
+  heatwave = moveTruck(heatwave, 9, 'crossroads-northmarket-food');
+  heatwave.nodes.northmarket.reputation = 78;
+  heatwave.nodes.lakeside.reputation = 58;
+  heatwave.nodes.crossroads.stock.food = 13;
+  const heatAtlas = await game(heatwave);
+  await action(heatAtlas, 'alerts').tap();
+  const explanation = await heatAtlas.locator('.outlook').innerText();
+  assert.match(explanation, /Northmarket · 6 food short/);
+  assert.match(explanation, /Move truck .* from .*loses/);
+  assert.match(explanation, /direct Lakeside run frees depot food for Northmarket/);
+  assert.match(await heatAtlas.locator('.body-capacity').innerText(), /Refrigerated 10.*Standard 7/);
+  await heatAtlas.close();
+
   const noIdle = await game(moveTruck(posting, 9, 'quarry-lakeside'));
   await action(noIdle, 'routes').click();
   await noIdle.locator('dialog [data-act="lane"][data-key="cedar-lakeside"]').click();
   assert.match(await noIdle.locator('.allocation').innerText(), /No idle trucks/);
   assert.equal(await noIdle.locator('.allocation [data-act="allocate"]').count(), 0);
   await action(noIdle, 'choices').tap();
-  assert.match(await noIdle.locator('dialog [data-act="transfer"]').first().innerText(), /Move from .*keeps shipping/);
+  assert.match(await noIdle.locator('dialog [data-act="transfer"]').first().innerText(), /Move truck .* from .*keeps shipping/);
   await noIdle.close();
 
   let parked = posting;
