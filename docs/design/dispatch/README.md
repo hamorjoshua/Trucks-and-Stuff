@@ -16,8 +16,8 @@ The atlas and roster start with $6,732. Lakeside is 15 food pallets short tomorr
 
 | Starting point | Decision | Gesture |
 | --- | --- | --- |
-| Atlas | Which lane to inspect | The atlas opens on a lane serving the first forecast shortage. Tap another road or the shortage alert once. The selected lane and both stops share an ink colour. |
-| Open lane | Send the named idle truck here | Tap **Assign** once. The row shows how much more freight the truck will carry tomorrow. When no spare adds freight, the docket explains the limit and **Set roster** opens manual assignment. |
+| Atlas | Which lane to inspect | The atlas opens on a lane serving the first forecast shortage. Tap a road to inspect it, or tap the alert repeatedly to cycle through forecast shortages. The selected lane and both stops share an ink colour. |
+| Open lane | Choose a truck for tomorrow | Tap **Assign** once. The row shows the largest forecast gain. **Options** compares idle trucks and trucks whose current lane can spare them, with the origin and added load for each. When no spare adds freight, the docket explains the limit and **Set roster** opens manual assignment. |
 | Fleet | Which vehicle, then which lane | Tap the unit, then its destination. The second tap posts it. Each option lists body-specific capacity. |
 | Fairhaven letter | Sign the stated agreement | Tap **Accept** once. The impression and impact sound accompany the posting. The idle vehicle is nominated on the form. Choosing a different vehicle is a separate assignment decision. |
 | Workshop | Which vehicle to overhaul for $900 | Tap its priced row once. From Fleet, opening Workshop adds one navigation tap. |
