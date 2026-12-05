@@ -1624,5 +1624,10 @@ dialog[open] { bottom: max(7px, env(safe-area-inset-bottom)); }
 @container (max-width: 17px) { .load-label { display: none; } }
 .load-gap { background: repeating-linear-gradient(135deg,#c7977b 0 1px,#edcfb8 1px 6px); border-block: 1px dashed #a16149; }
 .load-caption { font-size: 13px; margin-top: 2px; }
+/* Freight left at a supplier is worth knowing, but it is not a town going short. */
+.load-chart.feeder .short-flag { background: #6b6553; }
+.load-chart.feeder .load-heading:has(.short-flag) > span { color: var(--ink); }
+.load-chart.feeder .order-rule .order-missing { border-top-color: #8a836e; color: #8a836e; }
+.load-chart.feeder .load-gap { background: repeating-linear-gradient(135deg,#b3ad99 0 1px,#e6e0ce 1px 6px); border-block-color: #938c77; }
 .load-caption i { display: inline-block; width: 10px; height: 8px; margin-right: 4px; background-color: #254a50; }
 .load-caption .unused-key i { border: 1px solid #938c77; }
