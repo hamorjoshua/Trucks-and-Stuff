@@ -13,7 +13,11 @@ npm run dev
 
 Open the address printed by Vite. Run `npm test` for the simulation checks. Build a production copy with `npm run build` and serve `dist/` over HTTPS or localhost. Use `npm run preview` to try the production copy locally.
 
-The production build works offline after its first full load. On a supported phone, install it from the browser or add it to your home screen. Your operation saves on the device running the game.
+## Install on iPhone
+
+Open the deployed game in Safari over HTTPS. Tap **Share → Add to Home Screen**, leave **Open as Web App** enabled if offered, and tap **Add**. Open the winged-wheel icon once while online so the dispatch office can download its files. After that, the app can launch, advance operating days and save your network offline.
+
+When a new build finishes downloading, tap **Load update** to reopen your current view with your saved operation. You can keep playing and take the update the next time you open the app.
 
 ## Run the network
 

@@ -3,26 +3,27 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#20343f">
+    <meta name="theme-color" content="#203540">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Trucks &amp; Stuff">
+    <style>
+      html,body {margin:0;background:#203540}
+      .launch-screen {height:100dvh;display:grid;place-items:center}
+    </style>
     <meta name="description" content="Run a regional trucking network in this mobile idle strategy game.">
     <link rel="icon" type="image/png" href="./icon-192.png">
-    <link rel="apple-touch-icon" href="./icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
     <link rel="manifest" href="./manifest.webmanifest">
     <title>Trucks &amp; Stuff</title>
   </head>
   <body>
-    <div id="dispatch"></div>
+    <aside id="game-update" hidden><span role="status">A new version is ready.</span> <button type="button">Load update</button></aside>
+    <div id="dispatch"><div class="launch-screen"><img src="./icon-192.png" alt="Trucks &amp; Stuff" width="100" height="100"></div></div>
     <dialog id="panel" aria-labelledby="panel-title"></dialog>
     <div id="notice" class="sr-only" role="status" aria-live="polite"></div>
     <script type="module" src="/src/app.js"></script>
-    <script type="module">
-      if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register(new URL('./sw.js', document.baseURI)).catch(() => {
-            // Online play is still available where service workers cannot run.
-          });
-        }, { once: true });
-      }
-    </script>
+    <script type="module" src="/src/pwa.js"></script>
   </body>
 </html>

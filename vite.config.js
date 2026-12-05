@@ -1,8 +1,14 @@
+import {join, relative, sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { defineConfig } from 'vite';
 
-const publicFiles = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const publicDir = new URL('./public/', import.meta.url);
+const publicFiles = readdirSync(publicDir, {recursive:true, withFileTypes:true})
+  .filter(entry => entry.isFile())
+  .map(entry => relative(fileURLToPath(publicDir), join(entry.parentPath, entry.name)).split(sep).join('/'))
+  .sort();
 
 export default defineConfig({
   base: './',
@@ -10,6 +16,14 @@ export default defineConfig({
     name: 'offline-game',
     apply: 'build',
     enforce: 'post',
+    transformIndexHtml() {
+      return publicFiles.filter(file => file.startsWith('launch/')).map(file => {
+        const [,w,h,scale] = file.match(/(\d+)x(\d+)@(\d+)\.png$/);
+        const portrait = Number(w) < Number(h);
+        return {tag:'link', attrs:{rel:'apple-touch-startup-image', href:'./'+file,
+          media:`(device-width: ${Math.min(w,h)}px) and (device-height: ${Math.max(w,h)}px) and (-webkit-device-pixel-ratio: ${scale}) and (orientation: ${portrait ? 'portrait' : 'landscape'})`}};
+      });
+    },
     generateBundle(_options, bundle) {
       const hash = createHash('sha256');
       const files = ['index.html', ...publicFiles];
@@ -39,10 +53,20 @@ self.addEventListener('install', (event) => {
   ));
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(
-    keys.filter((key) => key.startsWith(prefix) && key !== cacheName).map((key) => caches.delete(key))
-  )).then(() => self.clients.claim()));
+self.addEventListener('message', event => {
+  if (event.data === 'activate-update') event.waitUntil(self.skipWaiting());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    // During an explicitly requested update, other windows may still use old hashed assets.
+    if (!(await self.clients.matchAll({includeUncontrolled:true})).some(client => client.url.startsWith(scope))) {
+      for (const key of await caches.keys()) {
+        if (key.startsWith(prefix) && key !== cacheName) await caches.delete(key);
+      }
+    }
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', (event) => {
@@ -53,6 +77,15 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.open(cacheName).then(async (cache) => await cache.match(index) || fetch(request))
     );
+  } else if (!urls.includes(request.url) && request.url.startsWith(new URL('assets/', scope).href)) {
+    event.respondWith((async () => {
+      for (const key of await caches.keys()) {
+        if (!key.startsWith(prefix)) continue;
+        const found = await caches.match(request, {cacheName:key});
+        if (found) return found;
+      }
+      return fetch(request);
+    })());
   } else if (urls.includes(request.url)) {
     event.respondWith(
       caches.open(cacheName).then(async (cache) => await cache.match(request.url) || fetch(request))

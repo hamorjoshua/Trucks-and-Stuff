@@ -1537,3 +1537,22 @@ body { background: var(--hatch), #101f29; }
   .day { padding-left: 3px; }
   .frame-button { padding-inline: 5px; }
 }
+
+/* Keep the notice and instrument panel inside the available app window. */
+html { overscroll-behavior: none; }
+body {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+#dispatch { flex: 1; min-height: 0; }
+.machine { height: 100%; }
+button, .tabs, .road-hit { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+dialog[open] { bottom: max(7px, env(safe-area-inset-bottom)); }
+#game-update {
+  background: var(--paper);
+  color: var(--ink);
+  text-align: center;
+}
+#game-update button { padding-inline: 12px; text-decoration: underline; }
