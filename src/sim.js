@@ -459,7 +459,7 @@ function dispatch(state, order, disruptions, breakdownRoll) {
     const fuel = Math.round(dispatched * km * 2 * price);
     const blocked = closed ? 'closed' : crewLimited ? 'crew' : quantity ? null : beam && remaining && !truckCapacity
       ? 'flatbed' : !assigned ? 'unassigned' : !working[id].length ? 'maintenance' : !stock ? 'stock' : 'demand';
-    state.report.lanes[id] = { assigned, dispatched, capacity, quantity, fuel, blocked, inShop, stock, remaining, drivers,
+    state.report.lanes[id] = { assigned, dispatched, truckCapacity, capacity, quantity, fuel, blocked, inShop, stock, remaining, drivers,
       longHaulIce: cargo === 'food' && km >= LONG_HAUL_KM,
       coolingLoss: working[id].reduce((sum, t) => sum + iceSpaces(t.type, lane, state.weather), 0),
       trucks: working[id].map(t => ({ id: t.id, type: t.type })) };
