@@ -30,7 +30,7 @@ import {
 } from '../sim.js';
 import { overhaulTruck, wearKm, OVERHAUL_COST } from '../upkeep.js';
 import { icon } from '../icons.js';
-import { depotSupply, gapKey, nextGap, shortageCause } from './alerts.js';
+import { alertChain, depotSupply, gapKey, nextGap, shortageCause } from './alerts.js';
 import { laneChoices, bodyCapacities, transferText, moveOutlook } from './choices.js';
 import { docketLimit, bottleneckText, conditionsNote, loadNote, laneTarget } from './docket.js';
 import { loadBar } from './load-bar.js';
@@ -127,12 +127,14 @@ function allocation(lane, run) {
   else reason = 'No move here reduces the two-day total shortage.';
   return `<div><b>No idle trucks can help</b><small>${reason}</small></div>${ctl('choices', 'Options', 'clipboard-list', lane.id)}`;
 }
-function laneSheet(l) {
+function laneSheet(l, gap = null) {
   const run = forecast.lanes[l.id];
+  const chain = gap ? `<p class="alert-chain">${icon('circle-alert')}<span>${alertChain(gap, l)}</span></p>` : '';
   return `<article class="lane-paper paper">
     <div class="docket-top"><span>${icon('route')} Lane docket</span>${button('dispatch-order', state.priority === l.id ? 'First dispatch' : 'Priority', l.id, 'priority-link')}${closeButton('fold')}</div>
     <h2 tabindex="-1">${short[l.from] === 'Cedar' ? 'Cedar Farms' : short[l.from]} <i>→</i> ${short[l.to]}</h2>
     <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
+    ${chain}
     ${loadBar(l, run, short[l.from] === 'Cedar' ? 'Cedar Farms' : short[l.from])}
     <div class="allocation">${allocation(l, run)}</div>
     ${loadingForecast(l, run)}
@@ -153,7 +155,7 @@ function mapScreen() {
         `aria-label="Road notices, ${notices.length}"`,
       )
     : '';
-  return `<main class="map-page ${laneId ? 'withdrawn' : ''}"><div class="atlas-title"><h1>Freight atlas</h1><div class="atlas-tools">${noticeLink}${button('routes', 'Routes ' + icon('clipboard-list'), '', 'frame-button')}</div></div>${atlas(state, forecast, laneId, nextGap(forecast, alertKey), Boolean(cause))}${laneId ? laneSheet(currentLane()) : ''}</main>`;
+  return `<main class="map-page ${laneId ? 'withdrawn' : ''}"><div class="atlas-title"><h1>Freight atlas</h1><div class="atlas-tools">${noticeLink}${button('routes', 'Routes ' + icon('clipboard-list'), '', 'frame-button')}</div></div>${atlas(state, forecast, laneId, nextGap(forecast, alertKey), Boolean(cause))}${laneId ? laneSheet(currentLane(), cause && cause.lane.id === laneId ? gap : null) : ''}</main>`;
 }
 function fleetScreen() {
   const idle = roster(state, 'idle').length;

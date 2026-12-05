@@ -106,3 +106,18 @@ export function shortageCause(state, forecast, gap) {
   });
   return candidates.sort((a, b) => b.rank - a.rank)[0];
 }
+
+// One plain line linking an alert to the route it opened, for when that route
+// doesn't itself run to the short town.
+export function alertChain(gap, lane) {
+  const town = placeName(gap.nodeId), cargo = gap.cargo === 'beams' ? 'beams' : gap.cargo;
+  const short = `${town} is short ${gap.quantity} ${cargo} tomorrow.`;
+  if (lane.to === gap.nodeId) {
+    return lane.from === 'crossroads' ? `${short} This route delivers it.`
+      : `${short} This route delivers it straight from ${placeName(lane.from)}, bypassing Crossroads.`;
+  }
+  if (lane.to === 'crossroads') {
+    return `${short} ${town} gets its ${cargo} through Crossroads, and this route restocks Crossroads in time for the day after tomorrow.`;
+  }
+  return `${short} ${town} and ${placeName(lane.to)} share Crossroads' ${cargo}. Supplying ${placeName(lane.to)} directly on this route leaves more for ${town}.`;
+}
