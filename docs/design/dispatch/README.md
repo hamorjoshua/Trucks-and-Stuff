@@ -4,7 +4,7 @@ The live game opens at `/` and restores its existing device save. Its four prima
 
 | Day-30 view | Document height at 390 px | Captures |
 | --- | ---: | --- |
-| Atlas with the closed Lakeside depot road open | 844 px | [1×](captures/map@1x.png) · [3×](captures/map@3x.png) |
+| Atlas with the Cedar–Lakeside bypass open | 844 px | [1×](captures/map@1x.png) · [3×](captures/map@3x.png) |
 | Accepted Fairhaven agreement | 844 px | [1×](captures/contract@1x.png) · [3×](captures/contract@3x.png) |
 | Fleet roster with all nine vehicles | 844 px | [1×](captures/fleet@1x.png) · [3×](captures/fleet@3x.png) |
 | Cash office with the day ledger | 844 px | [1×](captures/ledger@1x.png) · [3×](captures/ledger@3x.png) |
@@ -16,8 +16,8 @@ The atlas and roster start with $6,732. Lakeside is 15 food pallets short tomorr
 
 | Starting point | Decision | Gesture |
 | --- | --- | --- |
-| Atlas | Which lane to inspect | The atlas opens the docket for the cause of the first forecast shortage. Tap a road to inspect it, or tap the alert repeatedly to cycle through forecast shortages. The selected lane and both stops share an ink colour. |
-| Open lane | Choose a truck for tomorrow | Tap **Assign** once. The row offers the most productive idle truck. **Options** compares idle trucks and trucks whose current lane can spare them, with separate Assign and Move actions. A transfer shows what its source lane keeps shipping. When no spare adds freight, the docket explains the limit and **Options → Full roster** opens manual assignment. |
+| Atlas | Which lane to inspect | The atlas tests truck assignments and opens the route that most reduces tomorrow’s total shortage across the network for the selected alert. A feeder recommendation identifies the day after tomorrow. Tap a road to inspect it, or tap the alert repeatedly to cycle through forecast shortages. The selected lane and both stops share an ink colour. |
+| Open lane | Choose a truck for tomorrow | Tap **Assign** once. The row offers the idle truck that reduces total shortages most. **Options** compares idle trucks and transfers that reduce total shortages, with separate Assign and Move actions. A transfer shows what its source lane keeps shipping. When no move improves the network, the docket explains the limit and **Options → Full roster** opens manual assignment. |
 | Fleet | Which vehicle, then which lane | Tap the unit, then its destination. The second tap posts it. Each option lists body-specific capacity. |
 | Fairhaven letter | Sign the stated agreement | Tap **Accept** once. The impression and impact sound accompany the posting. The idle vehicle is nominated on the form. Choosing a different vehicle is a separate assignment decision. |
 | Workshop | Which vehicle to overhaul for $900 | Tap its priced row once. From Fleet, opening Workshop adds one navigation tap. |

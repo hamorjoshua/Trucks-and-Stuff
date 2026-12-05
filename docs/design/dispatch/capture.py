@@ -29,8 +29,8 @@ def open_scene(page, url, scene):
                              "localStorage.setItem('trucks-and-stuff-v1', JSON.stringify(seed));")
         page.goto(url.rstrip("/") + "/#" + scene)
         if scene == "map":
-            # The staffed depot road is closed in this posting.
-            expect(page.locator('.road-hit[aria-pressed="true"]')).to_have_attribute("data-key", "crossroads-lakeside-food")
+            # The bypass can reduce the shortage while the depot road is closed.
+            expect(page.locator('.road-hit[aria-pressed="true"]')).to_have_attribute("data-key", "cedar-lakeside")
     page.locator("main").wait_for()
     page.evaluate("document.fonts.ready")
     page.evaluate("Promise.all([...document.images].map(i => i.decode()))")
