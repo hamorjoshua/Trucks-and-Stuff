@@ -32,7 +32,7 @@ import { overhaulTruck, wearKm, OVERHAUL_COST } from '../upkeep.js';
 import { icon } from '../icons.js';
 import { depotSupply, gapKey, nextGap, shortageCause } from './alerts.js';
 import { laneChoices, bodyCapacities, transferText, moveOutlook } from './choices.js';
-import { docketLimit, bottleneckText, conditionsNote, loadNote } from './docket.js';
+import { docketLimit, bottleneckText, conditionsNote, loadNote, laneTarget } from './docket.js';
 import { loadBar } from './load-bar.js';
 import { mark } from './marks.js';
 import { toggleTrial } from '../rival.js';
@@ -133,7 +133,7 @@ function laneSheet(l) {
     <div class="docket-top"><span>${icon('route')} Lane docket</span>${button('dispatch-order', state.priority === l.id ? 'First dispatch' : 'Priority', l.id, 'priority-link')}${closeButton('fold')}</div>
     <h2 tabindex="-1">${short[l.from] === 'Cedar' ? 'Cedar Farms' : short[l.from]} <i>→</i> ${short[l.to]}</h2>
     <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
-    ${loadBar(l, run)}
+    ${loadBar(l, run, short[l.from] === 'Cedar' ? 'Cedar Farms' : short[l.from])}
     <div class="allocation">${allocation(l, run)}</div>
     ${loadingForecast(l, run)}
   </article>`;
@@ -591,13 +591,16 @@ function panelContent(kind, key) {
     const context = selected ? `<p>${short[gap.nodeId]} · ${gap.quantity} ${gap.cargo} short tomorrow. ${connection || ''}</p>` : '';
     const unit = l.cargo === 'beams' ? 'bm' : 'plt';
     const exact = [
-      [l.to === 'crossroads' ? 'Depot space' : 'Ordered', run.remaining],
-      ['Capacity', run.truckCapacity], ['Due out', run.quantity], ['Short', run.remaining - run.quantity],
+      ...(l.to === 'crossroads'
+        ? [['Ready at ' + names[l.from], run.stock], ['Depot space', run.remaining]]
+        : [['Ordered', run.remaining]]),
+      ['Capacity', run.truckCapacity], ['Due out', run.quantity],
+      [l.to === 'crossroads' ? 'Left behind' : 'Short', laneTarget(l, run).gap],
     ].map(([label, value]) => line(label, value + ' ' + unit)).join('');
     const manifest = run.trucks.map(t => line(`No. ${no(t.id)} · ${TRUCK_TYPES[t.type].label}`, `${t.loaded} / ${t.capacity} ${unit}`)).join('');
     const bodies = bodyCapacities(l, forecast, state.loadingDock);
     const bodyNote = `<p class="body-capacity">Capacity per truck · ${bodies.map(b => b.label + ' ' + b.capacity).join(' / ')} ${unit}</p>`;
-    return ['Lane shortfall', `<p><b>${names[l.from]} → ${names[l.to]}</b></p><dl class="terms">${exact}</dl><p>${limitText}</p>
+    return [l.to === 'crossroads' ? 'Lane load' : 'Lane shortfall', `<p><b>${names[l.from]} → ${names[l.to]}</b></p><dl class="terms">${exact}</dl><p>${limitText}</p>
       <p>${conditionsNote(l, forecast.weather, state.loadingDock)}</p>${bodyNote}${context}<p>${advice}</p>${manifest ? `<h3>Truck loads</h3><dl class="terms">${manifest}</dl>` : ''}` + loadingForecast(l, run) + pick('figure', 'Assigned', 'Assigned vehicles', 'Roster')];
   }
   if (key === 'Assigned') {
