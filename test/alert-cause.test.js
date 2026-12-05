@@ -144,3 +144,13 @@ test('day 12 rejects stripping the Cedar feeder for a one-day improvement', () =
   assert.equal(total(dayAfter(moved)) - total(dayAfter(state)), 2);
   assert.ok(!laneChoices(state, forecast, bypass).options.some(o => o.truck.id === 1));
 });
+
+test('an alert explains how the route it opens connects to the short town', async () => {
+  const { alertChain } = await import('../src/dispatch/alerts.js');
+  const { allLanes } = await import('../src/sim.js');
+  const lane = (from, to, cargo) => allLanes.find(l => l.from === from && l.to === to && (!cargo || l.cargo === cargo));
+  const gap = (nodeId, cargo, quantity) => ({ nodeId, cargo, quantity });
+  assert.match(alertChain(gap('lakeside', 'materials', 3), lane('steelworks', 'crossroads')), /through Crossroads, and this route restocks Crossroads/);
+  assert.match(alertChain(gap('northmarket', 'food', 3), lane('cedar', 'lakeside')), /share Crossroads' food\. Supplying Lakeside directly on this route leaves more for Northmarket/);
+  assert.match(alertChain(gap('lakeside', 'food', 2), lane('cedar', 'lakeside')), /bypassing Crossroads/);
+});
