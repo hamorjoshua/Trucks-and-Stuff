@@ -26,10 +26,10 @@ test('day 10 opens the unstaffed Cedar bypass that can fill Lakeside’s four-pa
   assert.ok(!forecastDay(moveTruck(state, cause.truckId, bypass)).shortage.some(g => gapKey(g) === gapKey(gap)));
 });
 
-test('the useful bypass explains the closed depot road', () => {
+test('the useful bypass describes its own shortage of truck space', () => {
   const cause = foodCause(tendedPosting());
   assert.equal(cause.lane.id, 'cedar-lakeside');
-  assert.match(cause.reason, /road is closed/);
+  assert.match(cause.reason, /short of truck space/);
 });
 
 test('a binding depot loading limit can be bypassed by loading at Cedar', () => {
@@ -38,7 +38,7 @@ test('a binding depot loading limit can be bypassed by loading at Cedar', () => 
   for (const id of [1, 8, 9]) state = moveTruck(state, id, 'crossroads-lakeside-food');
   const cause = foodCause(state);
   assert.equal(cause.lane.id, 'cedar-lakeside');
-  assert.match(cause.reason, /crew is at capacity/);
+  assert.match(cause.reason, /short of truck space/);
 });
 
 test('alerts cycle between a tomorrow fix and a feeder for the day after', () => {
@@ -97,12 +97,12 @@ test('30-day replay: every alert and docket recommendation strictly reduces two-
   assert.ok(applied > 0);
 });
 
-test('day 3 materials alert explains the stock shared between the two towns', () => {
+test('day 3 materials alert opens the feeder without blaming it for shared depot stock', () => {
   const state = advanceDay(advanceDay(newGame()));
   const forecast = forecastDay(state);
   const gap = forecast.shortage.find(g => g.nodeId === 'lakeside' && g.cargo === 'materials');
   const cause = shortageCause(state, forecast, gap);
-  assert.match(cause.reason, /Crossroads won't have enough materials for both towns tomorrow/);
+  assert.doesNotMatch(cause.reason, /Crossroads won't have enough materials for both towns tomorrow/);
   assert.equal(cause.lane.to, 'crossroads');
   assert.match(cause.reason, /day after tomorrow/);
 });

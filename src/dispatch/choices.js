@@ -58,14 +58,12 @@ export function bodyCapacities(lane, forecast, dock) {
 export function laneChoices(state, forecast, lane) {
   const run = forecast.lanes[lane.id];
   const options = [];
-  let crewLimited = false;
   for (const { truck, from, next, sourceLoss, networkRelief } of assignmentTrials(state, forecast, lane)) {
     const target = next.lanes[lane.id];
-    crewLimited ||= target.blocked === 'crew';
     const gain = target.quantity - run.quantity;
     if (gain > 0 && networkRelief > 0) options.push({ truck, from, gain, sourceLoss, kept: next.lanes[from]?.quantity, relief: networkRelief });
   }
   options.sort((a, b) => b.relief - a.relief || b.gain - a.gain ||
     Number(b.from === 'idle') - Number(a.from === 'idle') || a.truck.id - b.truck.id);
-  return { options, crewLimited };
+  return { options };
 }
