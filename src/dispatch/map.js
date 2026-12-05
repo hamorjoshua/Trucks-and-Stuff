@@ -64,7 +64,13 @@ function atlas(state, forecast, selected, next, alertSelected) {
     .filter((l) => forecast.lanes[l.id].dispatched)
     .map(
       (l, i) =>
-        `<g class="moving-lorry"><animateMotion dur="18s" begin="-${2 + i * 2.6}s" repeatCount="indefinite" rotate="auto" path="${path(l)}"/><rect x="-1.6" y="-.8" width="2.1" height="1.55" rx=".18"/><path d="M.66 -.7h.76l.54 .46v.87H.66Z"/><path class="windscreen" d="M1 -.47h.31l.24 .23h-.55Z"/></g>`,
+        `<g class="moving-lorry"><animateMotion dur="18s" begin="-${2 + i * 2.6}s" repeatCount="indefinite" rotate="auto" path="${path(l)}"/>
+          <g transform="scale(1.2)">
+            <rect x="-1.85" y="-.82" width="2.05" height="1.64" rx=".12"/>
+            <path d="M.34 -.75H1.2L1.4 -.54H1.72Q1.9 -.54 1.9 -.36V.36Q1.9 .54 1.72 .54H1.4L1.2 .75H.34Z"/>
+            <path class="windscreen" d="M.83 -.56L1.18 -.49V.49L.83 .56Z"/>
+          </g>
+        </g>`,
     )
     .join('');
   const nodes = allNodes

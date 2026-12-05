@@ -356,13 +356,15 @@ img {
   touch-action: manipulation;
 }
 .moving-lorry {
-  fill: #203844;
-  stroke: #f1e4ca;
-  stroke-width: 0.18;
+  fill: #10232e;
+  stroke: #fff4d9;
+  stroke-width: 0.3;
+  stroke-linejoin: round;
   pointer-events: none;
 }
 .moving-lorry .windscreen {
   fill: #fff3c8;
+  stroke: none;
 }
 .place {
   position: absolute;
