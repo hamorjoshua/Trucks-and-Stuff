@@ -1640,3 +1640,13 @@ dialog[open] { bottom: max(7px, env(safe-area-inset-bottom)); }
   font: 600 15px var(--label); line-height: 1.3; color: var(--ink);
 }
 .alert-chain svg { flex: none; width: 17px; height: 17px; margin-top: 1px; color: var(--red); }
+
+/* iOS tints the strip behind the status bar from the colour behind the page: make it the console's enamel, and keep
+   the console's controls clear of that fading edge in portrait. */
+@media (display-mode: standalone) {
+  html {background-color:var(--enamel)}
+}
+@media (display-mode: standalone) and (max-width:760px) and (orientation:portrait) {
+  .console {padding-top:calc(env(safe-area-inset-top) + 28px)}
+  #game-update:not([hidden]) {border-top-width:calc(env(safe-area-inset-top) + 28px)}
+}
