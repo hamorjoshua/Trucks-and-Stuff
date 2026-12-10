@@ -185,6 +185,11 @@ export function correspondence(state, file, donor, first) {
       file.id,
     );
   } else if (file) body = regional(state, file, donor, first);
+  const index=files.findIndex(f=>f.id===file?.id);
+  const turn=(direction,label) => {
+    const target=files[index+direction];
+    return button('read',label,target?.id??'','frame-button',target?'':'disabled');
+  };
   return `<main class="contract-page"><div class="tray-head"><h1>Letters</h1>
-    ${button('tray','Tray · '+files.length,'','frame-button')}</div><div class="letter-well">${body}</div></main>`;
+    <div class="letter-nav">${turn(-1,'Previous')}${button('tray','Tray · '+files.length,'','frame-button')}${turn(1,'Next')}</div></div><div class="letter-well">${body}</div></main>`;
 }

@@ -23,7 +23,11 @@ def check(browser, url):
     initial = saved()
     click("speed", 4)
     click("planner")
+    click("choose-unit", 9)
+    click("plan-town", "northmarket")
     click("plan-move", "crossroads-northmarket-food")
+    expect(page.locator(".panel-status")).to_contain_text("Staged")
+    expect(page.locator('.station[data-key="northmarket"] .draft-delta')).to_have_text("food 12 → 14")
     expect(page.locator('[data-act="plan-page"][data-key="routes"]')).to_have_attribute("aria-pressed", "true")
     page.mouse.click(100, 180)
     expect(page.locator('[data-act="file"]')).to_be_enabled()
@@ -47,6 +51,21 @@ def check(browser, url):
     expect(page.locator("#notice")).to_contain_text("forecast changed")
     assert saved()["day"] == initial["day"] + 1
     assert saved()["lanes"] == initial["lanes"]
+    click("speed", 0)
+    click("tab", "fleet")
+    click("workshop")
+    balance = saved()["cash"]
+    click("repair", 1)
+    expect(page.locator("#panel-title")).to_have_text("Confirm spending")
+    assert saved()["cash"] == balance
+    click("cancel-spend")
+    expect(page.locator("#panel-title")).to_have_text("Workshop")
+    for unit in [1, 2]:
+        click("repair", unit)
+        click("confirm-spend")
+        expect(page.locator("#panel-title")).to_have_text("Workshop")
+        assert saved()["fleet"][unit - 1]["shopDays"] == 1
+        assert saved()["cash"] == balance - unit * 900
     page.close()
 
 

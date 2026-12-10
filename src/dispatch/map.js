@@ -1,6 +1,6 @@
 import { daysUntilTransfer } from '../rival.js';
 import { mark, truckMark } from './marks.js';
-import { activeLanes, allNodes, DEPOT_LIMIT, DISRUPTIONS, CONDITIONS } from '../sim.js';
+import { activeLanes, allNodes, DEPOT_LIMIT, DISRUPTIONS } from '../sim.js';
 import { icon } from '../icons.js';
 import { laneTarget, docketLimit } from './docket.js';
 import { button, short as townName, laneLabel } from './paper.js';
@@ -74,7 +74,7 @@ function atlas(state, forecast, selected, baseline) {
   const keys = lanes
     .map(
       (l) =>
-        `<path class="road-hit" d="${path(l)}" data-act="lane" data-key="${l.id}" tabindex="0" role="button" aria-pressed="${l.id === selected}" aria-label="Open ${laneLabel(l)}"/>`,
+        `<path class="road-hit" d="${path(l)}" data-act="${baseline?'plan-map-route':'lane'}" data-key="${l.id}" tabindex="0" role="button" aria-pressed="${l.id === selected}" aria-label="Open ${laneLabel(l)}"/>`,
     )
     .join('');
   const trucks = lanes.flatMap((l, i) => forecast.lanes[l.id].trucks.filter(t => t.loaded).map((t, j) =>
@@ -89,13 +89,28 @@ function atlas(state, forecast, selected, baseline) {
     const cargo = gaps.length === 1 ? gaps[0].cargo : 'pallets';
     const pressure = missed ? `<strong>−${missed} ${cargo}</strong>` : '';
     const cls = ['station', n.id === 'crossroads' ? 'depot' : '',chosen?.to===n.id?'destination':''].join(' ');
-    return button('town',`<b>${mark(n.id)}${townName[n.id]}</b>${pressure}`,n.id,cls,
+    const changes = [];
+    if (baseline) {
+      const compare = (label,before,after) => {
+        if (before!==after) changes.push(`<small class="draft-delta">${label} ${before} → ${after}</small>`);
+      };
+      for (const [cargo,load] of Object.entries(forecast.marketDeliveries[n.id] ?? {}))
+        compare(cargo,baseline.marketDeliveries[n.id]?.[cargo] ?? 0,load);
+      if (forecast.beams[n.id]) compare('beams',baseline.beams[n.id]?.delivered ?? 0,forecast.beams[n.id].delivered);
+      if (n.id==='crossroads') {
+        for (const cargo of Object.keys(DEPOT_LIMIT)) {
+          const feeders=lanes.filter(l=>l.to===n.id && l.cargo===cargo);
+          const inbound=report=>feeders.reduce((sum,l)=>sum+(report.lanes[l.id]?.quantity ?? 0),0);
+          compare(cargo+' in',inbound(baseline),inbound(forecast));
+        }
+      }
+    }
+    return button(baseline?'plan-town':'town',`<b>${mark(n.id)}${townName[n.id]}</b>${pressure}${changes.join('')}`,n.id,cls,
       `style="left:${x}%;top:${y}%"`);
   }).join('');
   return `<div class="atlas"><div class="survey"><div class="map-surface">
     <svg class="roads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Freight routes">${roads}${trucks}${keys}</svg>${nodes}</div>
-    </div><div class="map-corner"><span>${icon(CONDITIONS[forecast.weather].icon)} ${CONDITIONS[forecast.weather].name}</span>
-    ${button('zoom','±','','map-zoom','aria-label="Toggle map zoom"')}</div></div>`;
+    </div></div>`;
 }
 
 export function stationDetails(state,forecast,id) {

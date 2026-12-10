@@ -29,6 +29,7 @@ import {
   CEDAR_ORDER,
   networkNotices,
   DISRUPTIONS,
+  CONDITIONS,
 } from '../sim.js';
 import { overhaulTruck, wearKm, OVERHAUL_COST } from '../upkeep.js';
 import { icon } from '../icons.js';
@@ -150,8 +151,8 @@ function mapScreen() {
   const alerts = forecast.shortage.length;
   const boardLabel = state.stopCard ? 'Clock stopped' : alerts ? 'Board · '+alerts : 'Board';
   return `<main class="map-page ${laneId ? 'withdrawn' : ''}"><header class="atlas-title">
-    <div><small class="atlas-date">${draft ? 'Draft' : 'Forecast'} · Day ${forecast.day}</small><h1>Freight atlas</h1></div>
-    <div class="atlas-tools">${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':''),'aria-label="Dispatch board, '+alerts+' shortages"')}
+    <div><small class="atlas-date">${draft ? 'Draft' : 'Forecast'} · Day ${forecast.day} · ${CONDITIONS[forecast.weather].name}</small><h1>Freight atlas</h1></div>
+    ${button('zoom',zoomed?'−':'+','','frame-button atlas-zoom',`aria-label="${zoomed?'Zoom out':'Zoom in'}" aria-pressed="${zoomed}"`)}<div class="atlas-tools">${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':''),'aria-label="Dispatch board, '+alerts+' shortages"')}
     ${button('planner','Plan dispatch','','frame-button plan-launch')}</div></header>
     ${atlas(state,forecast,laneId,draft?.forecast)}
     ${laneId && !draft ? laneSheet(currentLane(),cause ? gap : null) : ''}</main>`;
@@ -226,6 +227,7 @@ function render() {
   const oldCash = root.querySelector('.cash b')?.textContent,
     oldDay = root.querySelector('.day b')?.textContent;
   reconcile(root, `<div class="machine ${state.quietBoard?'quiet-board':''}">${header(state, sound)}${{ map: mapScreen, contract: () => correspondence(state, currentFile(), donorId, firstDispatch), fleet: fleetScreen, ledger, controls: samples }[current]()}${nav(current, state, contracts(state), mail(state))}</div>`);
+  for (const control of root.querySelectorAll('.console,.tabs,.atlas-tools')) control.inert = Boolean(draft);
   for (const [sel, old] of [
     ['.cash b', oldCash],
     ['.day b', oldDay],
@@ -261,13 +263,23 @@ function render() {
   }
 }
 function announce(message) {
-  const el = document.querySelector('#notice');
-  el.textContent = message;
-  el.classList.add('visible');
-  el.tabIndex=0;
-  noise(1400,.08);
   clearTimeout(receiptTimer);
-  receiptTimer = setTimeout(() => {el.classList.remove('visible');el.tabIndex=-1;}, 4200);
+  const notice = document.querySelector('#notice');
+  notice.classList.remove('visible');
+  notice.tabIndex = -1;
+  const panelStatus = dialog.open && dialog.querySelector('.panel-status');
+  const target = panelStatus || notice;
+  target.textContent = message;
+  if (!panelStatus) {
+    notice.classList.add('visible');
+    notice.tabIndex = 0;
+  }
+  noise(1400,.08);
+  receiptTimer = setTimeout(() => {
+    if (panelStatus) panelStatus.textContent = '';
+    else { notice.classList.remove('visible'); notice.tabIndex = -1; }
+  }, 4200);
+
 }
 function update(next) {
   state = next;
@@ -326,7 +338,7 @@ function beginDraft() {
   if (draft) return;
   planPage = 'routes';
   draft = { base: state, forecast, steps: [], redo: [] };
-  state = {...state, speed:0};
+  state = {...state, speed:0, stopCard:null};
   save();
   planUnit = roster(state, 'idle')[0]?.id ?? state.fleet[0].id;
   current = 'map';
@@ -341,6 +353,7 @@ function stage(apply, label) {
   forecast = forecastDay(state);
   render();
   openPanel('planner');
+  announce('Staged · '+label);
 }
 function finishDraft(commit, step = false) {
   if (!draft) return;
@@ -351,7 +364,7 @@ function finishDraft(commit, step = false) {
   if (commit && state.day===1 && !state.readMemos?.includes('opening')) {
     state = {...state, readMemos:[...(state.readMemos??[]),'opening']};
   }
-  state = {...state, speed:previous.base.speed};
+  state = {...state, speed:previous.base.speed, stopCard:commit ? null : previous.base.stopCard};
   last = Date.now();
   if (step) state = advanceDay({ ...state, elapsed: 0 });
   update(state);
@@ -424,9 +437,11 @@ function planContent() {
     button('plan-page',name,key,'', 'aria-pressed="'+(planPage===key)+'"')).join('')+'</div>';
   let body;
   if (planPage === 'routes') {
-    const units = state.fleet.map(t => '<option value="'+t.id+'" '+(t.id===truck.id?'selected':'')+'>No. '+no(t.id)+' · '+TRUCK_TYPES[t.type].label+' · '+routeName(truckLane(state,t.id))+'</option>');
-    body = '<label class="unit-select">Dispatch unit<select id="plan-unit">'+units.join('')+'</select></label>'+
-      routeRows(truck,'plan-move');
+    const units = state.fleet.map(t => button('choose-unit',mark(t.type)+'No. '+no(t.id),t.id,'unit-chip',
+      `aria-pressed="${t.id===truck.id}" aria-label="No. ${no(t.id)}, ${TRUCK_TYPES[t.type].label}, ${routeName(truckLane(state,t.id))}"`));
+    body = '<div class="unit-rack" role="group" aria-label="Select dispatch unit">'+units.join('')+'</div>'+
+      '<p class="unit-instruction">No. '+no(truck.id)+' · '+routeName(truckLane(state,truck.id))+
+      '. Tap a route or drag a unit onto the map.</p>'+routeRows(truck,'plan-move');
   } else if (planPage === 'office') {
     body = (laneId?pick('choices',laneId,'Compare units for '+routeName(laneId),'Open'):'')+
       '<details><summary>First dispatch</summary>'+activeLanes(state).map(l=>pick('priority',l.id,routeName(l.id),state.priority===l.id?'Clear':'Stage')).join('')+'</details>'+
@@ -442,6 +457,16 @@ function planContent() {
 }
 
 function panelContent(kind, key) {
+  if (kind === 'spend') {
+    return ['Confirm spending','<p>'+escapeText(key.label)+'</p><dl>'+line('Cost',money(key.cost))+
+      line('Cash after purchase',money(state.cash-key.cost))+'</dl><div class="spend-actions">'+
+      button('cancel-spend','Cancel','','control')+button('confirm-spend','Confirm · '+money(key.cost),'','control solid')+'</div>'];
+  }
+  if (kind === 'map-routes') {
+    const rows = rankedMoves(state,forecast,truckById(planUnit)).filter(({lane})=>key.includes(lane.id));
+    return ['Route for No. '+no(planUnit),rows.map(({lane,loaded})=>pick('plan-move',lane.id,
+      routeName(lane.id),'Stage · '+loaded+' loaded')).join('') || '<p>No available reassignment on these routes.</p>'];
+  }
   if (kind === 'discard-plan') {
     return ['Discard staged changes?', '<p>'+draft.steps.length+' staged changes will be lost.</p>'+
       button('plan-back','Keep editing','','control solid')+button('discard-plan','Discard draft','','control')];
@@ -453,10 +478,15 @@ function panelContent(kind, key) {
     const note = memo ? '<details><summary>Office memo · '+memo[1]+'</summary><p>'+memo[2]+'</p>'+
       button(memo[0]==='opening'?'opening':'planner',memo[0]==='opening'?'Compare runs':'Try at table','','control')+
       button('memo','File memo',memo[0],'quiet')+'</details>' : '';
-    return ['Dispatch board', stops+gaps.join('')+commitments(state)+note+
-      pick('routes','','Route index','Open')+pick('goals','','Expansion goals','View')+
-      (networkNotices(state).length?pick('incidents','','Road notices',networkNotices(state).length):'')+
-      '<p>━ Food　═ Materials　╋ Beams</p>'+seasonDial(state.day)];
+    const section = (heading,content) => content ? '<section class="board-section"><h3>'+heading+'</h3>'+content+'</section>' : '';
+    const notices = networkNotices(state).length;
+    return ['Dispatch board',
+      section('Needs attention',stops+gaps.join('')+(notices?pick('incidents','','Road notices',notices):''))+
+      section('Commitments & openings',commitments(state)||pick('goals','','Expansion goals','View'))+
+      section('Map reference',pick('routes','','Route index','Open')+
+        '<details><summary>Route symbols & season</summary><p>━ Food　═ Materials　╋ Beams</p>'+seasonDial(state.day)+'</details>')+
+      section('From the office',note)];
+
   }
   if (kind === 'opening') {
     const truck = roster(state,'idle').find(t => !t.shopDays);
@@ -621,15 +651,9 @@ function panelContent(kind, key) {
     const lanes = activeLanes(state).filter((l) => l.from === key || l.to === key);
     const n = state.nodes[key],
       isMarket = ['lakeside', 'northmarket', 'fairhaven', 'westbank'].includes(key);
-    const shortfalls=forecast.shortage.filter(g=>g.nodeId===key).map(g=>pick('focus-gap',gapKey(g),cargoName[g.cargo]+' · '+g.quantity+' short','Inspect route')).join('');
-    const facts = isMarket
-      ? line('Confidence', n.reputation + ' / 100') +
-        Object.entries(forecast.demand[key] ?? {})
-          .map(([cargo, qty]) => line(cargoName[cargo], (forecast.marketDeliveries[key]?.[cargo]??0)+' / '+qty+' due'))
-          .join('')
-      : Object.entries(n.stock ?? {})
-          .map(([c, v]) => line(cargoName[c], v + ' plt'))
-          .join('');
+    const shortfalls=forecast.shortage.filter(g=>g.nodeId===key).map(g=>pick('focus-gap',gapKey(g),cargoName[g.cargo]+' shortage','Inspect route')).join('');
+    const confidence = isMarket ? '<dl class="terms">'+line('Confidence',n.reputation+' / 100')+
+      line('Thresholds','40 / 70 beams · 65 Westbank · 80 site orders · 82 expansion')+'</dl>' : '';
     const bids = Object.entries(n.tideway ?? {})
       .filter(([, a]) => a.allotment)
       .map(([cargo, a]) => {
@@ -645,9 +669,7 @@ function panelContent(kind, key) {
       .join('');
     return [
       names[key],
-      `<div class="town-entry">${engraving(key)}<dl class="terms">${facts}</dl></div><section class="station-detail"><h3>Day ${forecast.day} dispatch</h3>${stationDetails(state,forecast,key)}</section>${key==='crossroads'?depotOutlook():isMarket?line('Confidence thresholds','40 / 70 beams · 65 Westbank · 80 site orders · 82 expansion')+
-        Object.entries(n.tideway??{}).filter(([,a])=>a.allotment||a.misses||a.full).map(([cargo,a])=>line('Tideway · '+cargo,
-          a.allotment+' pallets'+(a.misses?' · '+a.misses+' short days':a.full?' · '+a.full+' full days':''))).join(''):''}${shortfalls}${bids}${lanes.map((l) => pick('lane', l.id, short[l.from] + ' → ' + short[l.to], cargoName[l.cargo]+(key==='crossroads'?' · '+forecast.lanes[l.id].quantity+' due':''))).join('')}`,
+      `<div class="town-entry">${engraving(key)}${confidence}</div><section class="station-detail"><h3>Day ${forecast.day} dispatch</h3>${stationDetails(state,forecast,key)}</section>${key==='crossroads'?depotOutlook():''}${shortfalls}${bids}${lanes.map((l) => pick('lane', l.id, short[l.from] + ' → ' + short[l.to], cargoName[l.cargo]+(key==='crossroads'?' · '+forecast.lanes[l.id].quantity+' due':''))).join('')}`,
     ];
   }
   if (kind === 'truck') {
@@ -821,7 +843,15 @@ function openPanel(kind, key) {
   details = { kind, key, lane:laneId, day:state.day };
   dialog.classList.toggle('planning',Boolean(draft));
   refreshPanel(true);
-  if (!dialog.open) dialog.showModal();
+  const mapInteractive = Boolean(draft) && kind === 'planner';
+  if (dialog.open && dialog.matches(':modal') === mapInteractive) dialog.close();
+  if (!dialog.open) {
+    if (mapInteractive) dialog.show();
+    else dialog.showModal();
+  }
+  if (mapInteractive && planPage==='routes') {
+    dialog.querySelector('.unit-chip[aria-pressed="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
 }
 function refreshPanel(reset = false) {
   const { kind, key } = details;
@@ -830,7 +860,7 @@ function refreshPanel(reset = false) {
   const focused = document.activeElement?.closest('[data-act]');
   let [heading, body] = panelContent(kind, key);
   if(kind==='rules') body=pick('clock-settings','','Clock and board','Settings')+'<details><summary>Office memos</summary>'+memos.filter(([id])=>state.readMemos?.includes(id)).map(([,name,copy])=>'<h3>'+name+'</h3><p>'+copy+'</p>').join('')+'</details>'+body;
-  dialog.innerHTML = `<div class="modal-head">${draft && kind !== 'planner' ? button('plan-back','← Table','','quiet') : ''}<h2 id="panel-title">${heading}</h2>${closeButton()}</div><div class="panel-body">${body}</div>${kind === 'planner' ? planFooter() : ''}`;
+  dialog.innerHTML = `<div class="modal-head">${draft && kind !== 'planner' ? button('plan-back','← Table','','quiet') : ''}<h2 id="panel-title">${heading}</h2>${closeButton()}</div><div class="panel-status" role="status" aria-live="polite"></div><div class="panel-body">${body}</div>${kind === 'planner' ? planFooter() : ''}`;
   for (const el of dialog.querySelectorAll('details'))
     if (opened.includes(el.querySelector('summary').textContent)) el.open = true;
   if (focused)
@@ -864,8 +894,56 @@ function noise(frequency = 1100, volume = 0.55) {
     /* Filing is independent of audio output. */
   }
 }
+function restoreSpendingOrigin(quote) {
+  if (!quote.origin) { close(); return; }
+  openPanel(quote.origin.kind,quote.origin.key);
+  dialog.querySelector('.panel-body').scrollTop = quote.scroll;
+  dialog.querySelector(`[data-act="${quote.action}"][data-key="${CSS.escape(String(quote.actionKey))}"]`)?.focus({preventScroll:true});
+}
+function directFeedback(action,label,cost) {
+  announce('Filed · '+label+(cost?' · '+money(cost):''));
+  if (action==='sign') {
+    root.querySelector('.impression')?.classList.add('struck');
+    noise(750,.3);
+  } else if (['allocate','move','transfer','release'].includes(action)) {
+    root.querySelector('.lane-paper,.lane-peek')?.classList.add('posted');
+    noise(2400,.16);
+  } else if (cost) noise(750,.25);
+}
 function take(a, k) {
   const pending = details;
+  if (pending?.kind==='spend' && ['confirm-spend','cancel-spend','close'].includes(a)) {
+    const quote=pending.key;
+    if (a!=='confirm-spend') { restoreSpendingOrigin(quote); return; }
+    const next=quote.day===state.day ? quote.apply(state) : state;
+    if (next===state || state.cash-next.cash!==quote.cost) {
+      restoreSpendingOrigin(quote);
+      announce('The quote changed. Review the current price and availability.');
+      return;
+    }
+    if (quote.action==='sign') activeLetter='fairhaven';
+    update(next);
+    restoreSpendingOrigin(quote);
+    directFeedback(quote.action,quote.label,quote.cost);
+    return;
+  }
+  if (a==='choose-unit' && draft) {
+    planUnit=Number(k); planPage='routes'; openPanel('planner'); return;
+  }
+  if (draft && a==='plan-town') {
+    const routes=activeLanes(state).filter(l=>l.from===k || l.to===k);
+    openPanel('map-routes',routes.map(l=>l.id)); return;
+  }
+  if (a==='plan-map-route' && draft) {
+    const lane=laneById(k);
+    const bundle=activeLanes(state).filter(l=>l.from===lane.from && l.to===lane.to);
+    if (bundle.length>1) { openPanel('map-routes',bundle.map(l=>l.id)); return; }
+    a='plan-move';
+  }
+  if (a==='plan-move' && draft && !rankedMoves(state,forecast,truckById(planUnit)).some(o=>o.lane.id===k)) {
+    openPanel('planner');
+    announce('No. '+no(planUnit)+' cannot be reassigned to that route.'); return;
+  }
   if (a === 'board') { openPanel(a); return; }
   if (a === 'discard-plan' && draft) { finishDraft(false); return; }
   const stale = pending && pending.day < state.day;
@@ -897,7 +975,11 @@ function take(a, k) {
     return;
   }
   if (a === 'drawer') { drawer = k; render(); return; }
-  if (a === 'refresh' && pending) { openPanel(pending.kind, pending.key); return; }
+  if (a === 'refresh' && pending) {
+    if (pending.kind==='spend') restoreSpendingOrigin(pending.key);
+    else openPanel(pending.kind,pending.key);
+    return;
+  }
   if (a === 'plan-page' && draft) { planPage=k; openPanel('planner'); return; }
   if (a === 'plan-back' && draft) { openPanel('planner'); return; }
 
@@ -974,9 +1056,14 @@ function take(a, k) {
       const next = apply(state);
       if (next === state) { announce('Dispatch unchanged. Check availability and cash.'); return; }
       const cost = state.cash-next.cash;
+      if (cost>0) {
+        openPanel('spend',{apply,label,cost,day:state.day,action:a,actionKey:k,origin:pending,
+          scroll:dialog.querySelector('.panel-body')?.scrollTop ?? 0});
+        return;
+      }
       close();
       update(next);
-      announce('Filed · '+label+(cost?' · '+money(cost):''));
+      directFeedback(a,label,cost);
       return;
     }
     if(a==='order' && state.cash>=truckPrice(state,k)) planUnit=state.trucks+1;
@@ -1041,6 +1128,7 @@ function take(a, k) {
       letterPolicy = {};
       visit('contract');
       render();
+      root.querySelector('.letter-well')?.scrollTo(0,0);
       break;
     case 'first':
       firstDispatch = !firstDispatch;
@@ -1117,7 +1205,52 @@ function take(a, k) {
     target?.focus({ preventScroll: true });
   }
 }
-document.addEventListener('change', e => { if (e.target.id === 'plan-unit') {planUnit=Number(e.target.value); openPanel('planner'); dialog.querySelector('select').focus();} });
+// A tap selects a unit. A vertical drag carries it out of the horizontally scrollable rack.
+let unitDrag, suppressRackClick = false;
+document.addEventListener('pointerdown', e => {
+  const chip = e.target.closest('.unit-chip');
+  if (!draft || !chip || !e.isPrimary || e.button !== 0) return;
+  unitDrag = {chip, id:e.pointerId, x:e.clientX, y:e.clientY};
+});
+function dropTarget(e) {
+  return document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-act="plan-town"],[data-act="plan-map-route"]');
+}
+document.addEventListener('pointermove', e => {
+  if (!unitDrag || unitDrag.id!==e.pointerId) return;
+  if (!unitDrag.badge) {
+    const dx=Math.abs(e.clientX-unitDrag.x), dy=Math.abs(e.clientY-unitDrag.y);
+    if (Math.max(dx,dy)<8 || (e.pointerType==='touch' && dx>dy)) return;
+    unitDrag.chip.setPointerCapture(e.pointerId);
+    unitDrag.badge=document.createElement('span');
+    unitDrag.badge.className='drag-unit';
+    unitDrag.badge.textContent=unitDrag.chip.textContent;
+    document.body.append(unitDrag.badge);
+  }
+  unitDrag.badge.style.transform=`translate(${e.clientX+8}px,${e.clientY-26}px)`;
+  const target=dropTarget(e);
+  unitDrag.target?.classList.remove('drop-target');
+  target?.classList.add('drop-target');
+  unitDrag.target=target;
+});
+function endUnitDrag(e) {
+  if (!unitDrag || unitDrag.id!==e.pointerId) return;
+  const drag=unitDrag;
+  unitDrag=null;
+  if (!drag.badge) return;
+  drag.badge.remove();
+  drag.target?.classList.remove('drop-target');
+  if (e.type==='pointercancel' || !draft) return;
+  suppressRackClick=true;
+  setTimeout(()=>{suppressRackClick=false;},0);
+  const target=dropTarget(e);
+  if (!target) return;
+  planUnit=Number(drag.chip.dataset.key);
+  const key=target.matches('.road-hit') ? nearestRoad(target.ownerSVGElement,e.clientX,e.clientY) : target.dataset.key;
+  take(target.dataset.act,key);
+}
+document.addEventListener('pointerup',endUnitDrag);
+document.addEventListener('pointercancel',endUnitDrag);
+
 let assignmentPress;
 function rememberAssignment(e) {
   const el = e.target.closest('[data-act="allocate"]');
@@ -1129,7 +1262,7 @@ document.addEventListener('keydown', e => {
 }, true);
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
-  if (!el || el.disabled) return;
+  if (!el || el.disabled || suppressRackClick) return;
   const intent = assignmentPress;
   assignmentPress = null;
   const advanced = !suspended && tick(Date.now());
@@ -1144,7 +1277,7 @@ document.addEventListener('click', (e) => {
       ? nearestRoad(el.ownerSVGElement, e.clientX, e.clientY)
       : el.dataset.key;
   const lane=el.matches('.road-hit') && laneById(key);
-  if(lane && window.innerWidth<=480 && activeLanes(state).some(l=>l.id!==key && l.from===lane.from && l.to===lane.to)) take('bundle',key);
+  if(!draft && lane && window.innerWidth<=480 && activeLanes(state).some(l=>l.id!==key && l.from===lane.from && l.to===lane.to)) take('bundle',key);
   else take(el.dataset.act, key);
 });
 let swipeStart;
@@ -1157,14 +1290,17 @@ document.addEventListener('touchend',e=>{
   const next=files[i+(dx<0?1:-1)];if(next)take('read',next.id);
 },{passive:true});
 document.addEventListener('keydown', (e) => {
+  if (draft && dialog.open && !dialog.matches(':modal') && e.key==='Escape') {
+    e.preventDefault(); requestDraftClose(); return;
+  }
   if(e.target.id==='notice' && ['Enter',' '].includes(e.key)){e.preventDefault();take('receipt');return;}
   if (e.target.matches('.road-hit') && ['Enter', ' '].includes(e.key)) {
     e.preventDefault();
-    take('lane', e.target.dataset.key);
+    take(e.target.dataset.act, e.target.dataset.key);
   }
 });
 dialog.addEventListener('click', (e) => {
-  if (e.target === dialog && !draft) close();
+  if (e.target === dialog && !draft) take('close');
 });
 function requestDraftClose() {
   if (!draft.steps.length) finishDraft(false);
@@ -1172,6 +1308,7 @@ function requestDraftClose() {
 }
 dialog.addEventListener('cancel', e => {
   if (draft) { e.preventDefault(); requestDraftClose(); }
+  else if (details?.kind==='spend') { e.preventDefault(); take('cancel-spend'); }
 });
 dialog.addEventListener('close', () => {
   if (!dialog.open) { details = null; if (draft) finishDraft(false); }

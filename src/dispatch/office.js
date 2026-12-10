@@ -49,7 +49,7 @@ export function commitments(state) {
     next = 'Westbank · '+(growth.offers?.westbank?'invitation ready':needs);
   }
   if(next) cards.push(button('goals',next));
-  return cards.length?`<div class="commitments">${cards.join('')}</div>`:'';
+  return cards.length?`<div class="board-commitments">${cards.join('')}</div>`:'';
 }
 export const memos = [
   ['opening','Northmarket','Rain cost two spaces per truck today. Try the spare unit on tomorrow’s food run.',s=>s.day===1 && roster(s,'idle').some(t=>!t.shopDays)],
