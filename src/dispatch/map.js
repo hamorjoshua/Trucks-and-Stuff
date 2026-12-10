@@ -196,12 +196,12 @@ function routeRow(lane, forecast, toward) {
     lane.id, 'route-row');
 }
 
-// The route popup's load, in the same cargo box and bar as the town sheet, with both sides of the order.
+// The route popup's load, in the same cargo box and bar as the town sheet.
 export function routeLoadBox(lane, forecast) {
+  // One figure, whichever limits the route: the order, or what is on hand if that is less.
   const { unit, order, ready, bar } = routeLoad(lane, forecast);
-  return `<section class="station-detail">${cargoBox(lane.cargo,
-    `<dl class="sum"><div class="formline part"><dt>Ordered</dt><dd>${unit(order)}</dd></div>` +
-    `<div class="formline part"><dt>On-hand</dt><dd>${unit(ready)}</dd></div></dl>${bar}`)}</section>`;
+  const [label, n] = ready < order ? ['On-hand', ready] : ['Ordered', order];
+  return `<section class="station-detail">${cargoBox(lane.cargo, `${totalLine(label, unit(n))}${bar}`)}</section>`;
 }
 
 // Expected, worked like a sum: production, storage and received above a rule, the total beneath.
