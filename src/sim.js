@@ -58,6 +58,12 @@ const PRODUCERS = {
   steelworks: { cargo: 'materials', amount: 14, storage: 66 },
   bayport: { cargo: 'materials', amount: 12, storage: 58 },
 };
+
+// The most a stop's warehouse holds of a cargo: Crossroads' receiving limit, or a supplier's storage.
+export function warehouseCapacity(id, cargo) {
+  if (id === 'crossroads') return DEPOT_LIMIT[cargo];
+  return PRODUCERS[id]?.cargo === cargo ? PRODUCERS[id].storage : null;
+}
 const ORDERS = {
   westbank: { food: 0, materials: 14 },
   northmarket: { food: 15, materials: 15 },

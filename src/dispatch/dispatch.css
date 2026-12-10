@@ -1969,3 +1969,10 @@ dialog[open]:not(.planning) {
 .station-detail .fulfillment { display:grid; gap:2px; margin-top:4px; padding-top:6px; border-top:1px dashed var(--cargo-edge); }
 .station-detail .fulfillment-title { font:700 12px var(--label); letter-spacing:.06em; text-transform:uppercase; color:var(--cargo-edge); }
 .station-detail .fulfillment .carry { padding:2px 0 4px; }
+
+/* Warehouse capacity under current stock: filled is stock, the rest is free space. */
+.station-now .warehouse { display:grid; gap:3px; padding:0 0 8px; }
+.station-now .warehouse-bar { display:block; height:12px; background:#fbf5e6; border:1px solid var(--cargo-edge); }
+.station-now .warehouse-bar i { display:block; height:100%; background:var(--cargo-fill); }
+.station-now .warehouse small { font:600 13px var(--label); color:#3b4a4f; }
+.station-now .formline + .warehouse { border:0; }

@@ -1,6 +1,6 @@
 import { daysUntilTransfer } from '../rival.js';
 import { mark, truckMark } from './marks.js';
-import { activeLanes, allNodes, DEPOT_LIMIT, DISRUPTIONS } from '../sim.js';
+import { activeLanes, allNodes, DEPOT_LIMIT, DISRUPTIONS, warehouseCapacity } from '../sim.js';
 import { icon } from '../icons.js';
 import { laneTarget, docketLimit } from './docket.js';
 import { button, short as townName, laneLabel } from './paper.js';
@@ -151,8 +151,15 @@ export function stationNow(state, forecast, id) {
   const node = state.nodes[id];
   const cargos = id === 'crossroads' ? Object.keys(DEPOT_LIMIT) : !forecast.demand[id] ? [id === 'cedar' ? 'food' : 'materials'] : [];
   if (!cargos.length) return '';
-  return `<section class="station-now"><h3>Current stock</h3><dl class="terms">${cargos.map(c =>
-    `<div class="formline cargo-${c}"><dt>${c[0].toUpperCase() + c.slice(1)}</dt><dd>${pallets(node.stock[c])}</dd></div>`).join('')}</dl></section>`;
+  // Each cargo's stock against its warehouse capacity: filled is stock, empty is free space.
+  return `<section class="station-now"><h3>Current stock</h3><dl class="terms">${cargos.map(c => {
+    const stock = node.stock[c];
+    const capacity = warehouseCapacity(id, c);
+    const bar = capacity ? `<div class="warehouse cargo-${c}"><span class="warehouse-bar" role="img" aria-label="${stock} of ${capacity} warehouse capacity">` +
+      `<i style="width:${100 * Math.min(stock, capacity) / capacity}%"></i></span>` +
+      `<small>Warehouse capacity ${capacity} · ${Math.max(0, capacity - stock)} free</small></div>` : '';
+    return `<div class="formline cargo-${c}"><dt>${c[0].toUpperCase() + c.slice(1)}</dt><dd>${pallets(stock)}</dd></div>${bar}`;
+  }).join('')}</dl></section>`;
 }
 
 // Why a route takes less than its order, in a word or two. The language pass will revisit these.
