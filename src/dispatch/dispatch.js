@@ -53,7 +53,7 @@ import {
   laneResult,
 } from './reports.js';
 import fleetPoster from '../art/print/fleet-poster.webp';
-import { atlas, stationDetails, stationNow, marker, shortageAlert } from './map.js';
+import { atlas, stationDetails, stationNow, routeLoadBox, marker, shortageAlert } from './map.js';
 import { mail, correspondence, line } from './mail.js';
 import {
   number,
@@ -684,7 +684,7 @@ function panelContent(kind, key) {
     return [roadName(l), `<div class="route-sheet">${routeBanner(l, roadName(l))}
       <div class="route-kicker"><span>${from} <i>→</i> ${short[l.to]}</span>${button('dispatch-order', state.priority === l.id ? 'First dispatch' : 'Priority', l.id, 'priority-link')}</div>
       <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
-      ${loadBar(l, run, from)}
+      ${routeLoadBox(l, forecast)}
       <div class="allocation">${allocation(l, run)}</div>
       ${fuelSum(l, run)}</div>`];
   }

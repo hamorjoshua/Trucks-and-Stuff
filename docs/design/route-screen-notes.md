@@ -73,7 +73,9 @@ tap zone is ambiguous; picking a cargo opens its popup. For now the popup holds 
 contents: where the road runs, Priority, cargo and distance, the load bar, the dispatch limit and
 Options, and fuel worked out as a sum (trucks that load × the round trip × the rate per km). The
 docket's "Stock at loading" and "Depot space at loading" were dropped: they repeat Expected On-hand
-and Ordered on the town sheets. Shortage alerts still open the old docket.
+and Ordered on the town sheets. The popup's load uses the town sheet's cargo box and truck bar (Ordered and On-hand, a block per
+truck, the rest in diagonal lines), so it no longer shows each truck's empty space or opens the
+load-and-shortfall detail; the old docket still does. Shortage alerts still open the old docket.
 
 Each popup opens with placeholder banner art (src/dispatch/route-art.js), drawn in SVG: the road's
 sign (US shield, state route square, county pentagon), a truck (a flatbed on beam runs), and the

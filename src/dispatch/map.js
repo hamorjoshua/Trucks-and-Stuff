@@ -166,25 +166,42 @@ export function stationNow(state, forecast, id) {
 const limitWord = { trucks: 'truck space', crew: 'loading crew', stock: 'not enough ready', supplied: 'not enough ready', road: 'road closed' };
 
 // One route: what the far end will take, and how much of that the trucks carry.
-function routeRow(lane, forecast, toward) {
+// A route's load, shared by the town sheet's route rows and the route popup.
+// The bar measures what this route could carry: the order, or what the sending end has on hand if that is less.
+// Pallets that were never there to take are not counted as left behind.
+function routeLoad(lane, forecast) {
   const run = forecast.lanes[lane.id];
   const beam = lane.cargo === 'beams';
   const unit = n => beam ? n + (n === 1 ? ' beam' : ' beams') : pallets(n);
   const loads = run.trucks.filter(t => t.loaded).map(t => ({ id: t.id, pallets: t.loaded, to: townName[lane.to] }));
-  // The bar measures what this route could carry: the order, or what the sending end has on hand if that is less.
-  // Pallets that were never there to take are not counted as left behind.
   const order = run.remaining;
   const ready = run.stock;
   const available = Math.min(order, ready);
-  const heading = ready < order ? `On hand ${unit(ready)}` : `Ordered ${unit(order)}`;
   const n = new Set(loads.map(load => load.id)).size;
   const why = run.quantity < available ? limitWord[docketLimit(lane, run)] : '';
   const note = !order ? 'Nothing ordered on this route' : !ready ? 'Nothing ready to load' : !run.assigned ? 'No trucks assigned' :
     `${run.quantity} taken by ${n} ${n === 1 ? 'truck' : 'trucks'}` +
     (run.quantity < available ? ` · <strong>${available - run.quantity} not taken${why ? ' · ' + why : ''}</strong>` : '');
+  return {
+    unit, order, ready,
+    heading: ready < order ? `On-hand ${unit(ready)}` : `Ordered ${unit(order)}`,
+    bar: available ? carryBar(loads, available, note, 'not taken') : `<small>${note}</small>`,
+  };
+}
+
+function routeRow(lane, forecast, toward) {
+  const { heading, bar } = routeLoad(lane, forecast);
   const place = toward ? 'To ' + townName[lane.to] : 'From ' + townName[lane.from];
-  return button('route', `<span class="route-head"><b>${place}${beam ? ' · beams' : ''}</b><span>${heading}</span></span>${
-    available ? carryBar(loads, available, note, 'not taken') : `<small>${note}</small>`}`, lane.id, 'route-row');
+  return button('route', `<span class="route-head"><b>${place}${lane.cargo === 'beams' ? ' · beams' : ''}</b><span>${heading}</span></span>${bar}`,
+    lane.id, 'route-row');
+}
+
+// The route popup's load, in the same cargo box and bar as the town sheet, with both sides of the order.
+export function routeLoadBox(lane, forecast) {
+  const { unit, order, ready, bar } = routeLoad(lane, forecast);
+  return `<section class="station-detail">${cargoBox(lane.cargo,
+    `<dl class="sum"><div class="formline part"><dt>Ordered</dt><dd>${unit(order)}</dd></div>` +
+    `<div class="formline part"><dt>On-hand</dt><dd>${unit(ready)}</dd></div></dl>${bar}`)}</section>`;
 }
 
 // Expected, worked like a sum: production, storage and received above a rule, the total beneath.
