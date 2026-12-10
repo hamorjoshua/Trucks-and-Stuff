@@ -1,12 +1,14 @@
 # Regional dispatch
 
-The live game opens at `/` and restores its existing device save. Its four primary views and this review posting share the implementation in `src/dispatch/`. Open `review.html` through the Vite development server to see the four screens and their control sheet. Each image opens its 3× capture. **Try view** opens the working composition. Reloading it reconstructs the day-30 tended posting in memory.
+The live game opens at `/` and restores its existing device save. Its four primary views and this review posting share the implementation in `src/dispatch/`. Open `review.html` through the Vite development server to see the four screens, dispatch board, Planning Table and control sheet. Each image opens its 3× capture. **Try view** opens the working composition. Reloading it reconstructs the day-30 tended posting in memory.
 
 | Day-30 view | Document height at 390 px | Captures |
 | --- | ---: | --- |
 | Atlas with the Cedar–Lakeside bypass open | 844 px | [1×](captures/map@1x.png) · [3×](captures/map@3x.png) |
+| Dispatch board with the Lakeside shortage | 844 px | [1×](captures/board@1x.png) · [3×](captures/board@3x.png) |
+| Planning Table with a staged Cedar–Lakeside assignment | 844 px | [1×](captures/planning@1x.png) · [3×](captures/planning@3x.png) |
 | Accepted Fairhaven agreement | 844 px | [1×](captures/contract@1x.png) · [3×](captures/contract@3x.png) |
-| Fleet roster with all nine vehicles | 844 px | [1×](captures/fleet@1x.png) · [3×](captures/fleet@3x.png) |
+| Fleet roster with load and wear tracks | 844 px | [1×](captures/fleet@1x.png) · [3×](captures/fleet@3x.png) |
 | Cash office with the day ledger | 844 px | [1×](captures/ledger@1x.png) · [3×](captures/ledger@3x.png) |
 | Shared control sheet | 844 px | [1×](captures/controls@1x.png) · [3×](captures/controls@3x.png) |
 
@@ -19,9 +21,9 @@ The atlas and roster start with $6,732. Lakeside is 15 food pallets short tomorr
 | Atlas | Which lane to inspect | The atlas tests truck assignments and opens the route that most reduces the network’s combined shortage tomorrow and the day after for the selected alert. A feeder recommendation identifies the day after tomorrow. Tap a road to inspect it, or tap the alert repeatedly to cycle through forecast shortages. The selected lane and both stops share an ink colour. |
 | Open lane | Choose a truck for tomorrow | Tap **Assign** once. The row offers the idle truck that reduces total shortages most. **Options** compares idle trucks and transfers that reduce total shortages, with separate Assign and Move actions. A transfer names the source route and shows the freight it loses on each day. Tap the load bar for exact truck loads and capacity by body in the forecast weather. When no move improves the network, the docket explains the limit and **Options → Full roster** opens manual assignment. |
 | Fleet | Which vehicle, then which lane | Tap the unit, then its destination. The second tap posts it. Each option lists body-specific capacity. |
-| Fairhaven letter | Sign the stated agreement | Tap **Accept** once. The impression and impact sound accompany the posting. The idle vehicle is nominated on the form. Choosing a different vehicle is a separate assignment decision. |
-| Workshop | Which vehicle to overhaul for $900 | Tap its priced row once. From Fleet, opening Workshop adds one navigation tap. |
-| Purchases | Which truck body to buy at the quoted price | Tap its priced row once. From Fleet, opening Purchases adds one navigation tap. |
+| Fairhaven letter | Sign the stated agreement | Tap **Sign** and confirm the quoted cost. The impression and impact sound accompany the posting. The idle vehicle is nominated on the form. Choosing a different vehicle is a separate assignment decision. |
+| Workshop | Which vehicle to overhaul for $900 | Choose the truck, then confirm the overhaul cost. |
+| Purchases | Which truck body to buy at the quoted price | Choose a body, then confirm the purchase to open the new truck’s assignment screen. |
 | Any primary view | Which speed to run | Tap pause, 1×, 4× or 10× once. Step advances one day directly. |
 
 ## Print and controls
@@ -36,4 +38,4 @@ Navy identifies controls and open files. Shortage notices and closures use rust 
 
 From the repository root, run `npm ci` and `npm run dev -- --port 3000`. The specimen lives at `/docs/design/dispatch/`. The review posting uses a deterministic day-30 fixture and stays in memory.
 
-Run `python docs/design/dispatch/capture.py` with Python Playwright and Chromium installed. Set `CHROMIUM` to override the browser executable, or pass `--url` to select another development server root. The four game captures use the live entry point with an isolated day-30 save. Only the control sheet uses the specimen URL. With Playwright Core available, run `node docs/ui/check.mjs` against the live game for new-game, contract, growth, service and save checks. The capture script exercises assignment, signing, an overhaul, a purchase, speed, motion and reduced motion. It checks every integer width from 360 through 430 px, including control bounds, overflow and the complete roster, then writes both image densities. The lowest tested text contrast across the sheets was 4.91:1.
+Run `python docs/design/dispatch/capture.py` with Python Playwright and Chromium installed. Set `CHROMIUM` to override the browser executable, or pass `--url` to select another development server root. The game captures use the live entry point with an isolated day-30 save. Only the control sheet uses the specimen URL. With Playwright Core available, run `node docs/ui/check.mjs` against the live game for new-game, contract, growth, service and save checks. The capture script exercises assignment, signing, an overhaul, a purchase, speed, motion and reduced motion. It checks every integer width from 360 through 430 px, including Atlas control bounds, header height and horizontal overflow, then writes both image densities. The lowest tested text contrast across the sheets was 4.91:1.

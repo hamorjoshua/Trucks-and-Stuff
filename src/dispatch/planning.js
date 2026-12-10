@@ -1,3 +1,4 @@
+import { docketLimit, laneTarget } from './docket.js';
 import { activeLanes, advanceDay, forecastDay, moveTruck, setPriority, truckLane, truckPayload, STEEL_PER_BEAM } from '../sim.js';
 import { REPAIR_COST } from '../upkeep.js';
 
@@ -75,6 +76,39 @@ export function pairedPlan(state, forecast, gap) {
     }
   }
   return best;
+}
+
+// A better body must move real freight. For a working donor, forecast the
+// reciprocal assignment too, so borrowing its capacity cannot hide a loss.
+export function fleetMismatches(state, forecast) {
+  const matches = new Map();
+  const lanes = activeLanes(state);
+  const byId = new Map(lanes.map(lane => [lane.id, lane]));
+  const crew = state.fleet.filter(t => !t.shopDays).map(truck => {
+    const home = byId.get(truckLane(state, truck.id));
+    const manifest = home && forecast.lanes[home.id].trucks.find(t => t.id === truck.id);
+    return {truck, home, manifest};
+  });
+  for (const {truck, home, manifest} of crew) {
+    if (!manifest || manifest.loaded < manifest.capacity) continue;
+    const run = forecast.lanes[home.id];
+    if (!laneTarget(home, run).gap || docketLimit(home, run) !== 'trucks') continue;
+    for (const partner of crew) {
+      const other = partner.home;
+      if (other === home || (other && !partner.manifest)) continue;
+      if (truckPayload(partner.truck.type, home, forecast.weather, state.loadingDock) <= manifest.capacity) continue;
+      if (other && !truckPayload(truck.type, other, forecast.weather, state.loadingDock)) continue;
+      const replacement = moveTruck(state, truck.id, other?.id ?? 'idle');
+      const swapped = moveTruck(replacement, partner.truck.id, home.id);
+      const next = forecastDay(swapped);
+      if (next.lanes[home.id].quantity <= run.quantity) continue;
+      if (other && next.lanes[other.id].quantity < forecast.lanes[other.id].quantity) continue;
+      if (!matches.has(truck.id)) matches.set(truck.id, partner.truck.id);
+      if (other && !matches.has(partner.truck.id)) matches.set(partner.truck.id, truck.id);
+      break;
+    }
+  }
+  return matches;
 }
 
 // Both the Fleet roster and the table compare the same truck against its current assignment.

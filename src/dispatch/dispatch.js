@@ -1,5 +1,5 @@
 import { goals, contracts, commitments, memos, interruption, seasonDial, pausesFor } from './office.js';
-import { rankedMoves, decisionLens, pairedPlan, reconcile } from './planning.js';
+import { fleetMismatches, rankedMoves, decisionLens, pairedPlan, reconcile } from './planning.js';
 import { engraving } from '../art.js';
 import {
   activeLanes,
@@ -151,15 +151,16 @@ function mapScreen() {
   const alerts = forecast.shortage.length;
   const boardLabel = state.stopCard ? 'Clock stopped' : alerts ? 'Board · '+alerts : 'Board';
   return `<main class="map-page ${laneId ? 'withdrawn' : ''}"><header class="atlas-title">
-    <div><small class="atlas-date">${draft ? 'Draft' : 'Forecast'} · Day ${forecast.day} · ${CONDITIONS[forecast.weather].name}</small><h1>Freight atlas</h1></div>
-    ${button('zoom',zoomed?'−':'+','','frame-button atlas-zoom',`aria-label="${zoomed?'Zoom out':'Zoom in'}" aria-pressed="${zoomed}"`)}<div class="atlas-tools">${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':''),'aria-label="Dispatch board, '+alerts+' shortages"')}
-    ${button('planner','Plan dispatch','','frame-button plan-launch')}</div></header>
+    <div><small class="atlas-date"><span class="atlas-mode">${draft ? 'Draft' : 'Forecast'} · </span>Day ${forecast.day} · ${CONDITIONS[forecast.weather].name}</small><h1>Freight atlas</h1></div>
+    ${button('zoom',zoomed?'−':'+','','frame-button atlas-zoom',`aria-label="${zoomed?'Zoom out':'Zoom in'}" aria-pressed="${zoomed}"`)}
+    ${draft ? button('plan-park','Park in reserve','idle','frame-button park-unit') : `<div class="atlas-tools">${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':''),'aria-label="Dispatch board, '+alerts+' shortages"')}
+    ${button('planner','Plan<span class="dispatch-word">&nbsp;dispatch</span>','','frame-button plan-launch','aria-label="Plan dispatch"')}</div>`}</header>
     ${atlas(state,forecast,laneId,draft?.forecast)}
     ${laneId && !draft ? laneSheet(currentLane(),cause ? gap : null) : ''}</main>`;
 }
 function fleetScreen() {
   const idle = roster(state, 'idle').length;
-  const reserves = roster(state,'idle').filter(t => !t.shopDays);
+  const mismatches = fleetMismatches(state,forecast);
   const recommendations = new Map();
   const groups=new Map(['Needs attention','Spare capacity','Mismatched','Working','Reserve'].map(k=>[k,[]]));
   for(const t of state.fleet) {
@@ -173,12 +174,10 @@ function fleetScreen() {
       if (best && best.lens.pallets > decisionLens(state).pallets)
         recommendations.set(t.id, 'Best run · '+routeName(best.lane.id)+' (+'+(best.lens.pallets-decisionLens(state).pallets)+' plt)');
     }
-    else if(manifest && manifest.loaded<manifest.capacity) group='Spare capacity';
-    else if (manifest && laneTarget(lane,forecast.lanes[lane.id]).gap > 0 &&
-      docketLimit(lane,forecast.lanes[lane.id]) === 'trucks' && reserves.some(spare =>
-        truckPayload(spare.type,lane,forecast.weather,state.loadingDock) > manifest.capacity &&
-        forecastDay(moveTruck(moveTruck(state,t.id,'idle'),spare.id,lane.id)).lanes[lane.id].quantity >
-          forecast.lanes[lane.id].quantity)) group='Mismatched';
+    else if (mismatches.has(t.id)) {
+      group='Mismatched';
+      recommendations.set(t.id,'Swap with No. '+no(mismatches.get(t.id)));
+    } else if(manifest && manifest.loaded<manifest.capacity) group='Spare capacity';
     groups.get(group).push(t);
   }
   return `<main class="fleet-page"><header class="fleet-mast"><div class="paper-title"><h1>Fleet roster</h1></div><div class="fleet-totals">${state.trucks} units <i>/</i> ${idle} idle</div><div class="fleet-plate"><img src="${fleetPoster}" width="1280" height="264" alt="A freight poster showing a mustard box truck, red flatbed and cream refrigerated truck"></div></header>
@@ -964,6 +963,15 @@ function take(a, k) {
     if (a === 'plan-town' || routes.length > 1) { openPanel('map-routes',routes); return; }
     a = 'plan-move';
   }
+  if (a === 'plan-park' && draft) {
+    const unit = truckById(planUnit);
+    if (unit.shopDays || truckLane(state,unit.id) === 'idle') {
+      openPanel('planner');
+      announce('No. '+no(unit.id)+(unit.shopDays ? ' is in the workshop.' : ' is already in reserve.'));
+      return;
+    }
+    a = 'plan-move';
+  }
   if (a==='plan-move' && draft && !rankedMoves(state,forecast,truckById(planUnit)).some(o=>o.lane.id===k)) {
     openPanel('planner');
     announce('No. '+no(planUnit)+' cannot be reassigned to that route.'); return;
@@ -1245,7 +1253,7 @@ document.addEventListener('pointerdown', e => {
   chip.setPointerCapture(e.pointerId);
 });
 function dropTarget(e) {
-  const target = document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-act="plan-town"],[data-act="plan-map-route"]');
+  const target = document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-act="plan-town"],[data-act="plan-map-route"],.park-unit');
   return target?.matches('.road-hit') ? nearestRoad(target,e.clientX,e.clientY) : target;
 }
 function previewDrop(drag,target) {
@@ -1255,20 +1263,25 @@ function previewDrop(drag,target) {
   const unit = 'No. '+no(drag.truck.id);
   if (!target) return unit;
   const {act,key} = target.dataset;
-  const routes = mapRouteIds(act,key);
+  const routes = key === 'idle' ? [key] : mapRouteIds(act,key);
   const options = rankedMoves(state,forecast,drag.truck).filter(o => routes.includes(o.lane.id));
   const place = act === 'plan-town' ? names[key] : routeName(key);
   if (!options.length) {
-    const reason = drag.truck.shopDays ? 'In workshop' :
+    const reason = drag.truck.shopDays ? 'In workshop' : key === 'idle' ? 'Already in reserve' :
       routes.length === 1 && truckLane(state,drag.truck.id) === routes[0] ? 'Already assigned' : 'No eligible route';
     return unit+' · '+place+' — '+reason;
   }
   const best = options[0];
   const choice = options.length > 1 ? options.length+' routes · Best: ' : '';
-  const change = best.lens.pallets-decisionLens(state).pallets;
-  return unit+' · '+choice+routeName(best.lane.id)+'\n'+
-    (best.blocked === 'closed' ? 'Road closed · ' : '')+
-    best.loaded+'/'+best.capacity+' '+loadUnit(best.lane.cargo,best.capacity)+' loaded · '+delta(change)+' plt delivered over 2 days';
+  const base = decisionLens(state);
+  const profit = best.lens.profit-base.profit;
+  const lines = [unit+' · '+choice+(key === 'idle' ? 'Park in reserve' : routeName(best.lane.id))];
+  if (key !== 'idle') lines.push((best.blocked === 'closed' ? 'Road closed · ' : '')+
+    best.loaded+'/'+best.capacity+' '+loadUnit(best.lane.cargo,best.capacity)+' loaded');
+  lines.push('2 days · '+delta(best.lens.pallets-base.pallets)+' plt delivered · '+(profit>0?'+':'')+money(profit)+' profit');
+  const donor = laneById(truckLane(state,drag.truck.id));
+  if (donor) lines.push(routeName(donor.id)+' tomorrow: '+delta(0-best.sourceLoss)+' '+loadUnit(donor.cargo,Math.abs(best.sourceLoss)));
+  return lines.join('\n');
 }
 document.addEventListener('pointermove', e => {
   const drag = unitDrag;
@@ -1291,7 +1304,8 @@ document.addEventListener('pointermove', e => {
   const target = dropTarget(e);
   if (target !== drag.target) drag.badge.textContent = previewDrop(drag,target);
   const x = Math.max(4,Math.min(e.clientX+8,innerWidth-drag.badge.offsetWidth-4));
-  const y = Math.max(4,e.clientY-drag.badge.offsetHeight-12);
+  const above = e.clientY-drag.badge.offsetHeight-12;
+  const y = above >= 4 ? above : Math.min(e.clientY+16,innerHeight-drag.badge.offsetHeight-4);
   drag.badge.style.transform = `translate(${x}px,${y}px)`;
 });
 function endUnitDrag(e) {

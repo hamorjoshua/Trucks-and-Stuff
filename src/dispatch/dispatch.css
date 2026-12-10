@@ -1869,6 +1869,8 @@ dialog.planning[open] { z-index:12; }
 @media(prefers-reduced-motion:reduce){.posted,.struck {animation:none!important} }
 .drag-unit { max-width:min(280px,calc(100vw - 8px)); white-space:pre-line; position:fixed; left:0; top:0; z-index:30; pointer-events:none; padding:5px 10px;
   color:#fff2ca; background:#243e44; border:1px solid #e2bb75; font:700 15px var(--label); }
+.park-unit { border:1px dashed var(--gold); }
+.park-unit.drop-target { background:var(--gold); color:var(--ink); }
 .station.drop-target { outline:3px solid #ad702c; }
 .road-hit.drop-target { stroke:#c3994380; }
 @media(max-height:649px) and (max-width:719px) {
@@ -1886,11 +1888,11 @@ dialog.planning[open] { z-index:12; }
 
 @media(max-width:480px) {
   .atlas-title, .map-page.withdrawn .atlas-title {
-    display:grid;
-    grid-template-columns:minmax(0,1fr) auto;
-    gap:4px 8px;
-    padding:6px 10px;
+    gap:4px;
+    padding:2px 6px;
   }
-  .atlas-title .atlas-tools { grid-column:1/-1; gap:8px; }
-  .atlas-title .atlas-tools button { flex:1; min-height:38px; font-size:15px; }
+  .atlas-title .atlas-mode, .atlas-title .dispatch-word { display:none; }
+  .atlas-title .atlas-date { display:block; letter-spacing:0; }
+  .atlas-title .frame-button { min-width:44px; min-height:44px; padding-inline:7px; }
+  .atlas-title .atlas-tools { gap:4px; }
 }

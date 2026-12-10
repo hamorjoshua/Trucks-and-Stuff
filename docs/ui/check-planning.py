@@ -1,5 +1,6 @@
 """Run against a local build with Python Playwright and Chromium installed."""
 import os
+import re
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -69,8 +70,73 @@ def check(browser, url):
     page.close()
 
 
+def check_drag(browser, url):
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+    page.goto(url)
+    page.locator('[data-act="planner"]').click()
+    live = page.evaluate('JSON.parse(localStorage.getItem("trucks-and-stuff-v1")).lanes')
+    chip = page.locator('.unit-chip[data-key="1"]')
+    chip.click()
+    reserve = page.locator(".park-unit")
+    card = page.locator(".drag-unit")
+    rack = page.locator(".unit-rack")
+    panel = page.locator("#panel")
+    cdp = page.context.new_cdp_session(page)
+
+    def center(el):
+        rect = el.bounding_box()
+        return {"x": rect["x"] + rect["width"]/2, "y": rect["y"] + rect["height"]/2}
+
+    def touch(kind, point=None):
+        cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [point] if point else []})
+
+    row = panel.locator('.move-row[data-key="idle"]')
+    profit = row.locator('span').last.inner_text()
+    delivered = row.locator('b').inner_text()
+    loss = row.locator('small').inner_text().split(" loses ")[1].split()[0]
+    chip.scroll_into_view_if_needed()
+    touch("touchStart", center(chip))
+    lane = "cedar-lakeside"
+    road = page.locator(f'.road-hit[data-key="{lane}"]')
+    point = road.evaluate("""road => {
+      for (let step = 1; step < 20; step++) {
+        const p = road.getPointAtLength(road.getTotalLength()*step/20).matrixTransform(road.getScreenCTM());
+        if (document.elementFromPoint(p.x,p.y) === road) return {x:p.x,y:p.y};
+      }
+    }""")
+    touch("touchMove", point)
+    lane_row = panel.locator(f'.move-row[data-key="{lane}"]')
+    expect(card).to_contain_text(lane_row.locator("span").last.inner_text()+" profit")
+    expect(card).to_contain_text(lane_row.locator("b").inner_text()+" plt delivered")
+    touch("touchMove", center(page.locator('.station[data-key="lakeside"]')))
+    expect(card).to_contain_text("profit")
+    expect(card).to_contain_text("tomorrow")
+    touch("touchMove", center(reserve))
+    expect(card).to_contain_text("Park in reserve")
+    expect(card).to_contain_text(profit+" profit")
+    expect(card).to_contain_text(delivered+" plt delivered")
+    expect(card).to_contain_text("Cedar → Crossroads · food tomorrow: -"+loss+" plt")
+    touch("touchCancel")
+    expect(card).to_have_count(0)
+    expect(panel.locator('[data-act="file"]')).to_be_disabled()
+
+    touch("touchStart", center(chip))
+    touch("touchMove", center(reserve))
+    expect(reserve).to_have_class(re.compile("drop-target"))
+    touch("touchEnd")
+    expect(rack.locator('[data-key="1"]')).to_contain_text("Reserve")
+    assert page.evaluate('JSON.parse(localStorage.getItem("trucks-and-stuff-v1")).lanes') == live
+    reserve.click()
+    expect(panel.locator('.panel-status')).to_contain_text("already in reserve")
+    panel.locator('[data-act="file"]').click()
+    after = page.evaluate('JSON.parse(localStorage.getItem("trucks-and-stuff-v1")).lanes')
+    assert 1 not in after['cedar-crossroads']['ids']
+    page.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM", "/usr/bin/chromium"))
         check(browser, os.environ.get("UI_URL", "http://localhost:3000"))
+        check_drag(browser, os.environ.get("UI_URL", "http://localhost:3000"))
         browser.close()

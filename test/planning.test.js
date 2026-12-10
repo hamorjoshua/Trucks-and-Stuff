@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { advanceDay, forecastDay, moveTruck, newGame, STEEL_PER_BEAM } from '../src/sim.js';
-import { decisionLens, pairedPlan, rankedMoves } from '../src/dispatch/planning.js';
+import { decisionLens, fleetMismatches, pairedPlan, rankedMoves } from '../src/dispatch/planning.js';
 
 test('draft lens counts freight once, includes beam equivalents and expected repairs, and preserves the live game', () => {
   let state = newGame(0);
@@ -45,4 +45,31 @@ test('Fleet and planning route comparisons use the same two-day totals and truck
     }
   }
   assert.deepEqual(state, snapshot);
+});
+
+test('Fleet identifies both working bodies in a productive swap with no reserves', () => {
+  let state = newGame(0);
+  for (const truck of state.fleet) state = moveTruck(state, truck.id, 'bayport-crossroads');
+  state = moveTruck(state, 1, 'cedar-lakeside');
+  state = moveTruck(state, 2, 'steelworks-crossroads');
+  state.fleet[1].type = 'refrigerated';
+  state.nodes.crossroads.stock.materials = 0;
+  state.cedarFirst = 'cedar-lakeside';
+
+  const before = structuredClone(state);
+  const pairs = fleetMismatches(state, forecastDay(state));
+  assert.equal(pairs.get(1), 2);
+  assert.equal(pairs.get(2), 1);
+  assert.deepEqual(state, before);
+
+  // On two capacity-limited materials lanes a bigger body only moves the loss.
+  for (const truck of state.fleet) truck.type = truck.id === 1 ? 'standard' : 'refrigerated';
+  state = moveTruck(state, 1, 'crossroads-northmarket-materials');
+  state.nodes.crossroads.stock.materials = 45;
+  state.nodes.steelworks.stock.materials = 32;
+  const forecast = forecastDay(state);
+  const swapped = forecastDay(moveTruck(moveTruck(state, 1, 'steelworks-crossroads'), 2, 'crossroads-northmarket-materials'));
+  assert.ok(swapped.lanes['steelworks-crossroads'].quantity > forecast.lanes['steelworks-crossroads'].quantity);
+  assert.ok(swapped.lanes['crossroads-northmarket-materials'].quantity < forecast.lanes['crossroads-northmarket-materials'].quantity);
+  assert.equal(fleetMismatches(state, forecast).size, 0);
 });

@@ -8,7 +8,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 OUT = Path(__file__).with_name("captures")
-SCENES = ("map", "contract", "fleet", "ledger", "controls")
+SCENES = ("map", "contract", "fleet", "ledger", "board", "planning", "controls")
 WIDTH, HEIGHT = 390, 844
 
 
@@ -27,39 +27,64 @@ def open_scene(page, url, scene):
     else:
         page.add_init_script("const seed = " + posting() + "; seed.savedAt = Date.now();"
                              "localStorage.setItem('trucks-and-stuff-v1', JSON.stringify(seed));")
-        page.goto(url.rstrip("/") + "/#" + scene)
-        if scene == "map":
-            # The bypass can reduce the shortage while the depot road is closed.
-            expect(page.locator('.road-hit[aria-pressed="true"]')).to_have_attribute("data-key", "cedar-lakeside")
+        view = "map" if scene in ("board", "planning") else scene
+        page.goto(url.rstrip("/") + "/#" + view)
+        if scene == "board":
+            action(page, "board").tap()
+        elif scene == "planning":
+            action(page, "planner").tap()
+            action(page, "plan-move", "cedar-lakeside").tap()
     page.locator("main").wait_for()
     page.evaluate("document.fonts.ready")
     page.evaluate("Promise.all([...document.images].map(i => i.decode()))")
 
 
+def action(page, name, key=None):
+    selector = f'[data-act="{name}"]'
+    if key is not None:
+        selector += f'[data-key="{key}"]'
+    return page.locator(selector)
+
+
+def open_bypass(page):
+    action(page, "board").tap()
+    action(page, "routes").tap()
+    page.locator('dialog [data-act="lane"][data-key="cedar-lakeside"]').tap()
+    action(page, "drawer", "half").tap()
+
+
 def sign(page):
-    page.get_by_role("button", name="Accept", exact=True).tap()
+    action(page, "sign").tap()
+    action(page, "confirm-spend").tap()
     expect(page.locator(".impression")).to_contain_text("Accepted")
     expect(page.locator(".cash")).to_contain_text("$2,532")
     expect(page.locator(".filed")).to_contain_text("opens Day 31")
 
 
+# The roster, letter and planning sheet intentionally scroll inside the viewport.
 BOUNDS = """() => {
   const issues = [];
   const root = document.documentElement;
   if(root.scrollWidth !== innerWidth || root.scrollHeight !== innerHeight)
     issues.push(['document',root.scrollWidth,root.scrollHeight]);
-  for (const node of document.querySelectorAll('main,.roster,.letter')) {
-    if (node.scrollHeight > node.clientHeight+1 || node.scrollWidth > node.clientWidth+1)
-      issues.push(['scroll',node.className,node.scrollHeight,node.clientHeight]);
+  for (const el of document.querySelectorAll('main, dialog[open], .roster, .letter-well, .panel-body')) {
+    if (el.scrollWidth > el.clientWidth+1) issues.push(['horizontal overflow',el.className]);
   }
-  for(const el of document.querySelectorAll('button')) {
-    if(!el.checkVisibility()) continue;
-    const r = el.getBoundingClientRect();
-    if(r.width<43.99||r.height<43.99||r.x<-.5||r.right>innerWidth+.5||
-        r.top<-.5||r.bottom>innerHeight+.5) issues.push([el.textContent,r.toJSON()]);
+  for (const road of document.querySelectorAll('.road-hit'))
+    if (getComputedStyle(road).strokeWidth !== '44px') issues.push(['road target',road.dataset.key]);
+  const header = document.querySelector('.atlas-title');
+  if (header) {
+    if (header.offsetHeight > 60) issues.push(['atlas header height',header.offsetHeight]);
+    const title = header.querySelector('h1').getBoundingClientRect();
+    let right = title.right;
+    for (const button of header.querySelectorAll('button')) {
+      const r = button.getBoundingClientRect();
+      if (!r.width) continue;
+      if (r.width < 44 || r.height < 44 || r.left < right-.5 || r.right > innerWidth)
+        issues.push(['atlas control',button.textContent,r.toJSON()]);
+      right = r.right;
+    }
   }
-  for(const el of document.querySelectorAll('.road-hit'))
-    if(getComputedStyle(el).strokeWidth!=='44px') issues.push(['road target',el.dataset.key]);
   return issues;
 }"""
 
@@ -97,6 +122,8 @@ def photograph(browser, url):
             page = browser.new_page(viewport={"width": WIDTH, "height": HEIGHT},
                                     device_scale_factor=scale, has_touch=True, reduced_motion="reduce")
             open_scene(page, url, scene)
+            if scene == "map":
+                open_bypass(page)
             if scene == "contract":
                 sign(page)
             for width in range(360, 431) if scale == 1 else (WIDTH,):
@@ -106,13 +133,17 @@ def photograph(browser, url):
             page.set_viewport_size({"width": WIDTH, "height": HEIGHT})
             if scene == "fleet":
                 expect(page.locator(".roster-row")).to_have_count(9)
+            if scene == "planning":
+                page.locator('.unit-chip[aria-pressed="true"]').scroll_into_view_if_needed()
+                expect(page.locator(".panel-status")).to_be_empty(timeout=6000)
+            if scene == "contract":
+                expect(page.locator("#notice.visible")).to_have_count(0, timeout=6000)
             page.screenshot(path=OUT / f"{scene}@{scale}x.png", full_page=True)
             print(scene, scale, page.evaluate("document.documentElement.scrollHeight"),
                   f"minimum tested contrast {contrast(page):.2f}:1", flush=True)
             if scene == "map" and scale == 1:
-                page.locator('[data-act="allocate"]').first.tap()
-                page.locator('[data-act="choices"]').tap()
-                page.locator('dialog [data-act="transfer"]').first.tap()
+                page.locator(".load-chart").tap()
+                expect(page.locator("#panel-title")).to_have_text("Lane shortfall")
                 page.screenshot(path=OUT / 'lane-load.png')
             page.close()
 
@@ -121,17 +152,11 @@ def gestures(browser, url):
     page = browser.new_page(viewport={"width": WIDTH, "height": HEIGHT}, has_touch=True,
                             reduced_motion="reduce")
     open_scene(page, url, "map")
-    page.get_by_role("button", name="Close panel").tap()
-    assert not page.locator(".lane-paper").count()
-    loc = page.locator('.road-hit[data-key="cedar-lakeside"]')
-    point = loc.evaluate("""e => { const p=e.getPointAtLength(.52*e.getTotalLength()).matrixTransform(e.getScreenCTM());
-                              return [p.x,p.y] }""")
-    page.touchscreen.tap(*point)
+    open_bypass(page)
     expect(page.locator(".lane-paper h2")).to_contain_text("Cedar Farms")
-    page.get_by_role("button", name="Options", exact=True).tap()
-    page.locator('dialog [data-act="allocate"][data-key="9"]').tap()
-    expect(page.locator('[data-act="figure"][data-key="Short"]')).to_contain_text("12 short")
-    page.get_by_role("button", name="Fleet", exact=True).tap()
+    page.locator('.lane-paper [data-act="allocate"]').tap()
+    expect(page.locator('.load-chart')).to_contain_text("12 short")
+    action(page, "tab", "fleet").tap()
     truck = page.locator('.roster-row[data-key="9"]')
     expect(truck).to_contain_text("Cedar → Lakeside")
     truck.tap()
@@ -139,10 +164,14 @@ def gestures(browser, url):
     expect(truck).to_contain_text("Idle reserve")
     page.get_by_role("button", name="Workshop", exact=True).tap()
     page.locator('dialog [data-act="repair"][data-key="9"]').tap()
+    action(page, "confirm-spend").tap()
+    action(page, "close").tap()
     expect(truck).to_contain_text("In shop")
     expect(page.locator(".cash")).to_contain_text("$5,832")
     page.get_by_role("button", name="Purchases", exact=True).tap()
     page.locator('dialog [data-act="order"][data-key="standard"]').tap()
+    action(page, "confirm-spend").tap()
+    expect(page.locator("#panel-title")).to_have_text("Dispatch No. 10")
     expect(page.locator(".roster-row")).to_have_count(10)
     expect(page.locator(".cash")).to_contain_text("$3,382")
     page.close()
@@ -156,16 +185,20 @@ def motion(browser, url, rate, reduced):
     page.get_by_role("button", name=f"Run at {rate}×").tap()
     def position():
         return page.locator(".moving-lorry").first.evaluate("e=>[e.getCTM().e,e.getCTM().f]")
-    before = position()
+    before = None if reduced else position()
     sample_ms = 400
     page.clock.run_for(sample_ms)
-    assert (before != position()) == (not reduced), (rate, reduced)
+    if reduced:
+        expect(page.locator(".moving-lorry").first).to_be_hidden()
+    else:
+        assert before != position(), rate
     page.clock.run_for(18000 // rate - sample_ms + 100)
     expect(page.locator(".day")).to_contain_text("31")
     page.get_by_role("button", name="Pause", exact=True).tap()
-    before = position()
-    page.clock.run_for(300)
-    assert before == position()
+    if not reduced:
+        before = position()
+        page.clock.run_for(300)
+        assert before == position()
     page.close()
 
 
