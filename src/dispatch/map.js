@@ -206,9 +206,10 @@ export function routeLoadCargo(lane, forecast, pinned = false) {
   const pin = button('pin-forecast', icon('pin'), lane.id, 'pin-forecast', `aria-label="${pinned ? 'Unpin' : 'Pin'} the route forecast" aria-pressed="${pinned}"`);
   return cargoBox(lane.cargo, `${totalLine(label, unit(n))}${bar}`, pin);
 }
-// While the forecast is pinned, this copy stays in place greyed out, so nothing below it moves.
+// While the forecast is pinned, its cargo box stays in place greyed out, so nothing below it moves.
 export function routeLoadBox(lane, forecast, pinned = false) {
-  return `<section class="station-detail ${pinned ? 'pinned-away" aria-hidden="true' : 'route-drop'}"><h3>Day ${forecast.day} route forecast</h3>${routeLoadCargo(lane, forecast, pinned)}</section>`;
+  const cargo = routeLoadCargo(lane, forecast, pinned);
+  return `<section class="station-detail${pinned ? '' : ' route-drop'}"><h3>Day ${forecast.day} route forecast</h3>${pinned ? `<div class="pinned-away" aria-hidden="true">${cargo}</div>` : cargo}</section>`;
 }
 
 // Expected, worked like a sum: production, storage and received above a rule, the total beneath.
