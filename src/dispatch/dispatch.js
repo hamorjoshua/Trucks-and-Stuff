@@ -124,21 +124,23 @@ function truckChips(lane) {
       aria-label="No. ${no(t.id)}, ${TRUCK_TYPES[t.type].label}, ${payload} ${unit} here, ${blocked || where}. Drag onto the route forecast to assign it here.">
       ${mark(t.type)}<b>${no(t.id)}</b><small>${payload} ${unit}.</small></button>`;
   };
-  const groups = new Map();
+  // Trucks already here are left out. Free trucks come first; the rest sit in one
+  // bordered box per cargo, with a row for each route that cargo runs on.
+  const byLane = new Map();
   for (const t of state.fleet) {
     const home = truckLane(state, t.id);
-    if (!groups.has(home)) groups.set(home, []);
-    groups.get(home).push(t);
+    if (home === lane.id) continue;
+    if (!byLane.has(home)) byLane.set(home, []);
+    byLane.get(home).push(t);
   }
-  const order = ['idle', lane.id, ...activeLanes(state).map(l => l.id).filter(id => id !== lane.id)];
-  const sections = order.filter(id => groups.has(id)).map(id => {
-    const tray = `<div class="chip-tray">${groups.get(id).map(chip).join('')}</div>`;
-    if (id === 'idle') return `<div class="chip-group free">${tray}</div>`;
-    const route = laneById(id);
-    const label = (id === lane.id ? 'This route · ' : '') + roadName(route) + ' · ' + route.cargo;
-    return `<div class="chip-group cargo-${route.cargo}"><h4>${label}</h4>${tray}</div>`;
+  const tray = list => `<div class="chip-tray">${list.map(chip).join('')}</div>`;
+  const free = byLane.has('idle') ? `<div class="chip-box free"><div class="chip-route"><span>Free<small>Not on a route</small></span>${tray(byLane.get('idle'))}</div></div>` : '';
+  const boxes = ['food', 'materials', 'beams'].map(cargo => {
+    const rows = activeLanes(state).filter(l => l.cargo === cargo && byLane.has(l.id)).map(l =>
+      `<div class="chip-route"><span>${roadName(l)}<small>${short[l.from]} → ${short[l.to]}</small></span>${tray(byLane.get(l.id))}</div>`).join('');
+    return rows ? `<div class="chip-box cargo-${cargo}"><h4>${cargoName[cargo]}</h4>${rows}</div>` : '';
   }).join('');
-  return `<section class="truck-chips"><h3>Trucks</h3>${sections}</section>`;
+  return `<section class="truck-chips"><h3>Trucks</h3>${free}${boxes || (free ? '' : '<p class="chip-none">Every truck is on this route.</p>')}</section>`;
 }
 // Put a dragged truck on the open route, keeping the route popup open.
 function assignToRoute(id) {
