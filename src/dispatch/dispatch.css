@@ -2008,3 +2008,4 @@ dialog[open]:not(.planning) {
 .truck-chips .chip-cargo { border:1.5px solid var(--cargo-edge); background:var(--cargo-tint); padding:4px 6px 6px; }
 .truck-chips .chip-cargo h5 { margin:0 0 4px; font:700 10px var(--label); letter-spacing:.06em; text-transform:uppercase; color:var(--cargo-edge); }
 .chip-none { margin:0; font:500 13px var(--label); opacity:.7; }
+.truck-chips .road-link { padding:0; border:0; background:none; font:inherit; color:inherit; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; cursor:pointer; }

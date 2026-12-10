@@ -147,7 +147,7 @@ function truckChips(lane) {
   const boxes = [...roads.values()].map(lanes => {
     const l = lanes[0];
     const parts = lanes.map(r => `<div class="chip-cargo cargo-${r.cargo}"><h5>${cargoName[r.cargo]}</h5>${tray(byLane.get(r.id))}</div>`).join('');
-    return `<div class="chip-road"><h4>${roadName(l)}</h4><div class="chip-parts">${parts}</div></div>`;
+    return `<div class="chip-road"><h4>${button(activeLanes(state).some(r => r.id !== l.id && r.from === l.from && r.to === l.to) ? 'bundle' : 'route', roadName(l), l.id, 'road-link')}</h4><div class="chip-parts">${parts}</div></div>`;
   }).join('');
   return `<section class="truck-chips"><h3>Trucks</h3>${free}${boxes || (free ? '' : '<p class="chip-none">Every truck is on this route.</p>')}</section>`;
 }
