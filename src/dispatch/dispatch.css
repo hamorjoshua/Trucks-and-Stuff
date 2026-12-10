@@ -1904,9 +1904,19 @@ dialog.planning[open] { z-index:12; }
 .station-detail .terms { margin:4px 0 8px; }
 .station-detail .carry { display:grid; gap:4px; padding:4px 0 8px; }
 .station-detail .carry-bar { display:flex; height:16px; background:#e3d7bd; border:1px solid #8c7f62; overflow:hidden; }
-.station-detail .carry-bar i { flex:none; height:100%; background:#47685b; box-shadow:inset -2px 0 #f6edda;
+.station-detail .carry-bar i { flex:none; height:100%; background:var(--cargo-fill); box-shadow:inset -2px 0 #f6edda;
   font:700 10px/16px var(--label); font-style:normal; color:#f6edda; text-align:center; overflow:hidden; }
-.station-detail .carry-bar i:nth-child(even) { background:#5d7d70; }
+.station-detail .carry-bar i:nth-child(even) { background:var(--cargo-fill-alt); }
 .station-detail .carry small { font:600 13px var(--label); color:#3b4a4f; }
 .station-detail .carry strong { color:var(--red); }
-.station-detail .terms + .terms { border-top:0; margin-top:-8px; }
+
+/* One tinted box per commodity, so food and materials never share a block. */
+.station-detail .cargo-box { border:1px solid var(--cargo-edge); background:var(--cargo-tint); padding:0 10px 4px; }
+.station-detail .cargo-box + .cargo-box { margin-top:8px; }
+.station-detail .cargo-box h4 { margin:0 -10px; padding:3px 10px; background:var(--cargo-edge); color:#fbf5e6;
+  font:700 12px/1.4 var(--label); letter-spacing:.08em; text-transform:uppercase; }
+.station-detail .cargo-box .terms { border-top:0; margin:0; }
+.station-detail .cargo-box .carry-bar { background:#fbf5e6; border-color:var(--cargo-edge); }
+.station-detail .cargo-box > small { display:block; padding-bottom:4px; }
+.cargo-food { --cargo-tint:#f3e4bd; --cargo-edge:#8d6a24; --cargo-fill:#8d6a24; --cargo-fill-alt:#b08a3e; }
+.cargo-materials { --cargo-tint:#dfe5e4; --cargo-edge:#45606d; --cargo-fill:#45606d; --cargo-fill-alt:#6a8592; }

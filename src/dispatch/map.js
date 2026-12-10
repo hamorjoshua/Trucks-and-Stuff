@@ -113,7 +113,10 @@ function atlas(state, forecast, selected, baseline) {
 }
 
 const stockLine = (label, value) => `<div class="formline"><dt>${label}</dt><dd>${value}</dd></div>`;
-const pallets = (n, cargo) => n + (n === 1 ? ' pallet' : ' pallets') + ' of ' + cargo;
+const pallets = n => n + (n === 1 ? ' pallet' : ' pallets');
+// Everything about one commodity sits in its own tinted box, named at the top.
+const cargoBox = (cargo, inner) =>
+  `<section class="cargo-box cargo-${cargo}"><h4>${cargo[0].toUpperCase() + cargo.slice(1)}</h4>${inner}</section>`;
 // One bar meaning at every stop: each filled block is one truck's load on the coming dispatch.
 function carryBar(loads, of, note) {
   const carried = loads.reduce((sum, load) => sum + load.pallets, 0);
@@ -146,9 +149,9 @@ export function stationDetails(state,forecast,id) {
         .reduce((sum, l) => sum + forecast.lanes[l.id].quantity, 0);
       const loads = truckLoads(lanes, forecast, l => l.from === id, cargo);
       const left = ready(cargo) - total(loads);
-      return `<dl class="terms">${stockLine('Current', pallets(node.stock[cargo], cargo))}${
-        stockLine('Expected', pallets(ready(cargo), cargo))}${
-        carryBar(loads, ready(cargo), `Trucks carry ${total(loads)} · ${left} stay${inbound ? ` · ${inbound} unload after, ready for day ${forecast.day + 1}` : ''}`)}</dl>`;
+      return cargoBox(cargo, `<dl class="terms">${stockLine('Current', pallets(node.stock[cargo]))}${
+        stockLine('Expected', pallets(ready(cargo)))}</dl>${
+        carryBar(loads, ready(cargo), `Trucks carry ${total(loads)} · ${left} stay${inbound ? ` · ${inbound} unload after, ready for day ${forecast.day + 1}` : ''}`)}`);
     }).join('')+(forecast.shop.length?`<small>Shop · ${forecast.shop.map(t=>'No. '+t.id).join(', ')}</small>`:'')+
       `<small class="crew-count">Loading crew · ${outbound}${limit?' of '+limit:''} pallets${state.loadingDock?' · Dock +2':''}</small>`;
   }
@@ -157,9 +160,9 @@ export function stationDetails(state,forecast,id) {
     const notice = forecast.disruptions.map(d => DISRUPTIONS[d.kind]).find(d => d.supplier === id);
     const cargo = id === 'cedar' ? 'food' : 'materials';
     const loads = truckLoads(lanes, forecast, l => l.from === id, cargo);
-    return `<dl class="terms">${stockLine('Current', pallets(node.stock[cargo], cargo))}${
-      stockLine('Expected', pallets(ready(cargo), cargo))}${
-      carryBar(loads, ready(cargo), `Trucks carry ${total(loads)} · ${ready(cargo) - total(loads)} stay at ${townName[id]}`)}</dl>`+
+    return cargoBox(cargo, `<dl class="terms">${stockLine('Current', pallets(node.stock[cargo]))}${
+      stockLine('Expected', pallets(ready(cargo)))}</dl>${
+      carryBar(loads, ready(cargo), `Trucks carry ${total(loads)} · ${ready(cargo) - total(loads)} stay at ${townName[id]}`)}`)+
       (notice ? '<strong>'+notice.name+'</strong>' : '');
   }
   // A market holds no stock: compare the order with what your trucks deliver.
@@ -174,9 +177,9 @@ export function stationDetails(state,forecast,id) {
     const required=rival?.misses?(remaining!=null?streak+remaining:0):(rival?.opening?3:5);
     const pips=streak&&required?' <span class="streak" aria-label="'+streak+' of '+required+' days">'+'●'.repeat(Math.min(required,streak))+'○'.repeat(Math.max(0,required-streak))+'</span>':'';
     const note = load < v ? `<strong>${v-load} short · ${why==='trucks'?'truck space':why}</strong>` : 'Order covered';
-    return `<dl class="terms">${stockLine('Ordered', pallets(v, c))}${
-      carryBar(truckLoads(lanes, forecast, l => l.to === id, c), v, note)}</dl>`+
-      (rival?.allotment || rival?.misses || rival?.bid?`<small>Tideway ${rival.allotment}${streak ? ' · '+(pips||streak+'d') : ''}${rival.bid?' · Trial':''}</small>`:'');
+    return cargoBox(c, `<dl class="terms">${stockLine('Ordered', pallets(v))}</dl>${
+      carryBar(truckLoads(lanes, forecast, l => l.to === id, c), v, note)}`+
+      (rival?.allotment || rival?.misses || rival?.bid?`<small>Tideway ${rival.allotment}${streak ? ' · '+(pips||streak+'d') : ''}${rival.bid?' · Trial':''}</small>`:''));
   }).join('')+(node.terms === 'paused' ? '<strong>Orders paused</strong>' : '')+(forecast.beams[id]?.ordered?`<small>Beams · ${forecast.beams[id].delivered} of ${forecast.beams[id].ordered} delivered</small>`:'')+
     state.contracts.filter(c=>c.nodeId===id && c.status==='active').map(c=>`<small>Booking due in ${c.dueDay-state.day} ${c.dueDay-state.day===1?'day':'days'}</small>`).join('');
 }
