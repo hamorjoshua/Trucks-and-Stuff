@@ -2007,12 +2007,11 @@ dialog[open]:not(.planning) {
 .truck-chips .chip-cargo h5 { margin:0 0 4px; font:700 10px var(--label); letter-spacing:.06em; text-transform:uppercase; color:var(--cargo-edge); }
 .chip-none { margin:0; font:500 13px var(--label); opacity:.7; }
 .truck-chips .road-link { display:inline; min-height:0; padding:0; text-align:left; line-height:1.15; border:0; background:none; font:inherit; color:inherit; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; cursor:pointer; }
-/* Pinned, only the cargo box stays at the top while the trucks scroll beneath it.
-   The section steps out of the way so the box can stick for the whole popup. */
-.route-sheet .route-drop.pinned { display:contents; }
-.route-sheet .route-drop.pinned .cargo-box { position:sticky; top:-6px; z-index:2; box-shadow:0 3px 6px -3px #0004; }
-.route-sheet .route-drop.pinned > h3 { margin:0; }
-.route-drop.pinned.drop-ready .cargo-box { outline:3px solid #ad702c; outline-offset:-3px; }
+/* Pinned, the forecast section sticks with its heading tucked above the top edge,
+   so only the cargo box shows while the trucks scroll beneath it. (Plain sticky:
+   Safari would not stick a box inside a display:contents section.) */
+.route-sheet .route-drop.pinned { position:sticky; top:var(--pin-top, -6px); z-index:2; }
+.route-sheet .route-drop.pinned .cargo-box { box-shadow:0 3px 6px -3px #0004; }
 .route-drop .cargo-box h4 { display:flex; justify-content:space-between; align-items:center; }
 .pin-forecast { display:grid; place-items:center; min-height:0; width:40px; height:30px; margin:-6px -10px -6px 0; color:inherit; opacity:.6; }
 .pin-forecast svg { width:15px; height:15px; }

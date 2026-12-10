@@ -969,6 +969,14 @@ function refreshPanel(reset = false) {
       .find((el) => el.dataset.act === focused.dataset.act && el.dataset.key === focused.dataset.key)
       ?.focus({ preventScroll: true });
   dialog.querySelector('.panel-body').scrollTop = scroll;
+  fitPinnedForecast();
+}
+// Sticks the pinned forecast high enough that only its cargo box stays in view.
+function fitPinnedForecast() {
+  const drop = dialog.querySelector('.route-drop.pinned'), box = drop?.querySelector('.cargo-box');
+  if (!box) return;
+  const pad = parseFloat(getComputedStyle(dialog.querySelector('.panel-body')).paddingTop) || 0;
+  drop.style.setProperty('--pin-top', -(box.getBoundingClientRect().top - drop.getBoundingClientRect().top) - pad + 'px');
 }
 function close() {
   if (dialog.open) dialog.close();
