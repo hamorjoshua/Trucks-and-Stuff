@@ -2004,7 +2004,6 @@ dialog[open]:not(.planning) {
 .truck-chips > .chip-tray { flex:0 0 100%; }
 .truck-chips .chip-road { border:1.5px solid #6d6350; background:#efe9da; padding:6px 8px 8px; }
 .truck-chips .chip-road h4 { display:grid; margin:0 0 6px; font:700 13px/1.15 var(--label); color:#2c3a3f; }
-.truck-chips .chip-road h4 small { font:500 10.5px var(--label); opacity:.7; white-space:nowrap; }
 .truck-chips .chip-parts { display:flex; flex-wrap:wrap; gap:6px; }
 .truck-chips .chip-cargo { border:1.5px solid var(--cargo-edge); background:var(--cargo-tint); padding:4px 6px 6px; }
 .truck-chips .chip-cargo h5 { margin:0 0 4px; font:700 10px var(--label); letter-spacing:.06em; text-transform:uppercase; color:var(--cargo-edge); }
