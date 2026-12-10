@@ -1022,7 +1022,7 @@ function take(a, k) {
     forecastPinned = !forecastPinned;
     refreshPanel();
     // Pinning brings the forecast to the top straight away.
-    const body = dialog.querySelector('.panel-body'), drop = dialog.querySelector('.route-drop');
+    const body = dialog.querySelector('.panel-body'), drop = dialog.querySelector('.route-drop .cargo-box');
     if (forecastPinned && body && drop) body.scrollTop += drop.getBoundingClientRect().top - body.getBoundingClientRect().top;
     return;
   }
