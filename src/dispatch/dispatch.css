@@ -1962,6 +1962,6 @@ dialog[open]:not(.planning) {
 
 /* End-of-day storage, in a neutral box at the foot of the receiving forecast. */
 .station-detail .stored-box { display:flex; justify-content:space-between; align-items:baseline; gap:8px;
-  margin:6px 0 6px; padding:6px 10px; background:#fbf5e6; border:1px solid var(--ink); color:var(--ink);
+  margin:6px 0 6px; padding:6px 10px; background:var(--navy); color:#f6efdf;
   font:600 15px var(--label); }
 .station-detail .stored-box b { font:700 15px var(--type); }
