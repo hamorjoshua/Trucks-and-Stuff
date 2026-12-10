@@ -133,10 +133,10 @@ function truckChips(lane) {
   const order = ['idle', lane.id, ...activeLanes(state).map(l => l.id).filter(id => id !== lane.id)];
   const sections = order.filter(id => groups.has(id)).map(id => {
     const tray = `<div class="chip-tray">${groups.get(id).map(chip).join('')}</div>`;
-    if (id === 'idle') return tray;
+    if (id === 'idle') return `<div class="chip-group free">${tray}</div>`;
     const route = laneById(id);
     const label = (id === lane.id ? 'This route · ' : '') + roadName(route) + ' · ' + route.cargo;
-    return `<div class="chip-group"><h4>${label}</h4>${tray}</div>`;
+    return `<div class="chip-group cargo-${route.cargo}"><h4>${label}</h4>${tray}</div>`;
   }).join('');
   return `<section class="truck-chips"><h3>Trucks</h3>${sections}</section>`;
 }

@@ -2000,6 +2000,10 @@ dialog[open]:not(.planning) {
 .chip-ghost { position:fixed; left:0; top:0; z-index:40; pointer-events:none; box-shadow:0 4px 10px #0005; }
 .route-drop.drop-ready { outline:3px solid #ad702c; outline-offset:-3px; }
 .truck-chip small { font:600 11px/1 var(--label); }
-.truck-chips { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px 14px; }
+.truck-chips { display:flex; flex-wrap:wrap; align-items:stretch; gap:8px; }
 .truck-chips h3 { flex:0 0 100%; }
 .truck-chips .chip-group h4 { margin:0 0 4px; font:700 12px var(--label); letter-spacing:.04em; text-transform:uppercase; color:#3b4a4f; }
+/* Each group sits in a borderless square of its cargo's colour; free trucks in a plain one. */
+.truck-chips .chip-group { padding:6px 8px 8px; background:var(--cargo-tint, #e4dcc8); }
+.truck-chips .chip-group.free { align-self:stretch; display:flex; align-items:flex-end; }
+.truck-chips .chip-group h4 { color:var(--cargo-edge, #3b4a4f); }
