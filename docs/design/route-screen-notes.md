@@ -75,6 +75,10 @@ Options, and fuel worked out as a sum (trucks that load × the round trip × the
 docket's "Stock at loading" and "Depot space at loading" were dropped: they repeat Expected On-hand
 and Ordered on the town sheets. Shortage alerts still open the old docket.
 
+Each popup opens with placeholder banner art (src/dispatch/route-art.js), drawn in SVG: the road's
+sign (US shield, state route square, county pentagon), a truck (a flatbed on beam runs), and the
+scenery at each end. To be replaced by real plates.
+
 Road names, one per road and shared by every cargo on it:
 
 | Road | Name |

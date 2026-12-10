@@ -39,6 +39,7 @@ import { alertChain, depotSupply, gapKey, nextGap, shortageCause } from './alert
 import { laneChoices, bodyCapacities, transferText, moveOutlook } from './choices.js';
 import { docketLimit, bottleneckText, conditionsNote, loadNote, laneTarget } from './docket.js';
 import { loadBar } from './load-bar.js';
+import { routeBanner } from './route-art.js';
 import { mark } from './marks.js';
 import { toggleTrial } from '../rival.js';
 import { SITES, growthProgress } from '../growth.js';
@@ -680,7 +681,7 @@ function panelContent(kind, key) {
   if (kind === 'route') {
     const l = laneById(key), run = forecast.lanes[l.id];
     const from = short[l.from] === 'Cedar' ? 'Cedar Farms' : short[l.from];
-    return [roadName(l), `<div class="route-sheet">
+    return [roadName(l), `<div class="route-sheet">${routeBanner(l, roadName(l))}
       <div class="route-kicker"><span>${from} <i>→</i> ${short[l.to]}</span>${button('dispatch-order', state.priority === l.id ? 'First dispatch' : 'Priority', l.id, 'priority-link')}</div>
       <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
       ${loadBar(l, run, from)}

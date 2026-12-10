@@ -1984,3 +1984,4 @@ dialog[open]:not(.planning) {
 .route-sheet .fuel-sum { display:grid; gap:2px; padding-top:6px; border-top:1px solid var(--rule); }
 .route-sheet .fuel-sum .formline { min-height:0; }
 .route-sheet .fuel-sum small { font:600 13px var(--label); color:#3b4a4f; }
+.route-sheet .route-banner { display:block; width:100%; height:auto; aspect-ratio:4 / 1; }
