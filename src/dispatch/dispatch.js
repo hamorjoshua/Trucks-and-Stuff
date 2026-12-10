@@ -149,7 +149,12 @@ function truckChips(lane) {
     const parts = lanes.map(r => `<div class="chip-cargo cargo-${r.cargo}"><h5><button type="button" class="cargo-peek" data-lane="${r.id}" aria-haspopup="dialog">${cargoName[r.cargo]}</button></h5>${tray(byLane.get(r.id))}</div>`).join('');
     return `<div class="chip-road"><h4>${button(activeLanes(state).some(r => r.id !== l.id && r.from === l.from && r.to === l.to) ? 'bundle' : 'route', roadName(l), l.id, 'road-link')}</h4><div class="chip-parts">${parts}</div></div>`;
   }).join('');
-  return `<section class="truck-chips"><h3>Trucks</h3>${free}${boxes || (free ? '' : '<p class="chip-none">Every truck is on this route.</p>')}</section>`;
+  return `<section class="truck-chips">${free}${boxes || (free ? '' : '<p class="chip-none">Every truck is on this route.</p>')}</section>`;
+}
+// The trucks on this route, as rows like the fleet roster's.
+function routeRoster(lane) {
+  const trucks = state.fleet.filter(t => truckLane(state, t.id) === lane.id);
+  return trucks.length ? `<div class="roster route-roster">${trucks.map(t => row(t, state, 'truck', forecast)).join('')}</div>` : '';
 }
 // Put a dragged truck on the open route, keeping the route popup open.
 function assignToRoute(id) {
@@ -746,6 +751,7 @@ function panelContent(kind, key) {
       <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
       ${fuelSum(l, run)}
       ${routeLoadBox(l, forecast, forecastPinned)}
+      ${routeRoster(l)}
       ${draft ? '' : truckChips(l)}</div>`];
   }
   if (kind === 'town') {
