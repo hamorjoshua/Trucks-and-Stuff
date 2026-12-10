@@ -22,6 +22,15 @@ Information the old town sheet showed that no longer appears on it.
 | Beams line | "⚑ delivered/ordered beams" | A Beams box appears only when beams are ordered. |
 | Per-truck bar for a whole cargo | Overall dispatch and market bars | Removed as redundant; trucks show only per route. |
 
+## Storage limits (never shown)
+
+- **Crossroads** holds at most 67 food and 88 materials. Free space is measured before Crossroads' own
+  trucks leave, and inbound trucks load only enough to fill it. This free space is the "Ordered"
+  figure on its receiving boxes.
+- **Suppliers** also have storage limits: Cedar 72 food, Steelworks 66, Bayport 58 materials.
+  A full supplier makes only enough to fill its storage, and the rest of the day's production is lost.
+  The Produced line shows the smaller amount without saying why.
+
 ## Only on the route docket
 
 If the docket is replaced by a new route screen, these need a home or a decision to drop them.
