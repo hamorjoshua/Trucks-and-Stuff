@@ -141,11 +141,6 @@ function truckLoads(lanes, forecast, match, cargo) {
   });
 }
 const total = loads => loads.reduce((sum, load) => sum + load.pallets, 0);
-// "24 carried by 2 trucks", or "13 carried by 1 truck".
-const trucksCarry = loads => {
-  const n = new Set(loads.map(load => load.id)).size;
-  return `${total(loads)} carried by ${n} ${n === 1 ? 'truck' : 'trucks'}`;
-};
 
 // What is in storage right now, ahead of the forecast. Markets hold no stock.
 export function stationNow(state, forecast, id) {
@@ -207,10 +202,7 @@ export function stationDetails(state,forecast,id) {
   const shipped = id === 'crossroads' ? Object.keys(DEPOT_LIMIT) : market ? [] : [id === 'cedar' ? 'food' : 'materials'];
   const dispatchBoxes = shipped.map(cargo => {
     const routes = outbound.filter(l => l.cargo === cargo || (l.cargo === 'beams' && cargo === 'materials'));
-    const loads = truckLoads(lanes, forecast, l => l.from === id, cargo);
-    const stay = ready(cargo) - total(loads);
     return cargoBox(cargo, `${expectedSum(id, node.stock[cargo], ready(cargo))}${
-      carryBar(loads, ready(cargo), `${trucksCarry(loads)} · ${stay} stay${id === 'crossroads' ? '' : ' at ' + townName[id]}`)}${
       routes.map(l => routeRow(l, forecast, true)).join('')}`);
   }).join('');
   const notice = forecast.disruptions.map(d => DISRUPTIONS[d.kind]).find(d => d.supplier === id);
