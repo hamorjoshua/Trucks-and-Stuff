@@ -684,9 +684,8 @@ function panelContent(kind, key) {
     return [roadName(l), `<div class="route-sheet">${routeBanner(l, roadName(l))}
       <div class="route-kicker"><span>${from} <i>→</i> ${short[l.to]}</span>${button('dispatch-order', state.priority === l.id ? 'First dispatch' : 'Priority', l.id, 'priority-link')}</div>
       <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
-      ${routeLoadBox(l, forecast)}
-      <div class="allocation">${allocation(l, run)}</div>
-      ${fuelSum(l, run)}</div>`];
+      ${fuelSum(l, run)}
+      ${routeLoadBox(l, forecast)}</div>`];
   }
   if (kind === 'town') {
     const lanes = activeLanes(state).filter((l) => l.from === key || l.to === key);

@@ -75,7 +75,9 @@ Options, and fuel worked out as a sum (trucks that load × the round trip × the
 docket's "Stock at loading" and "Depot space at loading" were dropped: they repeat Expected On-hand
 and Ordered on the town sheets. The popup's load uses the town sheet's cargo box and truck bar (a block per
 truck, the rest in diagonal lines), showing one figure, Ordered or On-hand, whichever is less. It no longer shows each truck's empty space or opens the
-load-and-shortfall detail; the old docket still does. Shortage alerts still open the old docket.
+load-and-shortfall detail; the old docket still does. The popup no longer has the dispatch limit section, so Assign, Options and the dispatch-limit
+sentence are not in it; fuel sits at the top and the load is headed "Day N route forecast".
+Shortage alerts still open the old docket.
 
 Each popup opens with placeholder banner art (src/dispatch/route-art.js), drawn in SVG: the road's
 sign (US shield, state route square, county pentagon), a truck (a flatbed on beam runs), and the
