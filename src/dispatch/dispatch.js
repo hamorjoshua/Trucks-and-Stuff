@@ -30,6 +30,8 @@ import {
   networkNotices,
   DISRUPTIONS,
   CONDITIONS,
+  FUEL_RATE,
+  FUEL_SPIKE,
 } from '../sim.js';
 import { condition, overhaulTruck, wearKm, OVERHAUL_COST } from '../upkeep.js';
 import { icon } from '../icons.js';
@@ -106,6 +108,15 @@ function loadingForecast(lane, run) {
   return `<section class="loading-forecast"><h3>Loading forecast <small>Day ${forecast.day}</small></h3>
     <dl>${line('Stock at loading', number(run.stock) + unit)}${line(demand + ' at loading', number(run.remaining) + unit)}
     ${line('Fuel for this lane', money(run.fuel))}</dl></section>`;
+}
+// Fuel for the whole route, worked out: trucks that load × the round trip × the rate per km.
+function fuelSum(lane, run) {
+  const rate = FUEL_RATE * (forecast.weather === 'fuel-spike' ? FUEL_SPIKE : 1);
+  const trucks = run.dispatched;
+  const working = trucks ? `${trucks} ${trucks === 1 ? 'truck' : 'trucks'} × ${lane.km * 2} km there and back × $${rate.toFixed(2)} per km` :
+    'No truck loads, so none drives';
+  return `<section class="fuel-sum"><div class="formline"><dt>Fuel</dt><dd>${money(run.fuel)}</dd></div><small>${working}${
+    forecast.weather === 'fuel-spike' ? ' · fuel spike' : ''}</small></section>`;
 }
 function addedLoad(lane, gain) {
   return '+' + gain + ' ' + (lane.cargo === 'beams' ? 'beam' : 'pallet') + (gain === 1 ? '' : 's');
@@ -674,7 +685,7 @@ function panelContent(kind, key) {
       <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
       ${loadBar(l, run, from)}
       <div class="allocation">${allocation(l, run)}</div>
-      ${loadingForecast(l, run)}</div>`];
+      ${fuelSum(l, run)}</div>`];
   }
   if (kind === 'town') {
     const lanes = activeLanes(state).filter((l) => l.from === key || l.to === key);

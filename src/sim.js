@@ -72,7 +72,8 @@ const ORDERS = {
 export const DEPOT_LIMIT = { food: 67, materials: 88 };
 const STARTING_ASSIGNMENTS = [2, 1, 1, 1, 1, 1, 1, 0, 0, 0];
 const BASE_FLEET = 9;
-const FUEL_RATE = 0.43;
+export const FUEL_RATE = 0.43;
+export const FUEL_SPIKE = 1.35;
 const SHOP_INTERVAL = 2600;
 const DEPOT_PAYROLL = 64;
 const SHOP_VISIT = 145;
@@ -466,7 +467,7 @@ function dispatch(state, order, disruptions, breakdownRoll) {
       dockExtra += Math.max(0, cargoLoaded - (payload - dockPallets));
     }
     const dispatched = drivers.length;
-    const price = FUEL_RATE * (state.weather === 'fuel-spike' ? 1.35 : 1);
+    const price = FUEL_RATE * (state.weather === 'fuel-spike' ? FUEL_SPIKE : 1);
     const fuel = Math.round(dispatched * km * 2 * price);
     const blocked = closed ? 'closed' : crewLimited ? 'crew' : quantity ? null : beam && remaining && !truckCapacity
       ? 'flatbed' : !assigned ? 'unassigned' : !working[id].length ? 'maintenance' : !stock ? 'stock' : 'demand';

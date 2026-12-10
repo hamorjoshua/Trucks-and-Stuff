@@ -71,7 +71,9 @@ Tapping a route row on a town sheet, or a road on the map, opens a route popup l
 On a phone, a road carrying two cargos still opens the "Choose a route" picker first, because the
 tap zone is ambiguous; picking a cargo opens its popup. For now the popup holds the docket's
 contents: where the road runs, Priority, cargo and distance, the load bar, the dispatch limit and
-Options, and the loading forecast. Shortage alerts still open the old docket.
+Options, and fuel worked out as a sum (trucks that load × the round trip × the rate per km). The
+docket's "Stock at loading" and "Depot space at loading" were dropped: they repeat Expected On-hand
+and Ordered on the town sheets. Shortage alerts still open the old docket.
 
 Road names, one per road and shared by every cargo on it:
 

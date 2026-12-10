@@ -1981,3 +1981,6 @@ dialog[open]:not(.planning) {
 .route-sheet { display:grid; gap:8px; padding-block:6px; }
 .route-sheet .route-kicker { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font:700 19px var(--label); }
 .route-sheet .route-kicker i { font-style:normal; color:var(--rule); }
+.route-sheet .fuel-sum { display:grid; gap:2px; padding-top:6px; border-top:1px solid var(--rule); }
+.route-sheet .fuel-sum .formline { min-height:0; }
+.route-sheet .fuel-sum small { font:600 13px var(--label); color:#3b4a4f; }
