@@ -329,6 +329,42 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .map-page .atlas-tools { display: flex; gap: 6px; }
 .map-page .atlas-tools .frame-button.has-notices::before { content: '' !important; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--status-amber); position: static; border: 0; }
 .map-page .atlas { flex: 1; }
+/* Base vintage double-lined road: crisp dark charcoal ink edge + warm ivory center */
+.roads .road > path,
+.roads .road-hit {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.roads .road .casing { stroke: #2a241d; stroke-width: 5.5px; }
+.roads .road .trace  { stroke: #f6eedb; stroke-width: 3.2px; stroke-dasharray: none; }
+
+/* Idle / Reserve: quiet translucent double-line (no thick dashes) */
+.roads .road.reserve { opacity: .62; }
+.roads .road.reserve .casing { stroke: #3b342b; stroke-width: 4.8px; }
+.roads .road.reserve .trace  { stroke: #f3ead5; stroke-width: 2.8px; }
+
+/* Running: full crisp ink casing + soft vintage commodity fill inside the double line */
+.roads .road.running.food      .trace { stroke: #e8cf91; }
+.roads .road.running.materials .trace { stroke: #c4d8e6; }
+.roads .road.running.beams     .trace { stroke: #e3bdb0; }
+
+/* Selected: crisp dark ink + subtle warm brass halo (no fat white border) */
+.roads .road.selected { filter: drop-shadow(0 0 2px #c8963e); }
+.roads .road.selected .casing { stroke: #1a1612; stroke-width: 6.8px; }
+.roads .road.selected .trace  { stroke-width: 4px; }
+
+/* Shortage & Closed: clean vermilion tint inside the ink casing */
+.roads .road.shortage .short-end { stroke: #b23a2e; stroke-width: 3.2px; }
+.roads .road.closed .casing { stroke: #8f2d24; stroke-dasharray: 5px 4px; }
+.roads .road.closed .trace  { stroke: #f6dcd9; }
+
+/* Generous invisible tap target on mobile */
+.roads .road-hit { stroke: transparent; stroke-width: 24px; cursor: pointer; }
+.roads .road-hit:focus { outline: none; }
+.roads .road-hit:focus-visible { stroke: #dbab4760; }
+
 .map-page .station { min-width: 0; padding: 4px 7px; border: 1px solid var(--ink-900); border-radius: 2px; background: var(--paper-050); color: var(--ink-900);
   box-shadow: 0 1px 3px #0003; gap: 0; overflow: hidden; }
 .map-page .station b { gap: 4px; font: 700 12.5px/16px var(--display); }
