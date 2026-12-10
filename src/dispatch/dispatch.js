@@ -1492,13 +1492,13 @@ document.addEventListener('click', e => {
   if (!label) return;
   closeCargoPeek();
   const l = laneById(label.dataset.lane), run = forecast.lanes[l.id];
-  const unit = n => l.cargo === 'beams' ? n + ' bm.' : n + ' plt.';
   const [word, n] = run.stock < run.remaining ? ['On-hand', run.stock] : ['Ordered', run.remaining];
   const pop = document.createElement('div');
   pop.className = 'cargo-pop cargo-' + l.cargo;
   pop.dataset.lane = l.id;
   pop.setAttribute('role', 'status');
-  pop.innerHTML = `<b>${word} ${unit(n)}</b> / ${unit(run.truckCapacity)} <small>truck capacity</small>`;
+  pop.setAttribute('aria-label', `${word} ${n}, truck capacity ${run.truckCapacity}`);
+  pop.textContent = `${n}/${run.truckCapacity}`;
   (label.closest('dialog') ?? document.body).append(pop);
   const box = label.getBoundingClientRect(), w = pop.offsetWidth;
   const left = Math.max(8, Math.min(innerWidth - w - 8, box.left + box.width / 2 - w / 2));
