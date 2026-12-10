@@ -175,7 +175,7 @@ function routeRow(lane, forecast, toward) {
   const note = !order ? 'Nothing ordered on this route' : !ready ? 'Nothing ready to load' : !run.assigned ? 'No trucks assigned' :
     `${run.quantity} taken by ${n} ${n === 1 ? 'truck' : 'trucks'}` +
     (run.quantity < available ? ` · <strong>${available - run.quantity} not taken${why ? ' · ' + why : ''}</strong>` : '');
-  const place = toward ? '→ ' + townName[lane.to] : townName[lane.from] + ' →';
+  const place = toward ? 'To ' + townName[lane.to] : 'From ' + townName[lane.from];
   return button('lane', `<span class="route-head"><b>${place}${beam ? ' · beams' : ''}</b><span>${heading}</span></span>${
     available ? carryBar(loads, available, note, 'not taken') : `<small>${note}</small>`}`, lane.id, 'route-row');
 }
