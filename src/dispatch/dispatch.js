@@ -135,10 +135,19 @@ function truckChips(lane) {
   }
   const tray = list => `<div class="chip-tray">${list.map(chip).join('')}</div>`;
   const free = byLane.has('idle') ? tray(byLane.get('idle')) : '';
-  const boxes = ['food', 'materials', 'beams'].map(cargo => {
-    const rows = activeLanes(state).filter(l => l.cargo === cargo && byLane.has(l.id)).map(l =>
-      `<div class="chip-route"><span>${roadName(l)}<small>${short[l.from]} → ${short[l.to]}</small></span>${tray(byLane.get(l.id))}</div>`).join('');
-    return rows ? `<div class="chip-box cargo-${cargo}"><h4>${cargoName[cargo]}</h4>${rows}</div>` : '';
+  // One box per road, all the same colour, with a cargo-coloured section inside
+  // for each cargo that road carries. Boxes take only the room they need.
+  const roads = new Map();
+  for (const l of activeLanes(state)) {
+    if (!byLane.has(l.id)) continue;
+    const key = l.from + '>' + l.to;
+    if (!roads.has(key)) roads.set(key, []);
+    roads.get(key).push(l);
+  }
+  const boxes = [...roads.values()].map(lanes => {
+    const l = lanes[0];
+    const parts = lanes.map(r => `<div class="chip-cargo cargo-${r.cargo}"><h5>${cargoName[r.cargo]}</h5>${tray(byLane.get(r.id))}</div>`).join('');
+    return `<div class="chip-road"><h4>${roadName(l)}<small>${short[l.from]} → ${short[l.to]}</small></h4><div class="chip-parts">${parts}</div></div>`;
   }).join('');
   return `<section class="truck-chips"><h3>Trucks</h3>${free}${boxes || (free ? '' : '<p class="chip-none">Every truck is on this route.</p>')}</section>`;
 }

@@ -2000,11 +2000,12 @@ dialog[open]:not(.planning) {
 .chip-ghost { position:fixed; left:0; top:0; z-index:40; pointer-events:none; box-shadow:0 4px 10px #0005; }
 .route-drop.drop-ready { outline:3px solid #ad702c; outline-offset:-3px; }
 .truck-chip small { font:600 11px/1 var(--label); }
-.truck-chips { display:grid; gap:8px; }
-.truck-chips .chip-box { border:1.5px solid var(--cargo-edge, #8a7a5c); background:var(--cargo-tint, #efe7d3); padding:6px 8px 8px; }
-.truck-chips .chip-box h4 { margin:0 0 6px; font:700 12px var(--label); letter-spacing:.06em; text-transform:uppercase; color:var(--cargo-edge, #3b4a4f); }
-.truck-chips .chip-route { display:grid; grid-template-columns:116px 1fr; align-items:center; gap:6px; padding:5px 0; border-top:1px solid color-mix(in srgb, var(--cargo-edge) 30%, transparent); }
-.truck-chips .chip-route:first-of-type { border-top:0; padding-top:0; }
-.truck-chips .chip-route > span { display:grid; font:700 13px/1.15 var(--label); }
-.truck-chips .chip-route small { font:500 10.5px var(--label); opacity:.75; white-space:nowrap; }
+.truck-chips { display:flex; flex-wrap:wrap; align-items:flex-start; gap:10px; }
+.truck-chips > .chip-tray { flex:0 0 100%; }
+.truck-chips .chip-road { border:1.5px solid #6d6350; background:#efe9da; padding:6px 8px 8px; }
+.truck-chips .chip-road h4 { display:grid; margin:0 0 6px; font:700 13px/1.15 var(--label); color:#2c3a3f; }
+.truck-chips .chip-road h4 small { font:500 10.5px var(--label); opacity:.7; white-space:nowrap; }
+.truck-chips .chip-parts { display:flex; flex-wrap:wrap; gap:6px; }
+.truck-chips .chip-cargo { border:1.5px solid var(--cargo-edge); background:var(--cargo-tint); padding:4px 6px 6px; }
+.truck-chips .chip-cargo h5 { margin:0 0 4px; font:700 10px var(--label); letter-spacing:.06em; text-transform:uppercase; color:var(--cargo-edge); }
 .chip-none { margin:0; font:500 13px var(--label); opacity:.7; }
