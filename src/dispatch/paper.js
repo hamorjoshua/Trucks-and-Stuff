@@ -31,7 +31,7 @@ const ROAD_NAMES = {
   'bayport-crossroads': 'State Route 3',
   'steelworks-crossroads': 'State Route 7',
   'crossroads-northmarket': 'US 36',
-  'crossroads-westbank': 'US 36',
+  'crossroads-westbank': 'US 24',
   'crossroads-lakeside': 'US 59',
   'cedar-lakeside': 'County Road 18',
   'steelworks-northmarket': 'State Route 21',
@@ -87,17 +87,24 @@ function wear(truck) {
   const label = { good: 'Sound', warning: 'Warning', risk: 'Risk' };
   return `<span class="wear ${cls}"><i></i>${label[cls]}</span>`;
 }
+// One truck, one fixed cadence: art and number | route, body, a third line that is always there
+// (load, shop, or a suggestion) | wear in km over its bar. Wear turns amber at 15% risk, red at 35%.
 function row(truck, state, action = 'truck', forecast, suggestion) {
   const lane = allLanes.find((l) => l.id === truckLane(state, truck.id));
   const load = lane && forecast?.lanes[lane.id]?.trucks.find(t=>t.id===truck.id);
+  const km = wearKm(truck);
+  const risk = km >= 7000 ? 'wear-high' : km >= WEAR_RISK ? 'wear-risk' : '';
+  const slot = truck.shopDays ? `<em class="tag shop">${icon('wrench')}In shop</em>` :
+    (load ? `<small>${load.loaded}/${load.capacity} loaded</small><progress aria-label="Truck load" max="${load.capacity||1}" value="${load.loaded}"></progress>` : '') +
+    (suggestion ? `<em class="tag hint">${suggestion}</em>` : '') || (!lane ? '<small>Idle reserve</small>' : '');
   return button(
     action,
     `<span class="unit">${truckArt(truck.type)}<b>${no(truck.id)}</b></span>
-    <span class="assignment"><strong>${lane ? short[lane.from] + ' → ' + short[lane.to] : 'Idle reserve'}</strong><small>${TRUCK_TYPES[truck.type].label}${lane ? ' · ' + cargoName[lane.cargo] : ''}</small>${load?`<small>${load.loaded}/${load.capacity} loaded</small><progress aria-label="Truck load" max="${load.capacity||1}" value="${load.loaded}"></progress>`:''}${suggestion?`<small>${suggestion}</small>`:''}</span>
-    <span class="mileage"><b>${number(wearKm(truck))}</b><span class="wear-track"><i style="left:${Math.min(100,wearKm(truck)/70)}%"></i></span>${truck.shopDays?'In shop':''}</span>`,
+    <span class="assignment"><strong>${lane ? short[lane.from] + ' → ' + short[lane.to] : 'Reserve'}</strong><small>${TRUCK_TYPES[truck.type].label}${lane ? ' · ' + cargoName[lane.cargo] : ''}</small><span class="slot">${slot}</span></span>
+    <span class="mileage ${risk}"><b>${number(km)} km</b><span class="wear-track"><i style="left:${Math.min(100,km/70)}%"></i></span></span>`,
     truck.id,
     'roster-row',
-    `aria-label="Assign truck ${truck.id}, ${TRUCK_TYPES[truck.type].label}, ${lane ? laneLabel(lane) : 'idle'}, ${number(wearKm(truck))} kilometres, ${condition(truck)}"`,
+    `aria-label="Assign truck ${truck.id}, ${TRUCK_TYPES[truck.type].label}, ${lane ? laneLabel(lane) : 'idle'}, ${number(km)} kilometres, ${condition(truck)}"`,
   );
 }
 function stamp(signed, day, disabled = false) {

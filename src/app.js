@@ -1,6 +1,7 @@
 import { catchUp, newGame } from './sim.js';
 import { startDispatch } from './dispatch/dispatch.js';
 import './dispatch/dispatch.css';
+import './dispatch/sheet.css';
 
 const key = 'trucks-and-stuff-v1';
 let restored;

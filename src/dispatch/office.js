@@ -9,7 +9,7 @@ export function goals(state) {
   return [['fairhaven','Fairhaven Foods',bar('Operating day',state.day,8)+bar('Signing funds',state.cash,FAIRHAVEN_COST)],
     ['quarry','Slate Quarry',bar('Steelworks collections',g.mill??0,230)+bar('Lakeside service days',g.lakeService??0,3)],
     ['westbank','Westbank',bar('Regional materials',g.regional??0,620)+bar('Lakeside confidence',state.nodes.lakeside.reputation,65)+(g.offers?.westbank?bar('Tideway samples',g.samples??0,3):'')]]
-    .map(([id,name,fields])=>`<article class="goal"><h3>${name}</h3>${state.nodes[id]?'Open for dispatch':fields}${!state.nodes[id] && (id==='fairhaven'?state.day>=8:g.offers?.[id])?button('read','Review invitation',id,'control'):''}</article>`).join('');
+    .map(([id,name,fields])=>`<article class="goal${state.nodes[id]?' open':''}"><h3>${name}</h3>${state.nodes[id]?'<span class="status-pill">Open for dispatch</span>':fields}${!state.nodes[id] && (id==='fairhaven'?state.day>=8:g.offers?.[id])?button('read','Review invitation',id,'control'):''}</article>`).join('');
 }
 const outlookCache = new WeakMap();
 export function contracts(state) {

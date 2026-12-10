@@ -141,8 +141,11 @@ function booking(state, order) {
   const due = contractPallets(forecastDay(plan), order);
   const lane = surplus ? 'cedar-lakeside' : 'crossroads-' + order.nodeId + '-' + order.cargo;
   const base=decisionLens(state), candidate=decisionLens(plan);
+  // Wait against accept, two days out, as a small table: the accept column is the one in bold.
+  const compare = open ? `<table class="compare"><thead><tr><th>Two-day projection</th><th>Wait</th><th>Accept</th></tr></thead><tbody>
+    <tr><td>Pallets delivered</td><td>${base.pallets}</td><td><b>${candidate.pallets}</b></td></tr>
+    <tr><td>Operating profit</td><td>${money(base.profit)}</td><td><b>${money(candidate.profit)}</b></td></tr></tbody></table>` : '';
   const fields =
-    (open?line('Two-day pallets · wait / accept',base.pallets+' / '+candidate.pallets)+line('Operating profit',money(base.profit)+' / '+money(candidate.profit)):'')+
     line(rush ? 'One-day target' : 'Order', order.quantity + ' pallets') +
     line('Due by', 'Day ' + order.dueDay) +
     line('Completion bonus', money(order.reward)) +
@@ -151,12 +154,12 @@ function booking(state, order) {
       open ? 'Offer expires' : 'Delivered',
       open ? 'Day ' + order.expiresDay : (order.delivered ?? 0) + ' / ' + order.quantity,
     );
-  const foot = `<footer class="sign-actions">${state.lanes[lane] ? button('route', 'Review route', lane, 'quiet') : ''}${open ? button('accept', 'Accept', order.id, 'stamp') : `<strong class="status-mark">${status[order.status]}</strong>`}</footer>`;
+  const foot = `<footer class="sign-actions${state.lanes[lane] && open ? ' pair' : ''}">${state.lanes[lane] ? button('route', 'Review route', lane, 'quiet') : ''}${open ? button('accept', 'Accept', order.id, 'stamp') : `<strong class="status-mark">${status[order.status]}</strong>`}</footer>`;
   return letter(
     orderTitle(order),
     names[order.nodeId],
     'Freight booking',
-    `<p>${term}</p>${open || order.status === 'active' ? `<p class="forecast-note">Tomorrow · ${due} ${surplus ? 'extra ' : ''}pallets forecast.</p>` : ''}`,
+    `<p>${term}</p>${open || order.status === 'active' ? `<p class="forecast-note">Tomorrow · ${due} ${surplus ? 'extra ' : ''}pallets forecast.</p>` : ''}${compare}`,
     fields,
     foot,
     order.nodeId,
@@ -172,8 +175,8 @@ export function correspondence(state, file, donor, first) {
     const proposal = buyReliefFood(state);
     const before = forecastDay(state);
     const after = proposal === state ? null : forecastDay(proposal);
-    const estimate = after ? line('Food due tomorrow', before.delivered.food + ' → ' + after.delivered.food + ' pallets') +
-      line('Closing cash', money(state.cash + before.profit) + ' → ' + money(proposal.cash + after.profit)) : '';
+    const estimate = after ? line('Food due tomorrow', before.delivered.food + ' → <b>' + after.delivered.food + ' pallets</b>') +
+      line('Closing cash', money(state.cash + before.profit) + ' → <b>' + money(proposal.cash + after.profit) + '</b>') : '';
 
     body = letter(
       'Wholesale offer',
@@ -190,6 +193,6 @@ export function correspondence(state, file, donor, first) {
     const target=files[index+direction];
     return button('read',label,target?.id??'','frame-button',target?'':'disabled');
   };
-  return `<main class="contract-page"><div class="tray-head"><h1>Letters</h1>
-    <div class="letter-nav">${turn(-1,'Previous')}${button('tray','Tray · '+files.length,'','frame-button')}${turn(1,'Next')}</div></div><div class="letter-well">${body}</div></main>`;
+  return `<main class="contract-page"><div class="tray-head"><h1 class="sr-only">Letters</h1>
+    <div class="letter-nav">${turn(-1,'‹ Prev')}${button('tray','Tray · '+files.length,'','frame-button tray-button')}${turn(1,'Next ›')}</div></div><div class="letter-well">${body}</div></main>`;
 }

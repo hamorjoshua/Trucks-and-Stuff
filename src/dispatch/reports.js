@@ -17,7 +17,7 @@ import {
 import { SITES } from '../growth.js';
 import { OVERHAUL_COST } from '../upkeep.js';
 import { icon } from '../icons.js';
-import { money as dollars, number as count, laneLabel as laneDescription, button } from './paper.js';
+import { money as dollars, number as count, laneLabel as laneDescription, button, short } from './paper.js';
 
 const NODE_NAMES = Object.fromEntries(allNodes.map((node) => [node.id, node]));
 const LANE_NAMES = Object.fromEntries(allLanes.map((lane) => [lane.id, lane]));
@@ -39,22 +39,10 @@ const beamReasons = {
 const rivalryRules =
   'From day 16, Tideway bids for neglected freight. Below 75% service on a cargo for five straight days moves up to six daily pallets to Tideway, or three days at 60 confidence or less. Misses at other customers on two of three days add three days to the transfer threshold. Tideway must have an open road and fill its existing allocation there to gain more. The customer keeps three pallets with you when possible. Bid to carry up to three extra trial pallets daily. Fill the whole allocation five days straight to win freight back, or three if Tideway misses during that streak.';
 
+// The short form for tight rows: Cedar → Crossroads · food.
+const laneShort = (id) => id === 'idle' ? 'Idle' : short[LANE_NAMES[id].from] + ' → ' + short[LANE_NAMES[id].to] + ' · ' + LANE_NAMES[id].cargo;
 function laneName(id) {
   return id === 'idle' ? 'Idle' : laneDescription(LANE_NAMES[id]);
-}
-
-function shopText(shop) {
-  if (!shop?.length) return 'No shop visits scheduled';
-  return shop
-    .map(({ id, type, home, laneId, slot, cover, job, chance = 1 }) => {
-      if (type) {
-        const released = laneId === 'idle' ? 'lanes covered' : laneName(laneId) + ' short';
-        return `${truckName({ id, type })} in shop${job && job !== 'routine service' ? ' for ' + job : ''} · ${home === 'idle' ? 'idle' : laneName(home)} · ${released}${cover ? ' (#' + cover + ' covers)' : ''}${chance < 1 ? ' · ' + Math.round(chance * 100) + '%' : ''}`;
-      }
-      const label = laneId === 'idle' ? `Spare truck ${slot}` : `${laneName(laneId)} · truck ${slot}`;
-      return `${label} in shop${chance < 1 ? ' (' + Math.round(chance * 100) + '% of forecasts)' : ''}`;
-    })
-    .join(' / ');
 }
 
 function laneResult(id, run) {
@@ -130,34 +118,28 @@ function weekSummary(current, proposed, signing) {
 
 const weekAssumptions =
   'Tomorrow uses known loads, weather and shop bookings. Repair costs and later coverage are estimates across 16 scenarios. Later weather uses the usual regional conditions and includes announced disruptions.';
-function riskText(risks) {
-  return Object.entries(risks ?? {})
-    .map(([id, risk]) => `#${id} · ${Math.max(1, Math.round(risk * 100))}%`)
-    .join(', ');
+// The shop visits as compact pairs: the truck number, then where it was working and who covers.
+function shopItems(shop) {
+  return (shop ?? []).map(({ id, type, home, laneId, slot, cover, job, chance = 1 }) => {
+    const odds = chance < 1 ? ' · ' + Math.round(chance * 100) + '%' : '';
+    if (type) {
+      const released = laneId === 'idle' ? 'lanes covered' : laneShort(laneId) + ' short';
+      return `<li><span class="pill">#${id}</span>${TRUCK_TYPES[type].label}${job && job !== 'routine service' ? ' · ' + job : ''} · ${home === 'idle' ? 'idle' : laneShort(home)} · ${released}${cover ? ' · #' + cover + ' covers' : ''}${odds}</li>`;
+    }
+    const label = laneId === 'idle' ? `Spare truck ${slot}` : `${laneShort(laneId)} · truck ${slot}`;
+    return `<li><span class="pill">Shop</span>${label}${chance < 1 ? ' · ' + Math.round(chance * 100) + '% of forecasts' : ''}</li>`;
+  }).join('');
 }
-function beamOutlook(day) {
-  return Object.entries(day.beams)
-    .filter(([, m]) => m.ordered)
-    .map(
-      ([id, m]) =>
-        `${NODE_NAMES[id].name} beams · ${count(m.delivered)} / ${count(m.ordered)}${
-          Object.keys(m.reasons).length
-            ? ' · ' +
-              Object.keys(m.reasons)
-                .map((key) => beamReasons[key] ?? key)
-                .join(', ')
-            : ''
-        }<br>`,
-    )
-    .join('');
-}
-
+// Each day as a card: day and totals in the header, labelled rows for what shapes it.
 function dailyForecast(days, title) {
-  const rows = days.map(d => `<tr><th>${d.day}</th><td>${Math.round(d.delivered)}</td><td>${dollars(Math.round(d.operatingProfit))}</td><td>${CONDITIONS[d.weather]?.name ?? 'Variable'}<small>${[
-    ...d.disruptions.map(n=>DISRUPTIONS[n.kind].name),...d.deadlines.map(id=>NODE_NAMES[id].name+' deadline'),
-    d.shop.length?shopText(d.shop):'', riskText(d.breakdownRisks), beamOutlook(d)
-  ].filter(Boolean).join('<br>')}</small></td></tr>`).join('');
-  return `<details class="week-detail"><summary>${title}</summary><table class="report-table"><thead><tr><th>Day</th><th>Delivered</th><th>Profit</th><th>Conditions</th></tr></thead><tbody>${rows}</tbody></table></details>`;
+  const cards = days.map(d => {
+    const conditions = [CONDITIONS[d.weather]?.name ?? 'Variable', ...d.disruptions.map(n => DISRUPTIONS[n.kind].name), ...d.deadlines.map(id => NODE_NAMES[id].name + ' deadline')].join(' · ');
+    const risks = Object.entries(d.breakdownRisks ?? {}).map(([id, r]) => `<span class="pill amber">#${id} · ${Math.max(1, Math.round(r * 100))}%</span>`).join('');
+    const beams = Object.entries(d.beams).filter(([, m]) => m.ordered).map(([id, m]) => `${NODE_NAMES[id].name} ${count(m.delivered)}/${count(m.ordered)}${Object.keys(m.reasons).length ? ' <small>(' + Object.keys(m.reasons).map(k => beamReasons[k] ?? k).join(', ') + ')</small>' : ''}`).join(' · ');
+    const row = (label, value) => value ? `<div><dt>${label}</dt><dd>${value}</dd></div>` : '';
+    return `<article class="day-card"><header><b>Day ${d.day}</b><span>${Math.round(d.delivered)} plt · ${dollars(Math.round(d.operatingProfit))}</span></header><dl>${row('Conditions', conditions)}${row('Shop', d.shop.length ? `<ul class="shop-list">${shopItems(d.shop)}</ul>` : '')}${row('Risk', risks)}${row('Beams', beams)}</dl></article>`;
+  }).join('');
+  return `<details class="week-detail day-cards"><summary>${title}</summary>${cards}</details>`;
 }
 
 export function sparkline(values,label) {
@@ -167,12 +149,14 @@ export function sparkline(values,label) {
   const points=vals.map((v,i)=>[3+i*84/Math.max(1,vals.length-1),21-18*(v-low)/Math.max(1,high-low)].join(',')).join(' ');
   return `<svg class="spark" viewBox="0 0 90 24" role="img" aria-label="${label}: ${vals.join(', ')}"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
 }
+// One card per market: a stat bar for the span, the service trend, then the day-by-day record.
 function marketHistory(state) {
   return Object.entries(state.marketHistory ?? {})
     .map(([id, days]) => {
       const missed = days.reduce((sum, day) => sum + day.missed, 0);
       const withheld = days.reduce((sum, day) => sum + (day.withheld ?? 0), 0);
       const cargos = id === 'fairhaven' ? ['food'] : id === 'westbank' ? ['materials'] : ['food', 'materials'];
+      const seasonal = cargos.some((c) => seasonalChange(state.day + 7, id, c) !== seasonalChange(state.day, id, c));
       const trend = cargos
         .map((cargo) => {
           const delta = seasonalChange(state.day + 7, id, cargo) - seasonalChange(state.day, id, cargo);
@@ -193,9 +177,9 @@ function marketHistory(state) {
                 return lanes.map(([lane, run]) => laneName(lane) + ' · ' + laneResult(lane, run));
               })
             : [];
-          return `<p>Day ${d.day} · ${cargos.map((c) => d.demand[c] + ' ' + c).join(', ')} ordered · ${d.missed} unfilled · ${d.terms} order.${d.withheld ? ' Outside your allocation · ' + d.withheld + ' pallets.' : ''}${d.pausedThrough >= d.day ? ' Regular orders resume day ' + (d.pausedThrough + 1) + '.' : ''}
-        ${d.rival?.map((r) => `${r.cargo} split · you ${r.player}, Tideway ${r.booked} (${r.delivered} delivered${r.reason ? ', ' + r.reason : ''}).`).join(' ') ?? ''}
-        Confidence ${d.before} → ${d.after} (service ${d.serviceChange >= 0 ? '+' : ''}${d.serviceChange}${contract ? ', bookings and rival bids ' + contract : ''}).${shortLanes.length ? '<br>' + shortLanes.join('<br>') : ''}</p>`;
+          return `<div class="history-day"><b>Day ${d.day}</b><div><p>${cargos.map((c) => d.demand[c] + ' ' + c).join(', ')} ordered · ${d.missed} unfilled · ${d.terms} order.${d.withheld ? ' Outside your allocation · ' + d.withheld + ' pallets.' : ''}${d.pausedThrough >= d.day ? ' Regular orders resume day ' + (d.pausedThrough + 1) + '.' : ''}</p>
+        ${d.rival?.length ? `<p>${d.rival.map((r) => `${r.cargo} split · you ${r.player}, Tideway ${r.booked} (${r.delivered} delivered${r.reason ? ', ' + r.reason : ''}).`).join(' ')}</p>` : ''}
+        <p>Confidence ${d.before} → ${d.after} (service ${d.serviceChange >= 0 ? '+' : ''}${d.serviceChange}${contract ? ', bookings and rival bids ' + contract : ''}).</p>${shortLanes.length ? '<p class="short-lanes">' + shortLanes.join('<br>') + '</p>' : ''}</div></div>`;
         })
         .join('');
       const charts=cargos.map(c=>{
@@ -206,19 +190,27 @@ function marketHistory(state) {
         });
         return '<span>'+c+' '+sparkline(fills,'Percent served')+'</span>';
       }).join(' ');
-      return `<div class="service-charts">${charts}</div><p><strong>${NODE_NAMES[id].name}</strong> · Days ${days[0].day}–${days.at(-1).day}: ${plural(missed, 'ordinary pallet')} unfilled.${withheld ? ` Business outside your allocation · ${withheld} pallets.` : ''} Confidence ${days[0].before} → ${days.at(-1).after}.${cargos.some((c) => seasonalChange(state.day + 7, id, c) !== seasonalChange(state.day, id, c)) ? ` Seasonal change by day ${state.day + 7} · ${trend} pallets per day.` : ''}</p>
-      <details class="week-detail"><summary>${NODE_NAMES[id].name} order history</summary>${records || 'Detailed orders begin next day.'}</details>`;
+      const stat = (label, value) => `<div><small>${label}</small><b>${value}</b></div>`;
+      return `<section class="market-card"><header><h3>${NODE_NAMES[id].name}</h3><span>Days ${days[0].day}–${days.at(-1).day}</span></header>
+      <div class="stat-bar">${stat('Unfilled', count(missed) + ' plt')}${stat('Outside alloc.', withheld ? count(withheld) + ' plt' : '—')}${stat('Confidence', days[0].before + ' → ' + days.at(-1).after)}${stat('Seasonal Δ', seasonal ? trend.split(', ').join('<br>') : '—')}</div>
+      <div class="service-charts"><small>Served</small>${charts}</div>
+      ${seasonal ? `<p class="market-note">Seasonal change by day ${state.day + 7} · ${trend} pallets per day.</p>` : ''}
+      <details class="week-detail"><summary>Order history</summary>${records || '<p>Detailed orders begin next day.</p>'}</details></section>`;
     })
     .join('');
 }
 
+// Tideway as a two-column table: route and cargo, then your order against what Tideway delivered.
 function rivalDispatch(rival, routes = rival?.routes) {
   if (!rival) return '';
   const trend = rival.trend ?? 0;
-  return `<details class="week-detail" data-key="tideway"><summary>Tideway · ${rival.used}/${rival.capacity} spaces used · base ${rival.base ?? 24} (${trend > 0 ? '+' : ''}${trend} over five days)</summary>
-    ${routes.map((r) => `<p>${laneName(r.lane)} · your order ${r.player}${r.trial ? ` including ${r.trial} trial pallets` : ''} · Tideway delivered ${r.delivered}/${r.booked}${r.reason ? ' · ' + r.reason : ''}${r.wary ? ' · customer wary of misses elsewhere' : ''}${r.change ? ' · ' + Math.abs(r.change) + ' daily pallets shift to ' + (r.change > 0 ? 'Tideway' : 'you') + ' tomorrow' : ''}.</p>`).join('')}
-    ${rival.westbank ? `<p>Westbank · ${rival.westbank.signed ? 'standing order' : 'qualifying sample'} · Tideway carried ${rival.westbank.delivered}/${rival.westbank.ordered} materials.</p>` : ''}
-    ${rival.specials.map((s) => `<p>${NODE_NAMES[s.market].name} · ${s.label} · ${s.size} spaces.</p>`).join('')}</details>`;
+  const tr = (name, notes, value) => `<tr><th scope="row">${name}${notes.length ? '<small>' + notes.join(' · ') + '</small>' : ''}</th><td>${value}</td></tr>`;
+  return `<details class="week-detail tideway" data-key="tideway"><summary>Tideway · ${rival.used}/${rival.capacity} spaces used · base ${rival.base ?? 24} (${trend > 0 ? '+' : ''}${trend} over five days)</summary>
+    <table class="tideway-table"><thead><tr><th scope="col">Route &amp; cargo</th><th scope="col">Order · Tideway</th></tr></thead><tbody>
+    ${routes.map((r) => tr(laneShort(r.lane), [r.trial ? `includes ${r.trial} trial pallets` : '', r.reason ?? '', r.wary ? 'customer wary of misses elsewhere' : '', r.change ? Math.abs(r.change) + ' daily pallets shift to ' + (r.change > 0 ? 'Tideway' : 'you') + ' tomorrow' : ''].filter(Boolean), `${r.player} · ${r.delivered}/${r.booked}`)).join('')}
+    ${rival.westbank ? tr('Westbank · materials', [rival.westbank.signed ? 'standing order' : 'qualifying sample'], `— · ${rival.westbank.delivered}/${rival.westbank.ordered}`) : ''}
+    ${rival.specials.map((s) => tr(NODE_NAMES[s.market].name + ' · ' + s.label, [], s.size + ' spaces')).join('')}</tbody></table>
+    <p class="table-note">Order is your daily pallets · Tideway is delivered / booked.</p></details>`;
 }
 
 export const rules = {
