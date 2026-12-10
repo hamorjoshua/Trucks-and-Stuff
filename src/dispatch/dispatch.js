@@ -124,12 +124,9 @@ function truckChips(lane) {
       aria-label="No. ${no(t.id)}, ${TRUCK_TYPES[t.type].label}, ${payload} ${unit} here, ${blocked || where}. Drag onto the route forecast to assign it here.">
       ${mark(t.type)}<b>${no(t.id)}</b><small>${payload} ${unit}.</small></button>`;
   };
-  // Trucks already here are left out. Free trucks come first; the rest sit in one
-  // bordered box per cargo, with a row for each route that cargo runs on.
   const byLane = new Map();
   for (const t of state.fleet) {
     const home = truckLane(state, t.id);
-    if (home === lane.id) continue;
     if (!byLane.has(home)) byLane.set(home, []);
     byLane.get(home).push(t);
   }
@@ -138,7 +135,10 @@ function truckChips(lane) {
   // One box per road, all the same colour, with a cargo-coloured section inside
   // for each cargo that road carries. Boxes take only the room they need.
   const roads = new Map();
-  for (const l of activeLanes(state)) {
+  // This route's road comes first, so its other cargo sits right beside it.
+  const sameRoad = l => l.from === lane.from && l.to === lane.to;
+  const ordered = [...activeLanes(state)].sort((a, b) => sameRoad(b) - sameRoad(a) || (b.id === lane.id) - (a.id === lane.id));
+  for (const l of ordered) {
     if (!byLane.has(l.id)) continue;
     const key = l.from + '>' + l.to;
     if (!roads.has(key)) roads.set(key, []);
