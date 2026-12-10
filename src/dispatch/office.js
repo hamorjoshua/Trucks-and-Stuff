@@ -32,7 +32,7 @@ export function commitments(state) {
   return cards.length?`<div class="commitments">${cards.join('')}</div>`:'';
 }
 export const memos = [
-  ['opening','Northmarket rain posting','Rain took two spaces per truck on the opening run. Open the shortage docket to inspect the spare truck, or try the Cedar direct run at the planning table.',s=>s.day===1],
+  ['opening','Northmarket','Rain cost two spaces per truck today. Try the spare unit on tomorrow’s food run.',s=>s.day===1],
   ['stock','Overnight staging','Freight collected today stays in the Crossroads bins until the next dispatch. Compare both days before moving a supply truck.',(s,f)=>f.shortage.some(g=>s.nodes.crossroads.stock[g.cargo]<g.quantity)],
   ['priority','First dispatch','When routes share a scarce load, the priority route draws first. Compare their deliveries at the table.',(s,f)=>Object.values(f.lanes).some(l=>l.blocked==='crew'||l.blocked==='stock')],
   ['rain','Wet roads','Rain takes two spaces per truck. Check each load before promising the balance.',(s,f)=>s.day>1&&f.weather==='rain'],
@@ -59,4 +59,8 @@ export function seasonDial(day) {
   if(day<15)return 'Seasonal shifts begin day 15';
   const index=(day-15)%42;
   return '<span class="season-dial" style="--turn:'+index/42+'turn"></span> Week '+(1+Math.floor(index/7))+' of 6';
+}
+
+export function pausesFor(state, level, rate) {
+  return state.clockStops?.[rate+'/'+level] ?? (level==='stop' || (level==='notice' && rate>1));
 }

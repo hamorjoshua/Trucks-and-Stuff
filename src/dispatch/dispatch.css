@@ -1715,3 +1715,12 @@ dialog.planning {max-height:50dvh}
 @keyframes arrive {0% {transform:translateY(5px);opacity:0} 20%,85% {opacity:1} 100% {transform:translateY(-4px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.arrival-tally {animation:none}}
 #notice.visible {pointer-events:auto;cursor:pointer}
+dialog.planning::backdrop {background:rgba(25,35,36,.15)}
+.waterfall label {display:grid;grid-template-columns:100px 30px 1fr;align-items:center;gap:5px;font:600 12px var(--type);margin:3px 0}
+.waterfall progress {width:100%;accent-color:#53766a}.lens small {display:block}
+.memo {max-height:none;padding:6px 9px;font:500 12px/1.35 var(--label)}
+.memo .quiet {min-height:28px;padding:2px 7px;margin-left:4px;text-decoration:underline}
+.commitments button {min-height:30px}.alert-chip {min-height:32px}
+.station small,.station strong {font-family:var(--label);font-size:11px;line-height:1.12}
+.station.depot small {font-variant-numeric:tabular-nums}
+.map-key .map-zoom {font-size:16px}.station.future {color:#4f493b}

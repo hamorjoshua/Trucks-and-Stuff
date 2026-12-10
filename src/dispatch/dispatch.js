@@ -1,4 +1,4 @@
-import { goals, commitments, memos, interruption, seasonDial } from './office.js';
+import { goals, commitments, memos, interruption, seasonDial, pausesFor } from './office.js';
 import { decisionLens, pairedPlan, reconcile } from './planning.js';
 import { engraving } from '../art.js';
 import {
@@ -158,7 +158,7 @@ function mapScreen() {
         `aria-label="Road notices, ${notices.length}"`,
       )
     : '';
-  return `<main class="map-page ${laneId ? 'withdrawn' : ''}"><div class="atlas-title"><h1>Freight atlas</h1><div class="atlas-tools">${button('planner','Plan','','frame-button')}${noticeLink}${button('routes', 'Routes ' + icon('clipboard-list'), '', 'frame-button')}</div></div>${commitments(state)}${state.stopCard?`<div class="memo"><strong>${escapeText(state.stopCard)}</strong>${button('planner','Plan','','quiet')}${button('clear-stop','Dismiss','','quiet')}</div>`:memo && !draft?`<div class="memo"><strong>${memo[1]}</strong> ${memo[2]} ${button('memo','File memo',memo[0],'quiet')}</div>`:''}${atlas(state, forecast, laneId, nextGap(forecast, alertKey), Boolean(cause),draft?.forecast)}${laneId ? laneSheet(currentLane(), cause && cause.lane.id === laneId ? gap : null) : ''}</main>`;
+  return `<main class="map-page ${laneId ? 'withdrawn' : ''}"><div class="atlas-title"><h1>Freight atlas</h1><div class="atlas-tools">${button('planner','Plan','','frame-button')}${noticeLink}${button('routes', 'Routes ' + icon('clipboard-list'), '', 'frame-button')}</div></div>${commitments(state)}${state.stopCard?`<div class="memo"><strong>${escapeText(state.stopCard)}</strong>${button('planner','Plan','','quiet')}${button('clear-stop','Dismiss','','quiet')}</div>`:memo && !draft?`<div class="memo"><strong>${memo[1]}</strong> ${memo[2]} ${button('planner','Try at table','','quiet')}${button('memo','File memo',memo[0],'quiet')}</div>`:''}${atlas(state, forecast, laneId, nextGap(forecast, alertKey), Boolean(cause),draft?.forecast)}${laneId ? laneSheet(currentLane(), cause && cause.lane.id === laneId ? gap : null) : ''}</main>`;
 }
 function fleetScreen() {
   const idle = roster(state, 'idle').length;
@@ -392,7 +392,7 @@ function panelContent(kind, key) {
   }
   if (kind === 'goals') return ['Expansion goals', goals(state)];
   if (kind === 'return') return ['Away dispatch', '<p>'+Math.floor((awayReport.duration??awayReport.blocks*300000)/60000)+' minutes away'+(awayReport.capped?' · eight-hour limit':'')+'</p>'+Object.entries(awayReport.moved).map(([c,q])=>line(c,q+' pallets to Crossroads')).join('')+'<p>'+Object.entries(awayReport.limits??{}).map(([l,v])=>l+' · '+v).join('<br>')+'</p><p>The operating day, accounts and deadlines held.</p>'+button('back-board','Back to the board','','control solid')];
-  if (kind==='clock-settings') return ['Clock and board',pick('clock-setting','','Pause at 1× for urgent events',state.pauseAtOne===false?'Off':'On')+pick('quiet-board','','Quiet board',state.quietBoard?'On':'Off')];
+  if (kind==='clock-settings') return ['Clock and board',[1,4,10].map(rate=>'<h3>'+rate+'×</h3>'+['stop','notice','note'].map(level=>pick('clock-setting',rate+'/'+level,'Pause for '+level+' events',pausesFor(state,level,rate)?'On':'Off')).join('')).join('')+pick('quiet-board','','Quiet board',state.quietBoard?'On':'Off')];
   if (kind === 'planner') return planContent();
   if (kind === 'tray')
     return [
@@ -427,7 +427,7 @@ function panelContent(kind, key) {
   if (kind === 'history')
     return [
       'Dispatch history',
-      state.history
+      [...state.history,...(state.awayEntry?[state.awayEntry]:[])].sort((a,b)=>b.day-a.day)
         .map(
           (e) =>
             `<article class="log-entry"><small>Day ${e.day}</small><h3>${escapeText(e.title)}</h3><p>${escapeText(e.detail)}</p>${state.lanes[e.laneId] ? button('lane', 'Open lane', e.laneId, 'quiet') : ''}</article>`,
@@ -504,7 +504,7 @@ function panelContent(kind, key) {
   if (kind === 'region')
     return [
       'Regional report',
-      '<h3>Season</h3>'+seasonDial(state.day)+'<h3>Construction</h3>'+Object.entries(forecast.beams).map(([id,b])=>line(short[id],b.delivered+'/'+b.ordered+' beams · '+(b.blocked??'ready'))).join('')+'<h3>Incidents</h3>'+networkNotices(state)
+      '<h3>Season</h3>'+seasonDial(state.day)+'<h3>Incidents</h3>'+networkNotices(state)
         .map(
           (n) =>
             `<p><b>${DISRUPTIONS[n.kind].name} · days ${n.start}–${n.end}</b><br>${DISRUPTIONS[n.kind].detail}</p>`,
@@ -714,6 +714,13 @@ function panelContent(kind, key) {
       ? `Inbound loads supply ${short[gap.nodeId]} the day after tomorrow.` : cause?.connection;
     const context = selected ? `<p>${short[gap.nodeId]} · ${gap.quantity} ${gap.cargo} short tomorrow. ${connection || ''}</p>` : '';
     const unit = l.cargo === 'beams' ? 'bm' : 'plt';
+    let remaining=laneTarget(l,run).target;
+    const original=Math.max(1,remaining);
+    const nominal=run.trucks.reduce((n,t)=>n+TRUCK_TYPES[t.type][l.cargo]+(state.loadingDock&&l.from==='crossroads'&&l.cargo!=='beams'?2:0),0);
+    const falls=[['Order / ready',remaining],['Truck space',nominal],['After ice',Math.max(0,nominal-run.coolingLoss)],['After weather',run.truckCapacity],['At loading',run.stock],['Crew and road',run.quantity]];
+    const waterfall='<div class="waterfall">'+falls.map(([label,limit])=>{
+      remaining=Math.min(remaining,limit);return '<label>'+label+' <b>'+remaining+'</b><progress max="'+original+'" value="'+remaining+'"></progress></label>';
+    }).join('')+'</div>';
     const exact = [
       ...(l.to === 'crossroads'
         ? [['Ready at ' + names[l.from], run.stock], ['Depot space', run.remaining]]
@@ -724,7 +731,7 @@ function panelContent(kind, key) {
     const manifest = run.trucks.map(t => line(`No. ${no(t.id)} · ${TRUCK_TYPES[t.type].label}`, `${t.loaded} / ${t.capacity} ${unit}`)).join('');
     const bodies = bodyCapacities(l, forecast, state.loadingDock);
     const bodyNote = `<p class="body-capacity">Capacity per truck · ${bodies.map(b => b.label + ' ' + b.capacity).join(' / ')} ${unit}</p>`;
-    return [l.to === 'crossroads' ? 'Lane load' : 'Lane shortfall', `<p><b>${names[l.from]} → ${names[l.to]}</b></p><dl class="terms">${exact}</dl><p>${limitText}</p>
+    return [l.to === 'crossroads' ? 'Lane load' : 'Lane shortfall', `<p><b>${names[l.from]} → ${names[l.to]}</b></p><dl class="terms">${exact}</dl>${waterfall}<p>${limitText}</p>
       <p>${conditionsNote(l, forecast.weather, state.loadingDock)}</p>${bodyNote}${context}<p>${advice}</p>${manifest ? `<h3>Truck loads</h3><dl class="terms">${manifest}</dl>` : ''}` + loadingForecast(l, run) + pick('figure', 'Assigned', 'Assigned vehicles', 'Roster')];
   }
   if (key === 'Assigned') {
@@ -794,7 +801,12 @@ function take(a, k) {
   if (a==='clear-stop') {update({...state,stopCard:null});return;}
   if (a==='back-board') {close();visit('map');return;}
   if (a==='clock-settings') {openPanel(a);return;}
-  if (a==='clock-setting' || a==='quiet-board') {update(a==='quiet-board'?{...state,quietBoard:!state.quietBoard}:{...state,pauseAtOne:state.pauseAtOne===false});openPanel('clock-settings');return;}
+  if(a==='clock-setting') {
+    const [rate,level]=k.split('/');
+    update({...state,clockStops:{...state.clockStops,[k]:!pausesFor(state,level,Number(rate))}});
+    openPanel('clock-settings');return;
+  }
+  if(a==='quiet-board'){update({...state,quietBoard:!state.quietBoard});openPanel('clock-settings');return;}
   if(a==='receipt' || a==='bundle' || a==='pair') {openPanel(a,k);return;}
   if(a==='stage-pair') {
     const [id,l]=k.split('/');beginDraft();planUnit=Number(id);
@@ -825,6 +837,7 @@ function take(a, k) {
     'apply-policy': [s=>({...s,...policy}),'Update pickup and shop cover policy'],
     'plan-move': [s=>moveTruck(s,unit,k), 'No. '+no(unit)+' to '+k],
     move: [s=>moveTruck(s,Number(pending?.key),k),'No. '+no(pending?.key)+' to '+k],
+    release: [s=>moveTruck(s,Number(k),'idle'),'Park No. '+no(k)+' in reserve'],
     transfer: [s=>moveTruck(s,Number(k),selected),'No. '+no(k)+' to '+selected],
     priority: [s=>s.priority===priority?s:setPriority(s,priority),'Priority '+(priority??'cleared')],
     repair: [s=>overhaulTruck(s,Number(k)),'Overhaul No. '+no(k)],
@@ -952,10 +965,10 @@ function take(a, k) {
       break;
     case 'speed':
       announce(Number(k)?'Clock running at '+k+'×':'Clock paused');
-      update({ ...state, speed: Number(k), liveRate: Number(k) || state.liveRate });
+      update({ ...state, stopCard:null, speed: Number(k), liveRate: Number(k) || state.liveRate });
       break;
     case 'step':
-      update(advanceDay({ ...state, elapsed: 0 }));
+      update(advanceDay({ ...state, elapsed: 0,stopCard:null }));
       announce('Day ' + state.day);
       break;
     case 'sound':
@@ -976,10 +989,7 @@ function take(a, k) {
       noise(2400, 0.16);
       announce('Truck ' + k + ' assigned');
       break;
-    case 'release':
-      update(moveTruck(state, Number(k), 'idle'));
-      announce('Truck ' + k + ' returned to reserve');
-      break;
+
   }
   if (!opener?.isConnected) {
     const target = [...root.querySelectorAll('button[data-act]')].find(
@@ -1048,8 +1058,8 @@ function tick(now) {
   const advanced = state.elapsed >= DAY_MS;
   while (state.elapsed >= DAY_MS) {
     state = advanceDay({ ...state, elapsed: state.elapsed - DAY_MS });
-    const event=interruption(state,forecastDay(state));
-    if(event && (state.speed>=4 || (event.level==='stop' && (state.pauseAtOne??true)))) {
+    const event=interruption(state,forecastDay(state))??{level:'note',text:'Day '+state.day+' deliveries posted'};
+    if(pausesFor(state,event.level,state.speed)) {
       state={...state,elapsed:0,speed:0,stopCard:event.text}; noise(560,.3); break;
     }
   }

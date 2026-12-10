@@ -1,3 +1,4 @@
+import { decisionLens } from './planning.js';
 import { goals, contracts } from './office.js';
 import {
   FAIRHAVEN_COST,
@@ -140,7 +141,9 @@ function booking(state, order) {
   const plan = open ? acceptContract(state, order.id) : state;
   const due = contractPallets(forecastDay(plan), order);
   const lane = surplus ? 'cedar-lakeside' : 'crossroads-' + order.nodeId + '-' + order.cargo;
+  const base=decisionLens(state), candidate=decisionLens(plan);
   const fields =
+    (open?line('Two-day pallets · wait / accept',base.pallets+' / '+candidate.pallets)+line('Operating profit',money(base.profit)+' / '+money(candidate.profit)):'')+
     line(rush ? 'One-day target' : 'Order', order.quantity + ' pallets') +
     line('Due by', 'Day ' + order.dueDay) +
     line('Completion bonus', money(order.reward)) +
@@ -184,7 +187,7 @@ export function correspondence(state, file, donor, first) {
     );
   } else if (file) body = regional(state, file, donor, first);
   const active=contracts(state);
-  const trays=[['Promised',files.filter(f=>f.order?.status==='active')],['Offered',files.filter(f=>f.order?.status==='open' || !f.order && f.note!=='Filed agreement').reverse()]];
+  const trays=[['Promised',files.filter(f=>f.order?.status==='active')],['Offered',files.filter(f=>f.order?.status==='open' || !f.order && f.note!=='Filed agreement').sort((a,b)=>(b.order?.expiresDay??state.day)-(a.order?.expiresDay??state.day))]];
   const tray=([name,items])=>`<section class="desk-tray"><h2>${name}</h2><div class="desk-list">${items.map(f=>{
     const c=active.find(c=>c.id===f.id);
     return button('read',`<strong>${f.title}</strong><small>${c?c.delivered+'/'+c.quantity+' pallets · '+(c.dueDay-state.day)+'d · '+c.outlook:f.note}</small>`+
