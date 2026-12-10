@@ -1984,7 +1984,8 @@ dialog[open]:not(.planning) {
 .route-sheet .fuel-sum { display:grid; gap:2px; padding-block:6px; border-block:1px solid var(--rule); }
 .route-sheet .fuel-sum .formline { min-height:0; }
 .route-sheet .fuel-sum small { font:600 13px var(--label); color:#3b4a4f; }
-.route-sheet .route-banner { display:block; width:100%; height:auto; aspect-ratio:4 / 1; }
+.panel-art { flex:none; padding:6px 12px 0; background:var(--ivory); }
+:is(.route-sheet, .panel-art) .route-banner { display:block; width:100%; height:auto; aspect-ratio:4 / 1; }
 
 /* Truck chips under the route forecast: drag one onto the forecast to assign it. */
 .truck-chips h3 { margin:4px 0 6px; font:700 15px var(--label); }
