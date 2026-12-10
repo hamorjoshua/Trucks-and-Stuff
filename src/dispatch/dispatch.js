@@ -1481,8 +1481,8 @@ function endChipDrag(e) {
 }
 document.addEventListener('pointerup', endChipDrag);
 document.addEventListener('pointercancel', endChipDrag);
-// A cargo label in the truck chips opens a small note anchored to it: that route's
-// order (or what is on hand, if less) against the room its trucks have.
+// A cargo label in the truck chips opens a small note anchored to it: the room that
+// route's trucks have over its order (or what is on hand, if less).
 function closeCargoPeek() { document.querySelector('.cargo-pop')?.remove(); }
 document.addEventListener('click', e => {
   const label = e.target.closest?.('.cargo-peek');
@@ -1496,8 +1496,8 @@ document.addEventListener('click', e => {
   pop.className = 'cargo-pop cargo-' + l.cargo;
   pop.dataset.lane = l.id;
   pop.setAttribute('role', 'status');
-  pop.setAttribute('aria-label', `${word} ${n}, truck capacity ${run.truckCapacity}`);
-  pop.textContent = `${n}/${run.truckCapacity}`;
+  pop.setAttribute('aria-label', `Truck capacity ${run.truckCapacity}, ${word.toLowerCase()} ${n}`);
+  pop.textContent = `${run.truckCapacity}/${n}`;
   (label.closest('dialog') ?? document.body).append(pop);
   const box = label.getBoundingClientRect(), w = pop.offsetWidth;
   const left = Math.max(8, Math.min(innerWidth - w - 8, box.left + box.width / 2 - w / 2));
