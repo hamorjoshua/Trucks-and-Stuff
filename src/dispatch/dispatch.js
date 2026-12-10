@@ -245,6 +245,7 @@ function render() {
       )
       ?.focus({ preventScroll: true });
   root.querySelector('.survey')?.classList.toggle('zoomed',zoomed);
+  root.querySelector('.day')?.style.setProperty('--progress', (100*state.elapsed/DAY_MS)+'%');
   const roads = root.querySelector('.roads');
   if (roads) {
     roads.setCurrentTime(2 + state.elapsed / 1000);
@@ -256,6 +257,7 @@ function announce(message) {
   el.textContent = message;
   el.classList.add('visible');
   el.tabIndex=0;
+  noise(1400,.08);
   clearTimeout(receiptTimer);
   receiptTimer = setTimeout(() => {el.classList.remove('visible');el.tabIndex=-1;}, 4200);
 }
@@ -1043,6 +1045,7 @@ window.addEventListener('hashchange', () => {
 });
 function save(now = Date.now()) {
   state.savedAt = lastSave = now;
+  if(draft) draft.base.savedAt=now;
   if (!session.save) return;
   try {
     session.save(draft?.base ?? state);
@@ -1060,7 +1063,7 @@ function tick(now) {
     state = advanceDay({ ...state, elapsed: state.elapsed - DAY_MS });
     const event=interruption(state,forecastDay(state))??{level:'note',text:'Day '+state.day+' deliveries posted'};
     if(pausesFor(state,event.level,state.speed)) {
-      state={...state,elapsed:0,speed:0,stopCard:event.text}; noise(560,.3); break;
+      state={...state,elapsed:0,speed:0,stopCard:event.text}; noise(event.level==='stop'?560:1100,event.level==='stop'?.3:.16); break;
     }
   }
   if (advanced) {
@@ -1078,7 +1081,7 @@ function tick(now) {
 function frame() {
   if (!suspended && !document.hidden) {
     tick(Date.now());
-    root.querySelector('.day')?.style.setProperty('--progress', (100*state.elapsed/DAY_MS)+'%');
+    if(state.speed) root.querySelector('.day')?.style.setProperty('--progress', (100*state.elapsed/DAY_MS)+'%');
     if (state.speed && !reduced.matches) root.querySelector('.roads')?.setCurrentTime(2 + state.elapsed / 1000);
   }
   requestAnimationFrame(frame);
@@ -1093,9 +1096,17 @@ function resume() {
   if (!suspended || document.hidden) return;
   last = Date.now();
   let caughtReturn=false;
-  if (session.save && !draft) {
-    const caught = catchUp(state, last);
-    state = caught.state;
+  if (session.save) {
+    const caught = catchUp(draft?.base ?? state, last);
+    if(draft && caught.away.blocks) {
+      // Away freight changes the depot baseline. Reopen the live board for a fresh plan.
+      draft=null;
+      close();
+    }
+    if(draft) {
+      draft.base=caught.state;
+      state={...state,awayElapsed:caught.state.awayElapsed};
+    } else state=caught.state;
     if (caught.away.blocks) { awayReport = caught.away; caughtReturn=true; state.speed=0; }
   }
   suspended = false;
