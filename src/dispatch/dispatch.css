@@ -1832,10 +1832,3 @@ dialog[open] {
 .station-detail .trial-bid { display:flex; align-items:center; gap:10px; padding:4px 0 6px; }
 .station-detail .trial-bid .control { flex:none; min-height:36px; padding:4px 12px; }
 .station-detail .trial-bid small { font:600 12px/1.25 var(--label); color:#3b4a4f; }
-/* The roads are painted into the atlas: the route lines are a light thread along them, not a second road. */
-.road .casing { stroke: #fff3d6; stroke-width: calc(var(--load, 2px) + 1.6px); opacity: .45; }
-.road .trace { stroke: #23383f; stroke-width: var(--load); opacity: .78; }
-.road.reserve .trace { stroke: #3d3a30; opacity: .55; stroke-dasharray: 3 4; }
-.road .ruled { stroke-width: .6px; opacity: .8; }
-.road.selected .casing { stroke: #fff2d4; stroke-width: 7px; opacity: .85; }
-.road.selected .trace { stroke: #1d3d4a; stroke-width: 3.4px; opacity: 1; }
