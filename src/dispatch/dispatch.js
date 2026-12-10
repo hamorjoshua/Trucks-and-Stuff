@@ -1,5 +1,5 @@
-import { goals, commitments, memos, interruption, seasonDial, pausesFor } from './office.js';
-import { decisionLens, pairedPlan, reconcile } from './planning.js';
+import { goals, contracts, commitments, memos, interruption, seasonDial, pausesFor } from './office.js';
+import { rankedMoves, decisionLens, pairedPlan, reconcile } from './planning.js';
 import { engraving } from '../art.js';
 import {
   activeLanes,
@@ -131,7 +131,7 @@ function allocation(lane, run) {
 function laneSheet(l, gap = null) {
   const run = forecast.lanes[l.id];
   const chain = gap ? `<p class="alert-chain">${icon('circle-alert')}<span>${alertChain(gap, l)}</span></p>` : '';
-  if (drawer === 'peek') return `<article class="lane-peek paper"><div><strong>${short[l.from]} → ${short[l.to]}</strong><small>${cargoName[l.cargo]} · ${run.assigned} trucks · ${run.quantity}/${laneTarget(l,run).target} due</small></div>${button('drawer','Docket','half','control')}${closeButton('fold')}</article>`;
+  if (drawer === 'peek') return `<article class="lane-peek paper"><div><strong>${short[l.from]} → ${short[l.to]}</strong><small>${cargoName[l.cargo]} · ${run.assigned} ${run.assigned===1?'truck':'trucks'} · ${run.quantity}/${laneTarget(l,run).target} due</small>${gap ? '<small class="peek-cause">'+(gap.nodeId!==l.to?alertChain(gap,l):bottleneckText(l,run,short[l.from]))+'</small>' : ''}</div>${button('drawer','Docket','half','control')}${closeButton('fold')}</article>`;
   return `<article class="lane-paper paper ${drawer}">${button('drawer',drawer==='half'?'Full detail':'Peek',drawer==='half'?'full':'peek','quiet')}
     <div class="docket-top"><span>${icon('route')} Lane docket</span>${button('dispatch-order', state.priority === l.id ? 'First dispatch' : 'Priority', l.id, 'priority-link')}${closeButton('fold')}</div>
     <h2 tabindex="-1">${short[l.from] === 'Cedar' ? 'Cedar Farms' : short[l.from]} <i>→</i> ${short[l.to]}</h2>
@@ -158,25 +158,32 @@ function mapScreen() {
         `aria-label="Road notices, ${notices.length}"`,
       )
     : '';
-  return `<main class="map-page ${laneId ? 'withdrawn' : ''}"><div class="atlas-title"><h1>Freight atlas</h1><div class="atlas-tools">${button('planner','Plan','','frame-button')}${noticeLink}${button('routes', 'Routes ' + icon('clipboard-list'), '', 'frame-button')}</div></div>${commitments(state)}${state.stopCard?`<div class="memo"><strong>${escapeText(state.stopCard)}</strong>${button('planner','Plan','','quiet')}${button('clear-stop','Dismiss','','quiet')}</div>`:memo && !draft?`<div class="memo"><strong>${memo[1]}</strong> ${memo[2]} ${button('planner','Try at table','','quiet')}${button('memo','File memo',memo[0],'quiet')}</div>`:''}${atlas(state, forecast, laneId, nextGap(forecast, alertKey), Boolean(cause),draft?.forecast)}${laneId ? laneSheet(currentLane(), cause && cause.lane.id === laneId ? gap : null) : ''}</main>`;
+  return `<main class="map-page ${laneId ? 'withdrawn' : ''}"><div class="atlas-title"><div><small class="atlas-date">${draft ? 'Draft dispatch' : 'Dispatch forecast'} · Day ${forecast.day}</small><h1>Freight atlas</h1></div><div class="atlas-tools">${button('planner','Plan dispatch','','frame-button plan-launch')}${noticeLink}${button('routes', 'Routes ' + icon('clipboard-list'), '', 'frame-button')}</div></div>${commitments(state)}${state.stopCard?`<div class="memo"><strong>${escapeText(state.stopCard)}</strong>${button('planner','Plan','','quiet')}${button('clear-stop','Dismiss','','quiet')}</div>`:memo && !draft?`<div class="memo"><strong>${memo[1]}</strong> ${memo[2]} ${button(memo[0]==='opening'?'opening':'planner',memo[0]==='opening'?'Compare runs':'Try at table','','quiet')}${button('memo','File memo',memo[0],'quiet')}</div>`:''}${atlas(state, forecast, laneId, draft?.forecast)}${laneId && !draft ? laneSheet(currentLane(), cause && cause.lane.id === laneId ? gap : null) : ''}</main>`;
 }
 function fleetScreen() {
   const idle = roster(state, 'idle').length;
+  const recommendations = new Map();
   const groups=new Map(['Needs attention','Spare capacity','Mismatched','Working','Reserve'].map(k=>[k,[]]));
   for(const t of state.fleet) {
     const lane=laneById(truckLane(state,t.id));
     const manifest=lane && forecast.lanes[lane.id].trucks.find(entry=>entry.id===t.id);
     let group='Working';
     if(t.shopDays || wearKm(t)>=5400) group='Needs attention';
-    else if(!lane) group='Reserve';
+    else if(!lane) {
+      group='Reserve';
+      const best = rankedMoves(state,forecast,t)[0];
+      if (best && best.lens.pallets > decisionLens(state).pallets)
+        recommendations.set(t.id, 'Best run · '+routeName(best.lane.id)+' (+'+(best.lens.pallets-decisionLens(state).pallets)+' plt)');
+    }
     else if(manifest && manifest.loaded<manifest.capacity) group='Spare capacity';
-    else if(t.type==='flatbed' && lane.cargo==='food' || t.type==='refrigerated' && lane.cargo==='materials') group='Mismatched';
+    else if (manifest && Object.keys(TRUCK_TYPES).some(type =>
+      truckPayload(type,lane,forecast.weather,state.loadingDock) > manifest.capacity)) group='Mismatched';
     groups.get(group).push(t);
   }
   return `<main class="fleet-page"><header class="fleet-mast"><div class="paper-title"><h1>Fleet roster</h1></div><div class="fleet-totals">${state.trucks} units <i>/</i> ${idle} idle</div><div class="fleet-plate"><img src="${fleetPoster}" width="1280" height="264" alt="A freight poster showing a mustard box truck, red flatbed and cream refrigerated truck"></div></header>
   <div class="tools">${button('workshop', icon('wrench') + 'Workshop', '', 'control')}${button('buy', icon('plus') + 'Purchases', '', 'control')}${ctl('policy', 'Policy', 'route', '')}</div>
   <div class="roster-labels"><span>Unit</span><span>Lane / body</span><span>Wear · km</span></div>
-  <div class="roster">${[...groups].filter(([,ts])=>ts.length).map(([name,ts])=>'<h3>'+name+'</h3>'+ts.sort((a,b)=>truckLane(state,a.id).localeCompare(truckLane(state,b.id))).map(t=>row(t,state,'truck',forecast)).join('')).join('')}</div></main>`;
+  <div class="roster">${[...groups].filter(([,ts])=>ts.length).map(([name,ts])=>'<h3>'+name+'</h3>'+ts.sort((a,b)=>truckLane(state,a.id).localeCompare(truckLane(state,b.id))).map(t=>row(t,state,'truck',forecast,recommendations.get(t.id))).join('')).join('')}</div></main>`;
 }
 function ledger() {
   const report = state.report;
@@ -193,7 +200,7 @@ function ledger() {
     ]
       .map(([k, n, i]) => button(k, mark(i) + n, '', 'control report-link'))
       .join('')}</div>
-    <h3>Week ahead</h3><div class="week-strip">${forecastWeek(state).map(d=>button('week','Day '+d.day+'<small>'+Math.round(d.delivered)+' plt</small>',d.day)).join('')}</div>
+    <h3>Week ahead</h3><div class="week-strip">${forecastWeek(state).map(d=>button('week','Day '+d.day+'<small>'+Math.round(d.delivered)+' plt</small><small>'+[d.disruptions.length?'Road notice':'',d.shop.length?'Workshop':'',d.deadlines.length?'Deadline':''].filter(Boolean).join(' / ')+'</small>',d.day)).join('')}</div>
     <h3>Recent entries</h3>${entries.map(e=>'<div class="log-summary"><small>Day '+e.day+' · '+escapeText(e.type)+'</small> '+escapeText(e.title)+'</div>').join('')}
     ${awayReport?.blocks ? `<p class="away-report">Away work · ${awayReport.blocks} ${awayReport.blocks === 1 ? 'batch' : 'batches'} · ${Object.values(awayReport.moved).reduce((a, b) => a + b, 0)} pallets consolidated${awayReport.capped ? ' · 8-hour limit' : ''}</p>` : ''}
 
@@ -217,7 +224,7 @@ function render() {
   const scroll = scroller?.scrollTop ?? 0;
   const oldCash = root.querySelector('.cash b')?.textContent,
     oldDay = root.querySelector('.day b')?.textContent;
-  reconcile(root, `<div class="machine ${state.quietBoard?'quiet-board':''}">${header(state, sound)}${{ map: mapScreen, contract: () => correspondence(state, currentFile(), donorId, firstDispatch), fleet: fleetScreen, ledger, controls: samples }[current]()}${nav(current, state)}</div>`);
+  reconcile(root, `<div class="machine ${state.quietBoard?'quiet-board':''}">${header(state, sound)}${{ map: mapScreen, contract: () => correspondence(state, currentFile(), donorId, firstDispatch), fleet: fleetScreen, ledger, controls: samples }[current]()}${nav(current, state, contracts(state), mail(state))}</div>`);
   for (const [sel, old] of [
     ['.cash b', oldCash],
     ['.day b', oldDay],
@@ -271,6 +278,10 @@ function visit(to) {
   if (to === current) return;
   current = to;
   if (to==='ledger' && state.awayUnread) {state={...state,awayUnread:false};save();}
+  if (to==='contract') {
+    const id=currentFile()?.id;
+    if (id && !state.readLetters?.includes(id)) {state={...state,readLetters:[...(state.readLetters??[]),id]};save();}
+  }
   location.hash = to;
   render();
 }
@@ -309,11 +320,12 @@ function nearestRoad(svg, x, y) {
   }
   return best;
 }
-let draft, planUnit, receiptTimer, drawer = 'peek', zoomed = false;
+let planPage, draft, planUnit, receiptTimer, drawer = 'peek', zoomed = false;
 function beginDraft() {
   if (draft) return;
   state = { ...state, speed: 0, stopCard:null };
   save();
+  planPage = 'routes';
   draft = { base: state, forecast, steps: [], redo: [] };
   planUnit = roster(state, 'idle')[0]?.id ?? state.fleet[0].id;
   current = 'map';
@@ -323,7 +335,8 @@ function stage(apply, label) {
   const next=apply(state);
   if (next === state) { render();openPanel('planner');announce('Dispatch unchanged. Check availability and cash.'); return; }
   draft.redo=[];
-  draft.steps.push({ state, label, apply });
+  draft.steps.push({ state, label, apply, purchase: next.trucks > state.trucks });
+  planPage = 'changes';
   state = next;
   forecast = forecastDay(state);
   render();
@@ -335,6 +348,9 @@ function finishDraft(commit, step = false) {
   draft = null;
   if (!commit) state = previous.base;
   if(commit && previous.steps.length) state={...state,history:[{day:state.day,type:'dispatch',title:'Dispatch plan filed',detail:previous.steps.map(s=>s.label).join(' · ')},...state.history].slice(0,64)};
+  if (commit && state.day===1 && !state.readMemos?.includes('opening')) {
+    state = {...state, readMemos:[...(state.readMemos??[]),'opening']};
+  }
   if (step) state = advanceDay({ ...state, elapsed: 0 });
   update(state);
   close();
@@ -350,15 +366,41 @@ function depotOutlook() {
   return '<h3>Eight hours away</h3>'+Object.entries(away.moved).map(([c,v])=>line(c,v+' inbound')).join('')+Object.entries(away.limits??{}).map(([l,v])=>line(l,v)).join('')+
     pick('away','','Away work',state.awayEnabled?'On':'Off')+pick('buy','','Loading dock',state.loadingDock?'Built':money(LOADING_DOCK_COST));
 }
+function routeName(id) {
+  const lane = laneById(id);
+  return lane ? short[lane.from] + ' → ' + short[lane.to] + ' · ' + lane.cargo : 'Reserve';
+}
+function routeRows(truck, action) {
+  if (truck.shopDays) return '<p>No. '+no(truck.id)+' is booked into the workshop.</p>';
+  const current = decisionLens(state);
+  const rows = rankedMoves(state, forecast, truck).map(option => {
+    const { lane, lens } = option;
+    const notes = [];
+    if (lane.id !== 'idle') {
+      if (option.blocked === 'closed') notes.push('Road closed');
+      const adjustment = loadNote(truck.type, lane, forecast.weather, state.loadingDock);
+      if (adjustment) notes.push(adjustment);
+    }
+    if (option.sourceLoss > 0) notes.push(routeName(truckLane(state,truck.id))+' loses '+option.sourceLoss+' tomorrow');
+    return button(action,
+      '<strong>'+routeName(lane.id)+'</strong><span>'+ (lane.id==='idle'?'—':option.loaded+'/'+option.capacity)+'</span>'+
+      '<b>'+delta(lens.pallets-current.pallets)+'</b><span>'+money(lens.profit-current.profit)+'</span>'+
+      (notes.length?'<small>'+notes.join(' · ')+'</small>':''),lane.id,'move-row');
+  });
+  return '<p class="ranking-note">Two-day change · most delivered first, then most profit.</p>'+
+    '<div class="move-columns"><span>Route</span><span>Load</span><span>Delivered</span><span>Profit</span></div>'+rows.join('');
+}
+function planFooter() {
+  const cost = draft.base.cash - state.cash;
+  const price = cost ? ' · ' + money(cost) : '';
+  const disabled = draft.steps.length ? '' : 'disabled';
+  return '<footer class="plan-footer">'+button('file','Commit'+price,'','control solid',disabled)+
+    button('file-step','Commit &amp; step'+price,'','control',disabled)+'</footer>';
+}
 function planContent() {
   const base = decisionLens(draft.base), now = decisionLens(state);
   const truck = truckById(planUnit) ?? state.fleet[0];
   planUnit=truck.id;
-  const from = truckLane(state, truck.id);
-  const options = [...activeLanes(state).filter(l => truckPayload(truck.type,l,forecast.weather,state.loadingDock)), { id: 'idle' }]
-    .filter(l => l.id !== from).map(l => {const proposed=moveTruck(state,truck.id,l.id);return {l,lens:decisionLens(proposed),run:l.id==='idle'?null:forecastDay(proposed).lanes[l.id]};})
-    .sort((a,b) => b.lens.pallets-a.lens.pallets || b.lens.profit-a.lens.profit);
-  const cost = draft.base.cash-state.cash;
   const stakeNotes=[];
   for(const [id,n] of Object.entries(now.nodes)) {
     const b=base.nodes[id];if(!b)continue;
@@ -368,21 +410,52 @@ function planContent() {
       if(old && (old.misses!==r.misses || old.full!==r.full || old.allotment!==r.allotment)) stakeNotes.push(short[id]+' '+c+' · Tideway '+r.allotment+' pallets · streak '+(r.misses||r.full));
     }
   }
-  const changes = draft.steps.map((s,i) => '<li>' + escapeText(s.label) + button('remove-step','Remove',i,'quiet')+'</li>').join('');
-  const stakes = now.contracts.filter(c => base.contracts.some(b => b.id === c.id && (b.status !== c.status || b.delivered !== c.delivered)));
-  const truckOptions = state.fleet.map(t => '<option value="'+t.id+'" '+(t.id===truck.id?'selected':'')+'>No. '+no(t.id)+' · '+TRUCK_TYPES[t.type].label+' · '+(truckLane(state,t.id)==='idle'?'Reserve':truckLane(state,t.id))+'</option>').join('');
-  return ['Planning table', '<div class="lens"><b>Next two days</b>'+line('Pallets delivered',base.pallets+' → '+now.pallets)+line('Operating profit',money(base.profit)+' → '+money(now.profit))+line('Tomorrow',now.days[0]+' pallets')+'</div>'+
-    stakeNotes.map(n=>'<p>'+n+'</p>').join('')+stakes.map(c=>'<p>Contract · '+short[c.nodeId]+' · '+c.delivered+'/'+c.quantity+' · '+c.status+'</p>').join('')+
-    (changes?'<ol>'+changes+'</ol>':'')+
-    '<div class="plan-actions">'+button('file','Commit'+(cost?' · '+money(cost):''),'','control solid',changes?'':'disabled')+button('file-step','Commit &amp; step'+(cost?' · '+money(cost):''),'','control',changes?'':'disabled')+button('undo-plan','Undo','','control',changes?'':'disabled')+button('redo-plan','Redo','','control',draft.redo.length?'':'disabled')+'</div>'+
-    '<label class="unit-select">Dispatch unit<select id="plan-unit">'+truckOptions+'</select></label><p>Most delivered first, then most profit.</p>'+
-    options.map(({l,lens,run})=>pick('plan-move',l.id,(l.id==='idle'?'Park in reserve':short[l.from]+' → '+short[l.to]+' · '+cargoName[l.cargo])+(run?'<small>Load '+(run.trucks.find(t=>t.id===truck.id)?.loaded??0)+' · '+loadNote(truck.type,l,forecast.weather,state.loadingDock)+'</small>':'')+lensRow(now,lens),'Stage',truck.shopDays>0)).join('')+
-    (laneId?pick('choices',laneId,'Compare trucks for '+short[currentLane().to],'Options'):'')+
-    '<details><summary>First dispatch</summary>'+activeLanes(state).map(l=>pick('priority',l.id,short[l.from]+' → '+short[l.to]+' · '+cargoName[l.cargo],state.priority===l.id?'Clear':'Stage')).join('')+'</details>'+
-    pick('workshop','','Workshop','Open')+pick('buy','','Truck catalogue & loading dock','Open')+pick('policy','','Pickup and service cover','Edit')];
+  for (const [id, count] of Object.entries(now.beamDeliveries)) {
+    if (base.beamDeliveries[id] !== count) stakeNotes.push(short[id]+' beams · '+base.beamDeliveries[id]+' → '+count);
+  }
+  const stakes = contracts(state).filter(c => contracts(draft.base).some(old =>
+    old.id === c.id && old.outlook !== c.outlook));
+  const summary = '<div class="plan-summary"><div><small>2-day deliveries</small><b>'+now.pallets+' plt</b><em>'+delta(now.pallets-base.pallets)+'</em></div>'+
+    '<div><small>Operating profit</small><b>'+money(now.profit)+'</b><em>'+money(now.profit-base.profit)+'</em></div>'+
+    '<div><small>Tomorrow</small><b>'+now.days[0]+' plt</b></div></div>';
+  const tabs = '<div class="plan-tabs">'+[['routes','Assignments'],['office','Operations'],['changes','Changes ('+draft.steps.length+')']].map(([key,name])=>
+    button('plan-page',name,key,'', 'aria-pressed="'+(planPage===key)+'"')).join('')+'</div>';
+  let body;
+  if (planPage === 'routes') {
+    const units = state.fleet.map(t => '<option value="'+t.id+'" '+(t.id===truck.id?'selected':'')+'>No. '+no(t.id)+' · '+TRUCK_TYPES[t.type].label+' · '+routeName(truckLane(state,t.id))+'</option>');
+    body = '<label class="unit-select">Dispatch unit<select id="plan-unit">'+units.join('')+'</select></label>'+
+      routeRows(truck,'plan-move');
+  } else if (planPage === 'office') {
+    body = (laneId?pick('choices',laneId,'Compare units for '+routeName(laneId),'Open'):'')+
+      '<details><summary>First dispatch</summary>'+activeLanes(state).map(l=>pick('priority',l.id,routeName(l.id),state.priority===l.id?'Clear':'Stage')).join('')+'</details>'+
+      pick('workshop','','Workshop','Book service')+pick('buy','','Truck catalogue & loading dock','Open')+pick('policy','','Pickup and service cover','Edit');
+  } else {
+    body = '<div class="plan-history">'+button('undo-plan','Undo','','control',draft.steps.length?'':'disabled')+
+      button('redo-plan','Redo','','control',draft.redo.length?'':'disabled')+'</div>'+
+      (draft.steps.length?'<ol class="change-list">'+draft.steps.map((s,i)=>'<li><span>'+escapeText(s.label)+'</span>'+
+        button('remove-step','Remove',i,'quiet',s.purchase && draft.steps.slice(i+1).some(x=>x.purchase)?'disabled title="Remove newer purchases first"':'')+'</li>').join('')+'</ol>':'<p>No changes staged.</p>');
+  }
+  return ['Planning table', summary + tabs + stakes.map(c=>'<p class="stake-flag">'+short[c.nodeId]+' booking · '+c.outlook+'</p>').join('')+
+    stakeNotes.map(n=>'<p class="stake-flag">'+n+'</p>').join('')+body];
 }
 
 function panelContent(kind, key) {
+  if (kind === 'opening') {
+    const truck = roster(state,'idle').find(t => !t.shopDays);
+    if (!truck) return ['First dispatch', '<p>All available trucks have assignments.</p>'+pick('planner','','Review dispatch','Open')];
+    const baseline = decisionLens(state);
+    const offers = rankedMoves(state,forecast,truck).filter(({lane}) =>
+      lane.id === 'crossroads-northmarket-food' || lane.id === 'cedar-lakeside');
+    return ['First dispatch', '<p>No. '+no(truck.id)+' is in reserve. Compare two ways to use the '+TRUCK_TYPES[truck.type].label.toLowerCase()+' on day '+forecast.day+'.</p>'+
+      offers.map(({lane, lens, loaded}) => {
+        const explanation = lane.from === 'cedar' ? 'Bypass Crossroads. '+loadNote(truck.type,lane,forecast.weather,state.loadingDock) :
+          'Load from the depot for Northmarket.';
+        return '<article class="opening-route"><h3>'+routeName(lane.id)+'</h3><p>'+explanation+'</p><dl>'+
+          line('Truck load tomorrow',loaded+' pallets')+line('Two-day deliveries',baseline.pallets+' → '+lens.pallets)+
+          line('Operating profit',money(baseline.profit)+' → '+money(lens.profit))+'</dl>'+
+          button('opening-move','Try this route',lane.id,'control')+'</article>';
+      }).join('')];
+  }
   if(kind==='bundle') {
     const selected=laneById(key);
     return ['Choose a route', activeLanes(state).filter(l=>l.from===selected.from && l.to===selected.to).map(l=>pick('lane',l.id,cargoName[l.cargo]+' · '+forecast.lanes[l.id].assigned+' trucks',forecast.lanes[l.id].quantity+' due')).join('')];
@@ -553,43 +626,19 @@ function panelContent(kind, key) {
       .join('');
     return [
       names[key],
-      `<div class="town-entry">${engraving(key)}<dl class="terms">${facts}</dl></div>${key==='crossroads'?depotOutlook():isMarket?line('Confidence thresholds','40 / 70 beams · 65 Westbank · 80 site orders · 82 expansion'):''}${bids}${lanes.map((l) => pick('lane', l.id, short[l.from] + ' → ' + short[l.to], cargoName[l.cargo]+(key==='crossroads'?' · '+forecast.lanes[l.id].quantity+' due':''))).join('')}`,
+      `<div class="town-entry">${engraving(key)}<dl class="terms">${facts}</dl></div>${key==='crossroads'?depotOutlook():isMarket?line('Confidence thresholds','40 / 70 beams · 65 Westbank · 80 site orders · 82 expansion')+
+        Object.entries(n.tideway??{}).filter(([,a])=>a.allotment||a.misses||a.full).map(([cargo,a])=>line('Tideway · '+cargo,
+          a.allotment+' pallets'+(a.misses?' · '+a.misses+' short days':a.full?' · '+a.full+' full days':''))).join(''):''}${bids}${lanes.map((l) => pick('lane', l.id, short[l.from] + ' → ' + short[l.to], cargoName[l.cargo]+(key==='crossroads'?' · '+forecast.lanes[l.id].quantity+' due':''))).join('')}`,
     ];
   }
   if (kind === 'truck') {
     const truck = truckById(key),
       at = truckLane(state, truck.id);
-    const lanes = activeLanes(state).filter(
-      (l) => truckPayload(truck.type, l, forecast.weather, state.loadingDock) > 0,
-    );
-    return [
-      'Assign No. ' + no(truck.id),
-      `<div class="truck-profile">${truckArt(truck.type)}<div><strong>${TRUCK_TYPES[truck.type].label}</strong><small>${number(truck.odometer ?? wearKm(truck))} km lifetime · ${wear(truck)}</small></div></div>${specSheet(truck.type)}<p class="picker-note">Routes · this truck's load per run</p>` +
-        lanes
-          .map((l) => {
-            const candidate=moveTruck(state, truck.id, l.id);
-            const plan = forecastDay(candidate);
-            const capacity = truckPayload(truck.type, l, forecast.weather, state.loadingDock);
-            const unit = loadUnit(l.cargo, capacity);
-            const note = loadNote(truck.type, l, forecast.weather, state.loadingDock);
-            const estimate =
-              (at === l.id
-                ? cargoName[l.cargo]
-                : `${cargoName[l.cargo]} · ships tomorrow ${forecast.lanes[l.id].quantity} → ${plan.lanes[l.id].quantity}${lensRow(decisionLens(state),decisionLens(candidate))}`) +
-              (note ? ` · ${note}` : '');
-            const source = at === 'idle' || at === l.id ? '' :
-              ' · Move from ' + transferText(at, moveOutlook(state, forecast, truck, l).sourceLoss);
-            return pick(
-              'move',
-              l.id,
-              `${short[l.from]} → ${short[l.to]}<small>${estimate}${source}</small>`,
-              at === l.id ? 'On lane' : capacity + ' ' + unit,
-              at === l.id,
-            );
-          })
-          .join('') +
-        pick('move', 'idle', 'Idle reserve', at === 'idle' ? 'Assigned' : 'Park', at === 'idle'),
-    ];
+    return ['Dispatch No. '+no(truck.id),
+      '<div class="truck-profile">'+truckArt(truck.type)+'<div><strong>'+TRUCK_TYPES[truck.type].label+'</strong><small>'+routeName(at)+'</small>'+
+      '<small>'+number(truck.odometer ?? wearKm(truck))+' km lifetime</small></div></div>'+
+      pick('repair',truck.id,'Overhaul · '+number(wearKm(truck))+' km wear',money(OVERHAUL_COST),overhaulTruck(state,truck.id)===state)+
+      routeRows(truck,'move')+'<details><summary>Body specifications</summary>'+specSheet(truck.type)+'</details>'];
   }
   if (kind === 'choices') {
     const lane = currentLane()??laneById(key);
@@ -750,7 +799,7 @@ function panelContent(kind, key) {
     (key === 'Capacity' ? pick('figure', 'Assigned', 'Assigned vehicles', 'Roster') : '')];
 }
 function openPanel(kind, key) {
-  details = { kind, key, day:state.day };
+  details = { kind, key, lane:laneId, day:state.day };
   dialog.classList.toggle('planning',Boolean(draft));
   refreshPanel(true);
   if (!dialog.open) dialog.showModal();
@@ -762,7 +811,7 @@ function refreshPanel(reset = false) {
   const focused = document.activeElement?.closest('[data-act]');
   let [heading, body] = panelContent(kind, key);
   if(kind==='rules') body=pick('clock-settings','','Clock and board','Settings')+'<details><summary>Office memos</summary>'+memos.filter(([id])=>state.readMemos?.includes(id)).map(([,name,copy])=>'<h3>'+name+'</h3><p>'+copy+'</p>').join('')+'</details>'+body;
-  dialog.innerHTML = `<div class="modal-head"><h2 id="panel-title">${heading}</h2>${closeButton()}</div><div class="panel-body">${body}</div>`;
+  dialog.innerHTML = `<div class="modal-head">${draft && kind !== 'planner' ? button('plan-back','← Table','','quiet') : ''}<h2 id="panel-title">${heading}</h2>${closeButton()}</div><div class="panel-body">${body}</div>${kind === 'planner' ? planFooter() : ''}`;
   for (const el of dialog.querySelectorAll('details'))
     if (opened.includes(el.querySelector('summary').textContent)) el.open = true;
   if (focused)
@@ -798,6 +847,38 @@ function noise(frequency = 1100, volume = 0.55) {
 }
 function take(a, k) {
   const pending = details;
+  const stale = pending && pending.day < state.day;
+  if (stale && ['transfer','move','allocate','stage-pair'].includes(a)) {
+    const id = a==='move' ? pending.key : String(k).split('/')[0];
+    if (truckById(id)?.shopDays) {
+      announce('No. '+no(id)+' is in the workshop on day '+state.day+'.');
+      return;
+    }
+  }
+  if (a === 'opening') { openPanel('opening'); return; }
+  if (a === 'opening-move') {
+    const truck = roster(state,'idle').find(t => !t.shopDays);
+    if (!truck) { openPanel('opening'); return; }
+    beginDraft();
+    laneId=k;
+    alertKey=null;
+    planUnit=truck.id;
+    stage(s=>moveTruck(s,truck.id,k),'No. '+no(truck.id)+' → '+routeName(k));
+    return;
+  }
+  if (a === 'focus-gap') {
+    if (!forecast.shortage.some(g => gapKey(g) === k)) { announce('This shortage has cleared.'); return; }
+    alertKey = k;
+    drawer = 'peek';
+    render();
+    if (zoomed) root.querySelector('.station.destination')?.scrollIntoView({block:'nearest',inline:'center'});
+    return;
+  }
+  if (a === 'drawer') { drawer = k; render(); return; }
+  if (a === 'refresh' && pending) { openPanel(pending.kind, pending.key); return; }
+  if (a === 'plan-page' && draft) { planPage=k; openPanel('planner'); return; }
+  if (a === 'plan-back' && draft) { openPanel('planner'); return; }
+
   if(a==='zoom'){zoomed=!zoomed;render();if(zoomed)root.querySelector('.station.destination')?.scrollIntoView({block:'nearest',inline:'center'});return;}
   if (a==='memo') { update({...state,readMemos:[...(state.readMemos??[]),k]}); announce('Memo filed in Rules'); return; }
   if (a==='clear-stop') {update({...state,stopCard:null});return;}
@@ -832,16 +913,16 @@ function take(a, k) {
     planUnit=truckById(planUnit)?.id??state.fleet[0].id;
     forecast=forecastDay(state);render();openPanel('planner');return;
   }
-  const unit=planUnit, donor=donorId, selected=laneId, first=firstDispatch;
+  const unit=planUnit, donor=donorId, selected=pending?.lane ?? laneId, first=firstDispatch;
   const policy={...policyDraft}, agreement={...letterPolicy};
   const priority=state.priority===k?null:k;
   const actions = {
     'apply-policy': [s=>({...s,...policy}),'Update pickup and shop cover policy'],
-    'plan-move': [s=>moveTruck(s,unit,k), 'No. '+no(unit)+' to '+k],
-    move: [s=>moveTruck(s,Number(pending?.key),k),'No. '+no(pending?.key)+' to '+k],
+    'plan-move': [s=>moveTruck(s,unit,k), 'No. '+no(unit)+' → '+routeName(k)],
+    move: [s=>moveTruck(s,Number(pending?.key),k),'No. '+no(pending?.key)+' → '+routeName(k)],
     release: [s=>moveTruck(s,Number(k),'idle'),'Park No. '+no(k)+' in reserve'],
-    transfer: [s=>moveTruck(s,Number(k),selected),'No. '+no(k)+' to '+selected],
-    priority: [s=>s.priority===priority?s:setPriority(s,priority),'Priority '+(priority??'cleared')],
+    transfer: [s=>moveTruck(s,Number(k),selected),'No. '+no(k)+' → '+routeName(selected)],
+    priority: [s=>s.priority===priority?s:setPriority(s,priority),priority?'First dispatch · '+routeName(priority):'Clear first dispatch'],
     repair: [s=>overhaulTruck(s,Number(k)),'Overhaul No. '+no(k)],
     order: [s=>buyTruck(s,k),'Purchase '+k+' truck'],
     dock: [buyLoadingDock,'Build loading dock'],
@@ -852,11 +933,13 @@ function take(a, k) {
       return next===s?s:{...next,...agreement,fairhavenAgreement:{day:s.day,truck:donor}};
     },'Sign Fairhaven agreement'],
   };
-  if(draft && a==='allocate') {stage(s=>moveTruck(s,Number(k),selected),'No. '+no(k)+' to '+selected);return;}
+  if(draft && a==='allocate') {stage(s=>moveTruck(s,Number(k),selected),'No. '+no(k)+' → '+routeName(selected));return;}
   if(actions[a]) {
     beginDraft();
     if(a==='order' && state.cash>=truckPrice(state,k)) planUnit=state.trucks+1;
-    stage(...actions[a]);return;
+    const [apply,label]=actions[a];
+    stage(apply, stale ? label+' (day '+state.day+')' : label);
+    return;
   }
   const opener = document.activeElement;
   if (a === 'new-game' && session.restart) {
@@ -959,6 +1042,7 @@ function take(a, k) {
       break;
     }
     case 'lane':
+      drawer = 'peek';
       alertKey = null;
       laneId = k;
       visit('map');
@@ -981,16 +1065,25 @@ function take(a, k) {
       donorId = Number(k);
       render();
       break;
-    case 'allocate':
+    case 'allocate': {
       if (current === 'controls') {
         laneId = 'cedar-lakeside';
         visit('map');
       }
-      update(moveTruck(state, Number(k), laneId));
+      const truck = truckById(k);
+      if (!truck || truck.shopDays || !laneById(selected) || !truckPayload(truck.type,laneById(selected),forecast.weather,state.loadingDock)) {
+        announce('This truck is unavailable for the selected lane.');
+        break;
+      }
+      const moved = moveTruck(state, Number(k), selected ?? laneId);
+      if (moved === state) { announce('No. '+no(k)+' is already assigned here.'); break; }
+      const assignedLane = selected ?? laneId;
+      update(moved);
       root.querySelector('.lane-paper')?.classList.add('posted');
       noise(2400, 0.16);
-      announce('Truck ' + k + ' assigned');
+      announce('No. '+no(k)+' assigned to '+routeName(assignedLane)+(stale?' on day '+state.day:''));
       break;
+    }
 
   }
   if (!opener?.isConnected) {
@@ -1116,7 +1209,7 @@ function resume() {
 }
 export function startDispatch(initial, options = {}) {
   session = options;
-  state = { ...initial, speed: initial.dispatchEdition === 2 && !options.away?.blocks ? initial.speed : 0, dispatchEdition: 2 };
+  state = { ...initial, speed: initial.dispatchEdition === 3 && !options.away?.blocks ? initial.speed : 0, dispatchEdition: 3 };
   sound = state.dispatchSound ?? true;
   forecast = forecastDay(state);
   current = allowedView(location.hash.slice(1)) ? location.hash.slice(1) : 'map';

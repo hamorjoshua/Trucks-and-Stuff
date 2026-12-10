@@ -21,16 +21,15 @@ When a new build finishes downloading, tap **Load update** to reopen your curren
 
 ## Run the network
 
-- **Atlas** opens the regional map. Tap a stop to inspect its stocks or orders. Select a lane to assign trucks or give it first dispatch. Freight reaching Crossroads Depot becomes available to outbound lanes the next day. Before changing first dispatch, compare tomorrow’s regular deliveries to each market, operating profit and progress on each active contract in the docket’s **Priority** panel. The **Current** column uses your existing lane order. The other column previews giving the selected lane first dispatch or clearing its priority.
-- **Fleet** shows how trucks are allocated. Buy another truck or build the Crossroads loading dock to carry more on the depot’s outbound routes. The dock card compares tomorrow’s deliveries and operating profit under the current assignments.
-- **Letters** let you commit freight to a customer by a deadline. Check the reward, penalty, and delivery outlook before accepting.
-- **Ledger** records disruptions, deliveries, and contract outcomes. The daily accounts show how delivery revenue, fuel, depot and maintenance costs, and contracts add up to profit.
+- **Atlas** opens on tomorrow’s dispatch forecast. Town plaques show deliveries against orders. Select a shortage to find its route, then expand the docket for truck loads and fuel. Crossroads shows stored freight and tomorrow’s arrivals. Those arrivals can ship to customers the following day.
+- **Plan dispatch** pauses the clock. Compare assignments by pallets delivered over two days, then operating profit. Each beam counts as eight pallets. Stage truck moves, priority, purchases and workshop visits together. **Changes** lets you undo or remove a move. **Commit** files the whole plan at the price shown. **Commit & step** also runs one day.
+- **Fleet** groups trucks by the work they do. Select a unit to compare routes or book an overhaul. The wear meter tracks distance since overhaul.
+- **Letters** keeps promised freight, offers and expansion goals on one desk. Check a booking’s deadline, expected outcome, reward and penalty before accepting.
+- **Ledger** records disruptions, deliveries and contracts. Open a day in the week ahead for its forecast, or read a market’s service history.
 
-On the opening day Northmarket needs 15 fresh-food pallets and receives 10 in heavy rain. One truck is available to assign. It can reinforce Northmarket or open a direct food route from Cedar Farms to Lakeside. How much either option helps depends on supply, maintenance, and demand.
+The opening day starts paused. Use **Compare runs** on the Northmarket memo to try the spare flatbed on the depot route or the direct Cedar–Lakeside run. At 1×, a day takes 18 seconds. Run at 4× or 10× to watch longer stretches. Rules includes clock settings for disruptions and notices at each speed.
 
-At 1×, an operating day passes every 18 seconds. Select **1×**, **4×**, or **10×**, pause and resume at the chosen speed, or step through one day at a time. Close the lane docket to watch the full atlas.
-
-**Away work** has a separate switch. Every five minutes away, each standard or refrigerated truck assigned to an inbound depot lane moves up to two pallets. A flatbed moves up to three materials or one food pallet. Available stock and depot space limit all trucks. It credits at most eight hours per absence and carries partial batches between absences. The return report shows what reached Crossroads. Live operations resume on return, with the operating day, customer deliveries, contract deadlines, and daily accounts held at their last live values. A new game starts with away work on, and an older paused save starts with it off.
+**Away work** has a separate switch on the Crossroads sheet. Every five minutes away, each standard or refrigerated truck assigned to an inbound depot lane moves up to two pallets. A flatbed moves up to three materials or one food pallet. Stock and depot space limit each pickup. Away work credits at most eight hours per absence and carries partial batches forward. The return card lists what arrived. The clock pauses on return, with the day, deadlines and accounts held. New games start with away work enabled.
 
 Run `npm run balance` for a 60-day comparison from the same opening, with nine trucks throughout. Compare doing nothing, accepting every contract, assigning the spare once, or moving it each day. Both dispatch strategies use the in-game forecast to maximize the next day’s fill rate and break ties on profit. The report samples cash, each market’s reputation, average fill rate and contract outcomes.
 

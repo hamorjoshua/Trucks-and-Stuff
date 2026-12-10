@@ -1724,3 +1724,103 @@ dialog.planning::backdrop {background:rgba(25,35,36,.15)}
 .station small,.station strong {font-family:var(--label);font-size:11px;line-height:1.12}
 .station.depot small {font-variant-numeric:tabular-nums}
 .map-key .map-zoom {font-size:16px}.station.future {color:#4f493b}
+
+/* Give the loose sheets and map furniture a common printed scale. */
+.atlas-date, .move-columns, .plan-summary small {
+  font: 700 11px/1.2 var(--label);
+  text-transform: uppercase;
+  letter-spacing: .09em;
+}
+.atlas-title { padding-block: 5px; }
+.atlas-date { color: #e2c693; }
+.atlas-title h1 { line-height: 1.05; }
+.atlas-tools .plan-launch { background: #eed5a5; color: #21373c; padding-inline: 12px; }
+.atlas .gap-strip {
+  position: static; flex: none; padding: 4px 7px;
+  background: #eee4cb; border-bottom: 1px solid #988968; pointer-events: auto;
+}
+.alert-chip { min-height: 30px; padding-inline: 12px; font-size: 13px; }
+.commitments { padding: 3px 7px; background: #e0d6bd; }
+.commitments button { padding-inline: 9px; font-size: 13px; }
+.survey { background-image: linear-gradient(#f4ead750,#f4ead750),url('../art/print/atlas.webp'); }
+.station { gap: 2px; padding: 5px 6px; box-shadow: 0 1px 0 #fff9 inset, 1px 2px 2px #443d3652; }
+.station b { font-size: clamp(13px,2vw,18px); }
+.station small,.station strong { font-size: clamp(12px,1.4vw,14px); }
+.station small:first-letter { text-transform: uppercase; }
+.station progress { appearance: none; background: #d7ccb3; border: 0; height: 3px; }
+.station progress::-webkit-progress-bar { background: #d7ccb3; }
+.station progress::-webkit-progress-value { background: #526c59; }
+.station progress::-moz-progress-bar { background: #526c59; }
+.station.depot { border-color:#e7d9aa; max-width:28%; }
+.bin-row { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; column-gap:4px; }
+.bin-row i { font:600 11px var(--label); }
+.bin-meter { display:flex; height:4px; background:#172b30; }
+.bin-meter i:first-child { background:#c4c9a4; }
+.bin-meter i + i { background:repeating-linear-gradient(120deg,#dfb570 0 2px,#78613c 2px 3px); }
+.crew-count { margin-top:2px; border-top:1px solid #768077; padding-top:3px; }
+.station.future { min-height:32px; opacity:.86; }
+.peek-cause { color:var(--red); }
+.draft-delta { background:#31574d; color:white; padding-inline:2px; font-style:normal; }
+.move-row,.move-columns {
+  display:grid; width:100%; align-items:baseline;
+  grid-template-columns:minmax(0,1fr) 34px 52px 66px; gap:2px 4px; text-align:right;
+}
+.move-row { padding:9px 2px; border-bottom:1px solid #a79d84; font:600 14px var(--label); }
+.move-row:focus-visible,.move-row:hover { background:#ddd3b8; }
+.move-row strong,.move-columns span:first-child,.move-row small { text-align:left; }
+.move-row strong { font-size:16px; }
+.move-row small { grid-column:1/-1; color:#545343; }
+.move-columns { background:#d9d1ba; padding:5px 2px; }
+.plan-summary { display:grid; grid-template-columns:1fr 1fr .8fr; margin:0 -2px 6px; background:#f2e8cd; border:1px solid var(--rule); }
+.plan-summary > div { padding:7px; border-right:1px solid #b2a786; }
+.plan-summary > div:last-child { border:0; }
+.plan-summary b,.plan-summary small { display:block; }
+.plan-summary b { font:700 19px var(--label); }
+.plan-summary em { font:600 12px var(--type); color:#365c4f; }
+.plan-tabs,.plan-footer,.plan-history { display:flex; gap:5px; }
+.plan-tabs { border-bottom:1px solid var(--rule); }
+.plan-tabs button { flex:1; min-height:38px; font-size:15px; }
+.plan-tabs [aria-pressed=true] { border-bottom:3px solid #884635; }
+.plan-footer { flex:none; padding:6px 12px; border-top:3px double var(--rule); background:#e9dfc4; }
+.plan-footer button { flex:1; }
+.plan-history { margin:8px 0; }
+.change-list { padding:0; margin:8px 0; list-style:none; }
+.change-list li { display:flex; align-items:center; justify-content:space-between; border-top:1px solid #b2a98f; }
+.unit-select { margin-block:8px; }
+.panel-body .ranking-note { font:600 14px var(--label); padding:0; margin:6px 0; }
+.stake-flag { padding-inline:8px; border-left:3px solid #9c6334; }
+@media(min-width:720px) {
+  dialog.planning { width:min(44vw,520px); margin-right:max(12px,calc((100vw - 1040px)/2)); max-height:78dvh; }
+  body:has(dialog.planning[open]) .map-page { margin-right:min(45vw,530px); }
+}
+@media(max-width:719px) and (min-height:650px) {
+  body:has(dialog.planning[open]) .map-page { margin-bottom:calc(50dvh - 55px); }
+  body:has(dialog.planning[open]) .atlas-tools, body:has(dialog.planning[open]) .map-key,
+  body:has(dialog.planning[open]) .commitments, body:has(dialog.planning[open]) .gap-strip { display:none; }
+  body:has(dialog.planning[open]) .station.future { min-height:22px; }
+  body:has(dialog.planning[open]) .station { padding:2px 4px; }
+}
+@media(max-width:380px) {
+  .atlas-tools .frame-button { font-size:13px; padding-inline:5px; }
+  .atlas-date { letter-spacing:0; }
+}
+.road.draft-road .casing { stroke:#deaa51; stroke-width:7px; }
+.road .assigned-tokens .field-mark .cut { stroke:#f5e6bc; fill:none; stroke-width:1px; }
+.moving-lorry .field-mark { width:24px; height:16px; color:#172f39; }
+.assignment progress { display:block; width:min(110px,100%); height:4px; accent-color:#456556; }
+.plan-footer :disabled,.plan-history :disabled { opacity:.55; }
+.survey.zoomed { overscroll-behavior:contain; }
+@media (max-width:719px) and (max-height:670px) {
+  .map-page,.map-page.withdrawn { overflow:auto; }
+  .map-page .atlas,.map-page.withdrawn .atlas { min-height:310px; }
+  .lane-paper.half,.lane-paper.full { flex:none; max-height:none; }
+}
+.opening-route { border-top:2px solid var(--rule); padding-bottom:10px; }
+.opening-route .control { margin-top:6px; }
+.tab { position:relative; }
+.tab-pip { position:absolute; right:6px; top:4px; min-width:15px; border-radius:8px; font:700 11px/15px var(--label); text-align:center; }
+.tab-pip.notice { background:#e1c691; color:#203540; }
+.tab-pip.stop { background:#933c2c; color:white; outline:1px solid #dfb390; }
+.market-meter { display:flex; justify-content:space-between; height:3px; background:#d5c9b0; }
+.market-meter i:first-child { background:#47685b; }
+.market-meter i+i { background:#a96237; }

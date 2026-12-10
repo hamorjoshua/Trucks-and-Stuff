@@ -6,16 +6,22 @@ export function decisionLens(state) {
   if (cache.has(state)) return cache.get(state);
   let day = state, pallets = 0, profit = 0;
   const days = [];
+  const beamDeliveries = {};
+  let tomorrow;
   for (let i = 0; i < 2; i++) {
     day = advanceDay(day, { breakdownRoll: () => 1 });
     const r = day.report;
+    tomorrow ??= r;
+    for (const [town, job] of Object.entries(r.beams)) {
+      beamDeliveries[town] = (beamDeliveries[town] ?? 0) + job.delivered;
+    }
     const delivered = r.delivered.food + r.delivered.materials +
       Object.values(r.beams).reduce((n, job) => n + STEEL_PER_BEAM * job.delivered, 0);
     days.push(delivered);
     pallets += delivered;
     profit += r.revenue - r.fuel - r.service - Object.values(r.breakdownRisks).reduce((n, risk) => n + risk * REPAIR_COST, 0);
   }
-  const result = { pallets, profit: Math.round(profit), days, contracts: day.contracts, nodes: day.nodes };
+  const result = { pallets, profit: Math.round(profit), days, tomorrow, beamDeliveries, contracts: day.contracts, nodes: day.nodes };
   cache.set(state, result);
   return result;
 }
@@ -69,4 +75,31 @@ export function pairedPlan(state, forecast, gap) {
     }
   }
   return best;
+}
+
+// Both the Fleet roster and the table compare the same truck against its current assignment.
+const routeOptions = new WeakMap();
+export function rankedMoves(state, forecast, truck) {
+  if (truck.shopDays) return [];
+  if (!routeOptions.has(state)) routeOptions.set(state, new Map());
+  const byTruck = routeOptions.get(state);
+  if (byTruck.has(truck.id)) return byTruck.get(truck.id);
+  const from = truckLane(state, truck.id);
+  const destinations = activeLanes(state).filter(lane =>
+    lane.id !== from && truckPayload(truck.type, lane, forecast.weather, state.loadingDock) > 0);
+  if (from !== 'idle') destinations.push({ id: 'idle' });
+  const options = destinations.map(lane => {
+    const proposed = moveTruck(state, truck.id, lane.id);
+    const lens = decisionLens(proposed);
+    const report = lens.tomorrow;
+    const run = report.lanes[lane.id];
+    const manifest = run?.trucks.find(entry => entry.id === truck.id);
+    return {
+      lane, lens, loaded: manifest?.loaded ?? 0,
+      capacity: manifest?.capacity ?? 0, blocked: run?.blocked,
+      sourceLoss: from === 'idle' ? 0 : forecast.lanes[from].quantity - report.lanes[from].quantity,
+    };
+  }).sort((a, b) => b.lens.pallets - a.lens.pallets || b.lens.profit - a.lens.profit);
+  byTruck.set(truck.id, options);
+  return options;
 }

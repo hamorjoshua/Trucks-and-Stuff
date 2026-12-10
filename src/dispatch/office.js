@@ -1,4 +1,4 @@
-import { FAIRHAVEN_COST, advanceDay, DISRUPTIONS, networkNotices } from '../sim.js';
+import { FAIRHAVEN_COST, roster, advanceDay, DISRUPTIONS, networkNotices } from '../sim.js';
 
 import { wearKm } from '../upkeep.js';
 import { money, short, button } from './paper.js';
@@ -14,25 +14,45 @@ export function goals(state) {
 const outlookCache = new WeakMap();
 export function contracts(state) {
   if (outlookCache.has(state)) return outlookCache.get(state);
-  const result = state.contracts.filter(c=>c.status==='active').map(c=>{
-    let day=state;
-    while(day.day<c.dueDay) day=advanceDay(day,{breakdownRoll:()=>1});
-    const end=day.contracts.find(x=>x.id===c.id);
-    return {...c,outlook:end?.status==='completed'?'On track':c.dueDay<=state.day+1?'Will miss':'At risk'};
-  });
+  const active = state.contracts.filter(c => c.status === 'active');
+  let projected = state;
+  const resolved = new Map();
+  const lastDeadline = Math.max(state.day, ...active.map(c => c.dueDay));
+  while (projected.day < lastDeadline && resolved.size < active.length) {
+    projected = advanceDay(projected, { breakdownRoll: () => 1 });
+    for (const c of projected.contracts) {
+      if (c.status !== 'active' && active.some(order => order.id === c.id)) resolved.set(c.id, c.status);
+    }
+  }
+  const result = active.map(c => ({...c, outlook: resolved.get(c.id) === 'completed' ?
+    'On track' : c.dueDay <= state.day + 1 ? 'Will miss' : 'At risk'}));
   outlookCache.set(state,result);
   return result;
 }
 export function commitments(state) {
   const cards=contracts(state).map(c=>button('read',short[c.nodeId]+' · '+(c.quantity-c.delivered)+' left · '+(c.dueDay-state.day)+'d · '+c.outlook,c.id));
-  for(const [id,node] of Object.entries(state.nodes)) for(const [cargo,a] of Object.entries(node.tideway??{}))
-    if(Math.max(a.misses,a.full)>=2) cards.push(button('town',short[id]+' · '+cargo+' · '+Math.max(a.misses,a.full)+' day streak',id));
-  const next= !state.nodes.fairhaven?'Fairhaven · '+(state.day<8?'day 8':money(FAIRHAVEN_COST)):!state.nodes.quarry?'Quarry · '+(state.growth?.mill??0)+'/230':!state.nodes.westbank?'Westbank · '+(state.growth?.regional??0)+'/620':'';
+  for (const [id,node] of Object.entries(state.nodes)) {
+    for (const [cargo,account] of Object.entries(node.tideway ?? {})) {
+      const streak = Math.max(account.misses,account.full);
+      if (streak >= 2) cards.push(button('town',short[id]+' · '+cargo+' · '+streak+
+        (account.misses?' short days':' trial days'),id));
+    }
+  }
+  const growth = state.growth ?? {};
+  let next = '';
+  if (!state.nodes.fairhaven) next = 'Fairhaven · '+(state.day<8?'day 8':money(FAIRHAVEN_COST));
+  else if (!state.nodes.quarry) {
+    const needs = (growth.mill??0) < 230 ? (growth.mill??0)+'/230 collected' : (growth.lakeService??0)+'/3 service days';
+    next = 'Quarry · '+(growth.offers?.quarry?'invitation ready':needs);
+  } else if (!state.nodes.westbank) {
+    const needs = (growth.regional??0) < 620 ? (growth.regional??0)+'/620 materials' : state.nodes.lakeside.reputation+'/65 confidence';
+    next = 'Westbank · '+(growth.offers?.westbank?'invitation ready':needs);
+  }
   if(next) cards.push(button('goals',next));
   return cards.length?`<div class="commitments">${cards.join('')}</div>`:'';
 }
 export const memos = [
-  ['opening','Northmarket','Rain cost two spaces per truck today. Try the spare unit on tomorrow’s food run.',s=>s.day===1],
+  ['opening','Northmarket','Rain cost two spaces per truck today. Try the spare unit on tomorrow’s food run.',s=>s.day===1 && roster(s,'idle').some(t=>!t.shopDays)],
   ['stock','Overnight staging','Freight collected today stays in the Crossroads bins until the next dispatch. Compare both days before moving a supply truck.',(s,f)=>f.shortage.some(g=>s.nodes.crossroads.stock[g.cargo]<g.quantity)],
   ['priority','First dispatch','When routes share a scarce load, the priority route draws first. Compare their deliveries at the table.',(s,f)=>Object.values(f.lanes).some(l=>l.blocked==='crew'||l.blocked==='stock')],
   ['rain','Wet roads','Rain takes two spaces per truck. Check each load before promising the balance.',(s,f)=>s.day>1&&f.weather==='rain'],
@@ -50,6 +70,12 @@ export function interruption(state,f) {
   const transfer=f.events.find(e=>/to Tideway/i.test(e.title));
   const stop=breakdown?.title || (closure&&DISRUPTIONS[closure.kind].name+' starts tomorrow') || (miss&&short[miss.nodeId]+' booking will miss tomorrow') || transfer?.title;
   if(stop) return {level:'stop',text:stop};
+  const atRisk=state.fleet.find(t=>wearKm(t)>=5400 && state.report.lanes &&
+    Object.values(state.report.lanes).some(l=>l.drivers.includes(t.id)) &&
+    state.report.breakdownRisks[t.id]===undefined);
+  if(atRisk) return {level:'notice',text:'No. '+atRisk.id+' reached risk wear. Review the workshop.'};
+  const roadNotice=networkNotices(state).find(n=>n.announced===state.day);
+  if(roadNotice) return {level:'notice',text:DISRUPTIONS[roadNotice.kind].name+' · days '+roadNotice.start+'–'+roadNotice.end};
   const event=state.report.events.find(e=>/offer|invite|invites|notice|risk|seeks/i.test(e.title));
   const expiry=state.offers.find(o=>o.expiresDay===state.day+1);
   if(event||expiry) return {level:'notice',text:event?.title??short[expiry.nodeId]+' offer expires tomorrow'};
