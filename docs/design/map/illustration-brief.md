@@ -86,7 +86,7 @@ Positions are given as a percentage of the canvas width (x, from the left) and h
 
 ## The roads and their character
 
-Every road is its own place. It has its own name, its own kind of surface, and a few landmarks along it that belong to no other road. Later the game will reuse these identities for each road's own artwork (a banner at the top of each route's screen), so make each road recognisable from its stretch of the map alone.
+Every road is its own place. It has its own name, its own kind of surface, and a few landmarks along it that belong to no other road. Make each road recognisable from its stretch of the map alone.
 
 ### Classes of road
 
@@ -125,5 +125,7 @@ Where two roads leave the same town side by side, as at Crossroads Depot, their 
 Rolling hills, woods, farmland and a river or two are all welcome between the roads. Follow the rules above: bridges wherever water meets a road, no extra main roads, and quiet ground along the road corridors. A river that comes down from the northern hills and reaches the sea near Bayport would tie the west side together nicely, as long as it doesn't run along a road. Rivers, coast and hills belong to the base picture; expansions never move them.
 
 ## Deliverable
+
+**Only the map.** Make no other artwork: no route banners, town pictures, icons, trucks, sketches, style sheets or extra variations. If something here seems to call for other art, leave it out.
 
 Eight images, one per version above, named to match their plans (for example `map-base.png` or `map-fairhaven-westbank.png`). All eight are the same size: 1500 × 1800 px or larger at 5:6, as PNG or WebP, with no text anywhere.
