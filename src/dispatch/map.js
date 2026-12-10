@@ -1,6 +1,6 @@
 import { daysUntilTransfer } from '../rival.js';
 import { mark, truckMark } from './marks.js';
-import { activeLanes, allNodes, DEPOT_LIMIT, DISRUPTIONS, STEEL_PER_BEAM } from '../sim.js';
+import { activeLanes, allNodes, DEPOT_LIMIT, DISRUPTIONS } from '../sim.js';
 import { icon } from '../icons.js';
 import { laneTarget, docketLimit } from './docket.js';
 import { button, short as townName, laneLabel } from './paper.js';
@@ -112,7 +112,6 @@ function atlas(state, forecast, selected, baseline) {
     </div></div>`;
 }
 
-const stockLine = (label, value) => `<div class="formline"><dt>${label}</dt><dd>${value}</dd></div>`;
 const pallets = n => n + (n === 1 ? ' pallet' : ' pallets');
 // Everything about one commodity sits in its own tinted box, named at the top.
 const cargoBox = (cargo, inner) =>
@@ -132,15 +131,6 @@ function carryBar(loads, of, note, rest = 'left behind') {
     (left ? `; ${left} ${rest}` : '');
   return `<span class="carry"><span class="carry-bar" role="img" aria-label="${label}">${blocks}${restBlock}</span><small>${note}</small></span>`;
 }
-// Each truck's load of this cargo on lanes that match. A beam counts as STEEL_PER_BEAM materials pallets.
-function truckLoads(lanes, forecast, match, cargo) {
-  return lanes.filter(match).flatMap(l => {
-    const units = l.cargo === cargo ? 1 : l.cargo === 'beams' && cargo === 'materials' ? STEEL_PER_BEAM : 0;
-    return units ? forecast.lanes[l.id].trucks.filter(t => t.loaded)
-      .map(t => ({ id: t.id, pallets: t.loaded * units, to: townName[l.to] })) : [];
-  });
-}
-const total = loads => loads.reduce((sum, load) => sum + load.pallets, 0);
 
 // What is in storage right now, ahead of the forecast. Markets hold no stock.
 export function stationNow(state, forecast, id) {
@@ -187,6 +177,9 @@ function expectedSum(id, storage, ready) {
     `<div class="formline total"><dt>Expected On-hand</dt><dd>${pallets(ready)}</dd></div>`}</dl>`;
 }
 
+// The headline figure of a box, in the same type as Expected On-hand.
+const totalLine = (label, value) => `<dl class="sum"><div class="formline total"><dt>${label}</dt><dd>${value}</dd></div></dl>`;
+
 const forecastSection = (title, boxes) => boxes ? `<section class="station-detail"><h3>${title}</h3>${boxes}</section>` : '';
 
 export function stationDetails(state,forecast,id) {
@@ -218,32 +211,27 @@ export function stationDetails(state,forecast,id) {
   let receivingBoxes = '';
   if (market) {
     receivingBoxes = Object.entries(forecast.demand[id]).filter(([, v]) => v).map(([c, v]) => {
-      const load = forecast.marketDeliveries[id][c];
-      const route = inbound.filter(l => l.cargo === c).sort((a, b) => forecast.lanes[b.id].quantity - forecast.lanes[a.id].quantity)[0];
-      const why = route ? docketLimit(route, forecast.lanes[route.id]) : 'stock';
       const rival = node.tideway?.[c];
       const account = forecast.rival?.routes.find(r => r.market === id && r.cargo === c);
       const remaining = account && daysUntilTransfer(state, account);
       const streak = rival?.misses || rival?.full || 0;
       const required = rival?.misses ? (remaining != null ? streak + remaining : 0) : (rival?.opening ? 3 : 5);
       const pips = streak && required ? ' <span class="streak" aria-label="' + streak + ' of ' + required + ' days">' + '●'.repeat(Math.min(required, streak)) + '○'.repeat(Math.max(0, required - streak)) + '</span>' : '';
-      const note = load < v ? `<strong>${v - load} short · ${limitWord[why] ?? why}</strong>` : 'Order covered';
-      return cargoBox(c, `<dl class="terms">${stockLine('Ordered', pallets(v))}</dl>${
-        carryBar(truckLoads(lanes, forecast, l => l.to === id, c), v, note, 'short')}${
+      return cargoBox(c, `${totalLine('Ordered', pallets(v))}${
         inbound.filter(l => l.cargo === c).map(l => routeRow(l, forecast, false)).join('')}` +
         (rival?.allotment || rival?.misses || rival?.bid ? `<small>Tideway ${rival.allotment}${streak ? ' · ' + (pips || streak + 'd') : ''}${rival.bid ? ' · Trial' : ''}</small>` : ''));
     }).join('');
     const beams = forecast.beams[id];
     const beamRoutes = inbound.filter(l => l.cargo === 'beams');
     if (beams?.ordered) receivingBoxes += cargoBox('beams',
-      `<dl class="terms">${stockLine('Ordered', (beams?.ordered ?? 0) + ((beams?.ordered ?? 0) === 1 ? ' beam' : ' beams'))}</dl>${
+      `${totalLine('Ordered', beams.ordered + (beams.ordered === 1 ? ' beam' : ' beams'))}${
         beamRoutes.map(l => routeRow(l, forecast, false)).join('')}`);
   } else {
     receivingBoxes = Object.keys(DEPOT_LIMIT).map(cargo => {
       const routes = inbound.filter(l => l.cargo === cargo);
       if (!routes.length) return '';
       const arriving = routes.reduce((sum, l) => sum + forecast.lanes[l.id].quantity, 0);
-      return cargoBox(cargo, `<dl class="terms">${stockLine('Arriving', pallets(arriving))}</dl>` +
+      return cargoBox(cargo, totalLine('Arriving', pallets(arriving)) +
         `<small class="sub-line">Unloads after loading · ready for day ${day + 1}</small>` +
         routes.map(l => routeRow(l, forecast, false)).join(''));
     }).join('');

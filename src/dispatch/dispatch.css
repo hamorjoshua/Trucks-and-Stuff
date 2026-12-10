@@ -1958,3 +1958,4 @@ dialog[open]:not(.planning) {
 .station-detail .sum .part dt { font:600 13px var(--label); color:#3b4a4f; }
 .station-detail .sum .part dd { font:700 13px var(--type); }
 .station-detail .sum .total { margin-top:3px; padding-top:4px; border-top:1px solid var(--cargo-edge, var(--rule)); }
+.station-detail .sum .total:first-child { margin-top:0; padding-top:0; border-top:0; }
