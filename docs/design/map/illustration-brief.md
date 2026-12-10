@@ -13,7 +13,7 @@ The attached plan images show what to draw. Each has a white background with bla
 
 Treat the plans as fixed. The landscape works around the roads, never the other way.
 
-## Four versions of one picture
+## Eight versions of one picture
 
 Three places are expansions. The player gains them during a game, in any order:
 
@@ -21,29 +21,24 @@ Three places are expansions. The player gains them during a game, in any order:
 - **Westbank**, a market that opens as the network grows
 - **Slate Quarry**, a quarry that opens as the network grows
 
-Each expansion adds one place and one road. So we need four pictures, painted as one scene:
+Each expansion adds one place and one road. Any mix of the three can be present, so we need eight versions of the picture, one for every combination. Each has its own plan:
 
-| Picture | Plan | What it shows |
+| Version | Plan | What it shows |
 |---|---|---|
 | Base | `route-map-base.png` | The region before any expansion. Where each expansion will go there is just ordinary landscape (fields, woods or hillside), with no town and no road. |
-| Fairhaven | `route-map-fairhaven.png` | The base picture, plus Fairhaven and its road from Cedar Farms. |
-| Westbank | `route-map-westbank.png` | The base picture, plus Westbank and its road to Crossroads Depot. |
-| Slate Quarry | `route-map-quarry.png` | The base picture, plus the quarry and its road to Lakeside. |
+| Fairhaven | `route-map-fairhaven.png` | Base, plus Fairhaven and its road from Cedar Farms |
+| Westbank | `route-map-westbank.png` | Base, plus Westbank and its road to Crossroads Depot |
+| Slate Quarry | `route-map-quarry.png` | Base, plus the quarry and its road to Lakeside |
+| Fairhaven + Westbank | `route-map-fairhaven-westbank.png` | Base, plus both |
+| Fairhaven + Slate Quarry | `route-map-fairhaven-quarry.png` | Base, plus both |
+| Westbank + Slate Quarry | `route-map-westbank-quarry.png` | Base, plus both |
+| All three | `route-map-all.png` | Base, plus all three |
 
-The game combines these: it lays each expansion's patch over the base picture whenever that expansion is present, which covers every combination. For that to work:
+The game shows whichever version matches the player's game, and switches to the next one the moment an expansion arrives. The switch should feel like the new place simply appeared on the same map, so:
 
-- **Everything outside the patch must match the base picture pixel for pixel.** That means the same composition, colours, lighting and texture. The easiest way is to paint the base first, then add each expansion onto a copy of it.
-- **The patch is the red dashed box** on that expansion's plan. Inside it, add only the new place, its road, and whatever the land around them naturally needs (a cleared field, a bridge, a hill cut back for the quarry). Keep the rest of the patch unchanged.
-- **Patches can include part of a place that is already there.** For example, the Fairhaven patch takes in Cedar Farms and the Westbank patch takes in Crossroads Depot. Those places must look exactly as they do in the base picture, with only the new road joining them.
-- **Changes should fade out before the box edge.** Nothing new should touch the dashed line, so the seam is invisible.
-
-`route-map-full.png` shows all three expansions together, for reference.
-
-| Patch | Left x % | Top y % | Right x % | Bottom y % |
-|---|---|---|---|---|
-| Fairhaven | 14 | 2 | 64 | 22 |
-| Westbank | 0 | 28 | 52 | 52 |
-| Slate Quarry | 47 | 81 | 100 | 100 |
+- **Paint the base first, then add expansions onto copies of it.** Every version must keep the same composition, colours, lighting, hills, water and existing towns.
+- **Add only what the expansion brings:** the new place, its road, and whatever the land right around them naturally needs (a cleared field, a bridge, a hill cut back for the quarry). Nothing else moves or changes.
+- **An expansion looks the same in every version it appears in.** For example, Fairhaven in "Fairhaven + Westbank" is identical to Fairhaven in "Fairhaven" and in "All three".
 
 ## Canvas
 
@@ -113,4 +108,4 @@ Rolling hills, woods, farmland and a river or two are all welcome between the ro
 
 ## Deliverable
 
-Four images: base, Fairhaven, Westbank and Slate Quarry. Each is 1500 × 1800 px or larger at 5:6 (all four the same size), as PNG or WebP, with no text anywhere. Outside its patch, each expansion picture must match the base exactly.
+Eight images, one per version above, named to match their plans (for example `map-base.png` or `map-fairhaven-westbank.png`). All eight are the same size: 1500 × 1800 px or larger at 5:6, as PNG or WebP, with no text anywhere.
