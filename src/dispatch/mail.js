@@ -151,7 +151,7 @@ function booking(state, order) {
       open ? 'Offer expires' : 'Delivered',
       open ? 'Day ' + order.expiresDay : (order.delivered ?? 0) + ' / ' + order.quantity,
     );
-  const foot = `<footer class="sign-actions">${state.lanes[lane] ? button('lane', 'Review route', lane, 'quiet') : ''}${open ? button('accept', 'Accept', order.id, 'stamp') : `<strong class="status-mark">${status[order.status]}</strong>`}</footer>`;
+  const foot = `<footer class="sign-actions">${state.lanes[lane] ? button('route', 'Review route', lane, 'quiet') : ''}${open ? button('accept', 'Accept', order.id, 'stamp') : `<strong class="status-mark">${status[order.status]}</strong>`}</footer>`;
   return letter(
     orderTitle(order),
     names[order.nodeId],

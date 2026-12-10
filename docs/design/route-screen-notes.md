@@ -105,3 +105,22 @@ Road names, one per road and shared by every cargo on it:
 | Steelworks – Lakeside | County Road 40 |
 | Cedar – Fairhaven | County Road 2 |
 | Quarry – Lakeside | County Road 11 |
+
+## Route docket retired
+
+The docket that slid up over the atlas is gone, and the route screen is now the only place a route opens. Where each docket item went:
+
+| What | Now |
+| --- | --- |
+| Assign, Options, Assigned vehicles | Truck chips on the route screen: tap or drag. The truck screen keeps its ranked "best move" list. |
+| Priority / First dispatch | The Priority link on the route screen. |
+| Distance, fuel | Under the route name, with revenue and net beside fuel. |
+| Shortage chain | Opening a shortage (from a town sheet) opens the route that causes it, with the cause at the top. |
+| Two-move plan | Dropped. |
+| Dispatch limit text, load bar, load and shortfall detail, loading forecast | Dropped. The route forecast covers them. |
+
+Route money: market routes earn load × rate × the market's confidence premium (0.85 + confidence ÷ 400); beams earn $440 each. Routes into
+Crossroads are paid nothing; their freight earns when it goes on to a market.
+
+The Board no longer lists shortages, the route index or the route-symbol legend; it keeps the stop card, road notices, commitments and office
+memos. The day-one "Compare runs" memo is gone.

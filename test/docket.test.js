@@ -51,7 +51,6 @@ test('truck segments account for every shipped pallet and every unused space', (
 test('routes into the depot are measured against supply, not empty depot space', async () => {
   const { allLanes, advanceDay, forecastDay, newGame } = await import('../src/sim.js');
   const { laneTarget, docketLimit } = await import('../src/dispatch/docket.js');
-  const { loadBar } = await import('../src/dispatch/load-bar.js');
   let state = newGame(0);
   for (let day = 0; day < 3; day++) state = advanceDay(state, { announce: false });
   const lane = allLanes.find(l => l.from === 'bayport' && l.to === 'crossroads');
@@ -60,7 +59,4 @@ test('routes into the depot are measured against supply, not empty depot space',
   assert.equal(run.quantity, run.stock);
   assert.equal(laneTarget(lane, run).gap, 0);
   assert.equal(docketLimit(lane, run), 'supplied');
-  const html = loadBar(lane, run, 'Bayport');
-  assert.doesNotMatch(html, /short-flag/);
-  assert.match(html, new RegExp(`On-hand <b>${run.stock} plt</b>`));
 });

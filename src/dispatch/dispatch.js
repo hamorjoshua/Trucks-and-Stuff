@@ -1,5 +1,5 @@
 import { goals, contracts, commitments, memos, interruption, seasonDial, pausesFor } from './office.js';
-import { fleetMismatches, rankedMoves, decisionLens, pairedPlan, reconcile } from './planning.js';
+import { fleetMismatches, rankedMoves, decisionLens, reconcile } from './planning.js';
 import { engraving } from '../art.js';
 import {
   activeLanes,
@@ -32,13 +32,12 @@ import {
   CONDITIONS,
   FUEL_RATE,
   FUEL_SPIKE,
+  CARGOS,
 } from '../sim.js';
 import { condition, overhaulTruck, wearKm, OVERHAUL_COST } from '../upkeep.js';
 import { icon } from '../icons.js';
-import { alertChain, depotSupply, gapKey, nextGap, shortageCause } from './alerts.js';
-import { laneChoices, bodyCapacities, transferText, moveOutlook } from './choices.js';
-import { docketLimit, bottleneckText, conditionsNote, loadNote, laneTarget } from './docket.js';
-import { loadBar } from './load-bar.js';
+import { alertChain, gapKey, nextGap, shortageCause } from './alerts.js';
+import { loadNote } from './docket.js';
 import { routeBanner } from './route-art.js';
 import { mark } from './marks.js';
 import { toggleTrial } from '../rival.js';
@@ -50,7 +49,6 @@ import {
   weekSummary,
   priorityReport,
   rivalDispatch,
-  laneResult,
 } from './reports.js';
 import fleetPoster from '../art/print/fleet-poster.webp';
 import { atlas, stationDetails, stationNow, routeLoadBox, routeLoadCargo, marker, shortageAlert } from './map.js';
@@ -103,13 +101,6 @@ const escapeText = (text) =>
   String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const title = (kicker, heading) =>
   `<div class="paper-title"><div class="eyebrow">${kicker}</div><h1>${heading}</h1></div>`;
-function loadingForecast(lane, run) {
-  const unit = lane.cargo === 'beams' ? ' bm' : ' plt';
-  const demand = lane.to === 'crossroads' ? 'Depot space' : 'Unfilled order';
-  return `<section class="loading-forecast"><h3>Loading forecast <small>Day ${forecast.day}</small></h3>
-    <dl>${line('Stock at loading', number(run.stock) + unit)}${line(demand + ' at loading', number(run.remaining) + unit)}
-    ${line('Fuel for this lane', money(run.fuel))}</dl></section>`;
-}
 // Every truck as a small chip: body silhouette, number, and what it would carry on this route.
 // Free trucks come first without a heading; the rest are grouped under the route they are on now.
 function truckChips(lane) {
@@ -173,66 +164,35 @@ function assignToRoute(id) {
   if (body()) body().scrollTop = top;
   announce('No. ' + no(id) + ' → ' + roadName(lane), 2400, .16);
 }
-// Fuel for the whole route, worked out: trucks that load × the round trip × the rate per km.
-function fuelSum(lane, run) {
+// What the route earns tomorrow, worked out: revenue from the forecast load, the fuel to
+// carry it, and what is left. Supply legs into the Crossroads depot are paid nothing
+// themselves; their freight earns when it goes on to a market.
+function routeMoney(lane, run) {
+  const unit = lane.cargo === 'beams' ? 'bm' : 'plt';
   const rate = FUEL_RATE * (forecast.weather === 'fuel-spike' ? FUEL_SPIKE : 1);
   const trucks = run.dispatched;
-  const working = trucks ? `${trucks} ${trucks === 1 ? 'truck' : 'trucks'} × ${lane.km * 2} km there and back × $${rate.toFixed(2)} per km` :
+  const fuelWork = trucks ? `${trucks} ${trucks === 1 ? 'truck' : 'trucks'} × ${lane.km * 2} km there and back × $${rate.toFixed(2)} per km` :
     'No truck loads, so none drives';
-  return `<section class="fuel-sum"><div class="formline"><dt>Fuel</dt><dd>${money(run.fuel)}</dd></div><small>${working}${
-    forecast.weather === 'fuel-spike' ? ' · fuel spike' : ''}</small></section>`;
-}
-function addedLoad(lane, gain) {
-  return '+' + gain + ' ' + (lane.cargo === 'beams' ? 'beam' : 'pallet') + (gain === 1 ? '' : 's');
-}
-function allocation(lane, run) {
-  const { options } = laneChoices(state, forecast, lane);
-  const limit = docketLimit(lane, run);
-  const idle = options.find(option => option.from === 'idle');
-  if (idle) {
-    const { truck, gain } = idle;
-    return `<div><b>No. ${no(truck.id)} · ${TRUCK_TYPES[truck.type].label}</b><small>${bottleneckText(lane,run,short[lane.from])} Idle · ${addedLoad(lane, gain)} ${loadNote(truck.type,lane,forecast.weather,state.loadingDock)}</small></div>${ctl('choices', 'Options', 'clipboard-list', lane.id)}${ctl('allocate', 'Assign', 'plus', truck.id, 'solid')}`;
-  }
-  let reason;
-  if (options.length) reason = 'A transfer can reduce the total shortage.';
-  else if (run.blocked === 'closed') reason = 'The road is closed tomorrow.';
-  else if (run.remaining <= run.quantity) {
-    if (lane.to === 'crossroads') reason = 'All depot space for this cargo is booked.';
-    else reason = run.remaining ? 'Tomorrow’s orders are already covered.' : 'No orders for this cargo tomorrow.';
-  } else if (run.stock <= run.quantity) {
-    reason = run.stock ? 'All available stock is booked to ship.' : 'No stock available to load tomorrow.';
-  } else if (limit === 'crew') reason = 'The depot loading crew is at capacity.';
-  else reason = 'No move here reduces the two-day total shortage.';
-  return `<div><b>Dispatch limit</b><small>${reason}</small></div>${ctl('choices', 'Options', 'clipboard-list', lane.id)}`;
-}
-function laneSheet(l, gap = null) {
-  const run = forecast.lanes[l.id];
-  const chain = gap ? `<p class="alert-chain">${icon('circle-alert')}<span>${alertChain(gap, l)}</span></p>` : '';
-  if (drawer === 'peek') return `<article class="lane-peek paper"><div><strong>${short[l.from]} → ${short[l.to]}</strong><small>${cargoName[l.cargo]} · ${run.assigned} ${run.assigned===1?'truck':'trucks'} · ${run.quantity}/${laneTarget(l,run).target} due</small>${gap ? '<small class="peek-cause">'+(gap.nodeId!==l.to?alertChain(gap,l):bottleneckText(l,run,short[l.from]))+'</small>' : ''}</div>${button('drawer','Docket','half','control')}${closeButton('fold')}</article>`;
-  return `<article class="lane-paper paper ${drawer}">${button('drawer',drawer==='half'?'Full detail':'Peek',drawer==='half'?'full':'peek','quiet')}
-    <div class="docket-top"><span>${icon('route')} Lane docket</span>${button('dispatch-order', state.priority === l.id ? 'First dispatch' : 'Priority', l.id, 'priority-link')}${closeButton('fold')}</div>
-    <h2 tabindex="-1">${short[l.from] === 'Cedar' ? 'Cedar Farms' : short[l.from]} <i>→</i> ${short[l.to]}</h2>
-    <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
-    ${chain}
-    ${loadBar(l, run, short[l.from] === 'Cedar' ? 'Cedar Farms' : short[l.from])}
-    <div class="allocation">${allocation(l, run)}</div>
-    ${gap?pick('pair',gapKey(gap),'Compare a two-move plan','Preview'):''}${loadingForecast(l, run)}
-  </article>`;
+  const depot = lane.to === 'crossroads';
+  const premium = lane.cargo === 'beams' || depot ? 1 : 0.85 + state.nodes[lane.to].reputation / 400;
+  const revenue = depot ? 0 : Math.round(run.quantity * CARGOS[lane.cargo].rate * premium);
+  const payWork = depot ? 'Paid nothing at the depot · earns when it goes on to a market' :
+    premium === 1 ? `${run.quantity} ${unit} × $${CARGOS[lane.cargo].rate}` :
+    `${run.quantity} ${unit} × $${(CARGOS[lane.cargo].rate * premium).toFixed(2)} · $${CARGOS[lane.cargo].rate} at ${short[lane.to]}’s confidence of ${state.nodes[lane.to].reputation}`;
+  const item = (label, value, work) => `<div class="formline"><dt>${label}</dt><dd>${value}</dd></div>${work ? `<small>${work}</small>` : ''}`;
+  return `<section class="fuel-sum route-money">${item('Revenue', money(revenue), payWork)}${
+    item('Fuel', money(-run.fuel), fuelWork + (forecast.weather === 'fuel-spike' ? ' · fuel spike' : ''))}${
+    item('Net', money(revenue - run.fuel), '')}</section>`;
 }
 function mapScreen() {
-  const gap = forecast.shortage.find(g => gapKey(g) === alertKey);
-  const cause = gap && shortageCause(state, forecast, gap);
-  if (cause) laneId = cause.lane.id;
-  else alertKey = null;
-  const alerts = forecast.shortage.length;
-  const boardLabel = state.stopCard ? 'Clock stopped' : alerts ? 'Board · '+alerts : 'Board';
-  return `<main class="map-page ${laneId && !routeView ? 'withdrawn' : ''}"><header class="atlas-title">
+  const notices = networkNotices(state).length;
+  const boardLabel = state.stopCard ? 'Clock stopped' : notices ? 'Board · '+notices : 'Board';
+  return `<main class="map-page"><header class="atlas-title">
     <div><small class="atlas-date"><span class="atlas-mode">Forecast · </span>Day ${forecast.day} · ${CONDITIONS[forecast.weather].name}</small><h1>Freight atlas</h1></div>
     ${button('zoom',zoomed?'−':'+','','frame-button atlas-zoom',`aria-label="${zoomed?'Zoom out':'Zoom in'}" aria-pressed="${zoomed}"`)}
-    <div class="atlas-tools">${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':''),'aria-label="Dispatch board, '+(state.stopCard?'clock stopped: '+escapeText(state.stopCard)+', ':'')+alerts+' shortages"')}
+    <div class="atlas-tools">${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':''),'aria-label="Dispatch board, '+(state.stopCard?'clock stopped: '+escapeText(state.stopCard)+', ':'')+notices+' road notices"')}
     </div></header>
-    ${atlas(state,forecast,laneId)}
-    ${laneId && !routeView ? laneSheet(currentLane(),cause ? gap : null) : ''}</main>`;
+    ${atlas(state,forecast,laneId)}</main>`;
 }
 // The truck whose route row brought the player here, marked until they leave the fleet screen.
 let fleetFrom = null;
@@ -290,7 +250,7 @@ function samples() {
     warn = { ...risk, wear: 4500 };
   return `<main class="standards paper">${title('Regional dispatch', 'Control sheet')}
    <section><h2>Atlas controls</h2><div class="sample-map">${shortageAlert(1, 'Lakeside')}${marker('crossroads', 'Crossroads Depot', 48, 36)}</div></section>
-   <section><h2>Dispatch actions</h2><div class="sample-line">${ctl('allocate', 'Assign', 'plus', 9, 'solid')}${ctl('workshop', 'Workshop', 'wrench', '')}${button('none', 'Booked', '', 'control', 'disabled')}${closeButton('fold')}</div></section>
+   <section><h2>Dispatch actions</h2><div class="sample-line">${ctl('workshop', 'Workshop', 'wrench', '')}${button('none', 'Booked', '', 'control', 'disabled')}</div></section>
    <section><h2>Contract marks</h2><div class="sample-line">${stamp(false, state.day, Boolean(state.nodes.fairhaven))}${stamp(true, 30)}</div></section>
    <section><h2>Truck entry &amp; condition</h2>${row(state.fleet[0], state)}<div class="sample-line conditions">${wear(state.fleet[0])}${wear(warn)}${wear(risk)}${wear({ shopDays: 1 })}</div></section>
    <section><h2>Lane figures &amp; notices</h2><div class="sample-line">${button('short-note', '<small>Distance</small><b>113 km</b>', '', 'figure')}${button('alerts', icon('circle-alert') + ' 15 food short', '', 'control caution')}</div></section>
@@ -412,7 +372,7 @@ function nearestRoad(hit, x, y) {
   }
   return best;
 }
-let receiptTimer, drawer = 'peek', zoomed = false;
+let receiptTimer, zoomed = false;
 // True while a route popup is open: the route stays highlighted on the map without its docket.
 let routeView = false;
 // Whether the route popup holds its forecast at the top; kept from one route to the next.
@@ -459,44 +419,19 @@ function panelContent(kind, key) {
   if (kind === 'board') {
     const memo=memos.find(([id,,,applies])=>!state.readMemos?.includes(id)&&applies(state,forecast));
     const stops = state.stopCard ? '<p>'+escapeText(state.stopCard)+'</p>'+button('clear-stop','Acknowledge','','control') : '';
-    const gaps = forecast.shortage.map(g => pick('focus-gap',gapKey(g),short[g.nodeId]+' · '+g.cargo,g.quantity+' short'));
     const note = memo ? '<details><summary>Office memo · '+memo[1]+'</summary><p>'+memo[2]+'</p>'+
-      (memo[0]==='opening'?button('opening','Compare runs','','control'):'')+
       button('memo','File memo',memo[0],'quiet')+'</details>' : '';
     const section = (heading,content) => content ? '<section class="board-section"><h3>'+heading+'</h3>'+content+'</section>' : '';
     const notices = networkNotices(state).length;
     return ['Dispatch board',
-      section('Needs attention',stops+gaps.join('')+(notices?pick('incidents','','Road notices',notices):''))+
+      section('Needs attention',stops+(notices?pick('incidents','','Road notices',notices):''))+
       section('Commitments & openings',commitments(state)||pick('goals','','Expansion goals','View'))+
-      section('Map reference',pick('routes','','Route index','Open')+
-        '<details><summary>Route symbols & season</summary><p>━ Food　═ Materials　╋ Beams</p>'+seasonDial(state.day)+'</details>')+
       section('From the office',note)];
 
-  }
-  if (kind === 'opening') {
-    const truck = roster(state,'idle').find(t => !t.shopDays);
-    if (!truck) return ['First dispatch', '<p>All available trucks have assignments.</p>'];
-    const baseline = decisionLens(state);
-    const offers = rankedMoves(state,forecast,truck).filter(({lane}) =>
-      lane.id === 'crossroads-northmarket-food' || lane.id === 'cedar-lakeside');
-    return ['First dispatch', '<p>No. '+no(truck.id)+' is in reserve. Compare two ways to use the '+TRUCK_TYPES[truck.type].label.toLowerCase()+' on day '+forecast.day+'.</p>'+
-      offers.map(({lane, lens, loaded}) => {
-        const explanation = lane.from === 'cedar' ? 'Bypass Crossroads. '+loadNote(truck.type,lane,forecast.weather,state.loadingDock) :
-          'Load from the depot for Northmarket.';
-        return '<article class="opening-route"><h3>'+routeName(lane.id)+'</h3><p>'+explanation+'</p><dl>'+
-          line('Truck load tomorrow',loaded+' pallets')+line('Two-day deliveries',baseline.pallets+' → '+lens.pallets)+
-          line('Operating profit',money(baseline.profit)+' → '+money(lens.profit))+'</dl>'+
-          button('opening-move','Try this route',lane.id,'control')+'</article>';
-      }).join('')];
   }
   if(kind==='bundle') {
     const selected=laneById(key);
     return ['Choose a route', activeLanes(state).filter(l=>l.from===selected.from && l.to===selected.to).map(l=>pick('route',l.id,cargoName[l.cargo]+' · '+forecast.lanes[l.id].assigned+' trucks',forecast.lanes[l.id].quantity+' due')).join('')];
-  }
-  if(kind==='pair') {
-    const gap=forecast.shortage.find(g=>gapKey(g)===key);
-    const pair=gap && pairedPlan(state,forecast,gap);
-    return ['Two-move outlook',pair?pick('stage-pair',[pair.truck.id,pair.lane.id].join('/'),'Move No. '+no(pair.truck.id)+' to '+short[pair.lane.from]+' → '+short[pair.lane.to]+' and give it first dispatch.<small>'+gap.quantity+' short → '+pair.remaining+' short tomorrow</small>'+lensRow(decisionLens(state),pair.lens),'Make both moves'):'<p>'+ (gap?shortageCause(state,forecast,gap)?.reason??'No available pair increases delivery.':'The shortage has cleared.')+'</p>'];
   }
   if (kind === 'goals') return ['Expansion goals', goals(state)];
   if (kind === 'return') return ['Away dispatch', '<p>'+Math.floor((awayReport.duration??awayReport.blocks*300000)/60000)+' minutes away'+(awayReport.capped?' · eight-hour limit':'')+'</p>'+Object.entries(awayReport.moved).map(([c,q])=>line(c,q+' pallets to Crossroads')).join('')+'<p>'+Object.entries(awayReport.limits??{}).map(([l,v])=>l+' · '+v).join('<br>')+'</p><p>The operating day, accounts and deadlines held.</p>'+button('back-board','Back to the board','','control solid')];
@@ -507,14 +442,6 @@ function panelContent(kind, key) {
       mail(state)
         .map((f) => pick('read', f.id, f.title, f.note))
         .join('') || '<p>No current offers.</p>',
-    ];
-  if (kind === 'routes')
-    return [
-      'Route index',
-      activeLanes(state)
-        .map((l) => pick('lane', l.id, `${short[l.from]} → ${short[l.to]}<small>${cargoName[l.cargo]}</small>`,
-          forecast.lanes[l.id].blocked === 'closed' ? 'Closed' : forecast.lanes[l.id].quantity + (l.cargo === 'beams' ? ' bm' : ' plt')))
-        .join(''),
     ];
   if (kind === 'incidents')
     return [
@@ -537,7 +464,7 @@ function panelContent(kind, key) {
       [...state.history,...(state.awayEntry?[state.awayEntry]:[])].sort((a,b)=>b.day-a.day)
         .map(
           (e) =>
-            `<article class="log-entry"><small>Day ${e.day}</small><h3>${escapeText(e.title)}</h3><p>${escapeText(e.detail)}</p>${state.lanes[e.laneId] ? button('lane', 'Open lane', e.laneId, 'quiet') : ''}</article>`,
+            `<article class="log-entry"><small>Day ${e.day}</small><h3>${escapeText(e.title)}</h3><p>${escapeText(e.detail)}</p>${state.lanes[e.laneId] ? button('route', 'Open route', e.laneId, 'quiet') : ''}</article>`,
         )
         .join('') || '<p>No dispatches recorded.</p>',
     ];
@@ -626,7 +553,7 @@ function panelContent(kind, key) {
         '<h3>Construction orders</h3>' +
         Object.entries(forecast.beams)
           .map(([id, b]) =>
-            pick('lane', 'steelworks-' + id, names[id], b.delivered + ' / ' + b.ordered + ' beams'),
+            pick('route', 'steelworks-' + id, names[id], b.delivered + ' / ' + b.ordered + ' beams'),
           )
           .join('') +
         rivalDispatch(forecast.rival),
@@ -634,10 +561,15 @@ function panelContent(kind, key) {
   if (kind === 'route') {
     const l = laneById(key), run = forecast.lanes[l.id];
     const from = short[l.from] === 'Cedar' ? 'Cedar Farms' : short[l.from];
+    // Opened from a shortage: say why the town falls short, at the top.
+    const gap = forecast.shortage.find(g => gapKey(g) === alertKey);
+    const chain = gap && shortageCause(state, forecast, gap)?.lane.id === l.id
+      ? `<p class="alert-chain">${icon('circle-alert')}<span>${alertChain(gap, l)}</span></p>` : '';
     return [roadName(l), `<div class="route-sheet">
       <div class="route-kicker"><span>${from} <i>→</i> ${short[l.to]}</span>${button('dispatch-order', state.priority === l.id ? 'First dispatch' : 'Priority', l.id, 'priority-link')}</div>
       <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
-      ${fuelSum(l, run)}
+      ${chain}
+      ${routeMoney(l, run)}
       ${routeLoadBox(l, forecast, forecastPinned)}
       ${routeRoster(l)}
       ${truckChips(l)}</div>`];
@@ -676,45 +608,13 @@ function panelContent(kind, key) {
       pick('repair',truck.id,'Overhaul · '+number(wearKm(truck))+' km wear',money(OVERHAUL_COST),overhaulTruck(state,truck.id)===state)+
       routeRows(truck,'move')+'<details><summary>Body specifications</summary>'+specSheet(truck.type)+'</details>'];
   }
-  if (kind === 'choices') {
-    const lane = laneById(key) ?? currentLane();
-    const { options } = laneChoices(state, forecast, lane);
-    const before=decisionLens(state);
-    const choices=options.map(o=>({...o,lens:decisionLens(moveTruck(state,o.truck.id,lane.id))})).sort((a,b)=>b.lens.pallets-a.lens.pallets||b.lens.profit-a.lens.profit);
-    const rows = choices.map(({ truck, from, gain, kept, lens, sourceLoss }) => {
-      const source = laneById(from);
-      const origin = source
-        ? `Move truck ${truck.id} from ${transferText(from, sourceLoss)} · keeps shipping ${kept} ${source.cargo === 'beams' ? 'beams' : 'pallets'}`
-        : 'Idle reserve';
-      return pick(source ? 'transfer' : 'allocate', truck.id,
-        `No. ${no(truck.id)} · ${TRUCK_TYPES[truck.type].label}<small>${origin}</small>${lensRow(before,lens)}`,
-        (source ? 'Move ' : 'Assign ') + addedLoad(lane, gain));
-    });
-    return ['Truck options', '<p>Next two days · most delivered, then most profit</p>'+ (rows.join('') || '<p>No move here reduces the two-day total shortage.</p>') + pick('lane-pick', lane.id, 'Full roster', 'Open')];
-  }
-  if (kind === 'donor' || kind === 'lane-pick')
+  if (kind === 'donor')
     return [
-      kind === 'donor' ? 'Nominate vehicle' : 'Assign vehicle',
+      'Nominate vehicle',
       state.fleet
         .map((t) => {
-          const at = laneById(truckLane(state, t.id)),
-            l = kind === 'lane-pick' ? laneById(key) : null;
-          if (l && at && at !== l) {
-            const trial = moveOutlook(state, forecast, t, l);
-            return pick('transfer', t.id,
-              `No. ${no(t.id)} · ${TRUCK_TYPES[t.type].label}<small>Move truck ${t.id} from ${transferText(at.id, trial.sourceLoss)} · keeps shipping ${trial.next.lanes[at.id].quantity} ${at.cargo === 'beams' ? 'beams' : 'pallets'}</small>`,
-              'Move', t.shopDays || !truckPayload(t.type, l, forecast.weather, state.loadingDock));
-          }
-          return pick(
-            kind === 'donor' ? 'nominate' : 'allocate',
-            t.id,
-            `No. ${no(t.id)} · ${TRUCK_TYPES[t.type].label}<small>${at ? short[at.from] + ' → ' + short[at.to] : 'Idle reserve'}</small>`,
-            l
-              ? truckPayload(t.type, l, forecast.weather, state.loadingDock) +
-                  (l.cargo === 'beams' ? ' bm' : ' plt')
-              : 'Select',
-            l && (t.shopDays || at === l || !truckPayload(t.type, l, forecast.weather, state.loadingDock)),
-          );
+          const at = laneById(truckLane(state, t.id));
+          return pick('nominate', t.id, `No. ${no(t.id)} · ${TRUCK_TYPES[t.type].label}<small>${at ? short[at.from] + ' → ' + short[at.to] : 'Idle reserve'}</small>`, 'Select');
         })
         .join(''),
     ];
@@ -780,59 +680,23 @@ function panelContent(kind, key) {
         button('rules', 'Cancel', '', 'control') + button('replace-game', 'Replace save and start', '', 'control solid'),
     ];
   if (kind === 'short-note') return ['Route distance', '<p>Cedar Farms to Lakeside is 113 km each way.</p>'];
-  const l = currentLane(),
-    run = forecast.lanes[l.id];
-  if (key === 'Short') {
-    const limit = docketLimit(l, run);
-    let limitText = bottleneckText(l, run, names[l.from]);
-    if (limit === 'stock' && l.from === 'crossroads') {
-      const supply = depotSupply(activeLanes(state), forecast, l.to, l.cargo);
-      if (supply.scarce) limitText += ' ' + supply.reason;
-    }
-    const gap = forecast.shortage.find(g => gapKey(g) === alertKey);
-    const cause = gap && shortageCause(state, forecast, gap);
-    const selected = cause?.lane.id === l.id;
-    const options = laneChoices(state, forecast, l).options;
-    const best = options.find(o => selected && o.truck.id === cause.truckId) ?? options[0];
-    const action = best && (best.from === 'idle' ? `Assign idle truck ${best.truck.id}` :
-      `Move truck ${best.truck.id} from ${transferText(best.from, best.sourceLoss)}`);
-    const advice = best ? `${action}. Two-day total shortage falls by ${best.relief}.` : 'No truck move here reduces the two-day total shortage.';
-    const connection = selected && !cause.connection && l.to === 'crossroads'
-      ? `Inbound loads supply ${short[gap.nodeId]} the day after tomorrow.` : cause?.connection;
-    const context = selected ? `<p>${short[gap.nodeId]} · ${gap.quantity} ${gap.cargo} short tomorrow. ${connection || ''}</p>` : '';
-    const unit = l.cargo === 'beams' ? 'bm' : 'plt';
-    let remaining=laneTarget(l,run).target;
-    const original=Math.max(1,remaining);
-    const nominal=run.trucks.reduce((n,t)=>n+TRUCK_TYPES[t.type][l.cargo]+(state.loadingDock&&l.from==='crossroads'&&l.cargo!=='beams'?2:0),0);
-    const falls=[['Order / ready',remaining],['Truck space',nominal],['After ice',Math.max(0,nominal-run.coolingLoss)],['After weather',run.truckCapacity],['At loading',run.stock],['Crew and road',run.quantity]];
-    const waterfall='<div class="waterfall">'+falls.map(([label,limit])=>{
-      remaining=Math.min(remaining,limit);return '<label>'+label+' <b>'+remaining+'</b><progress max="'+original+'" value="'+remaining+'"></progress></label>';
-    }).join('')+'</div>';
-    const exact = [
-      ...(l.to === 'crossroads'
-        ? [['Ready at ' + names[l.from], run.stock], ['Depot space', run.remaining]]
-        : [['Ordered', run.remaining]]),
-      ['Capacity', run.truckCapacity], ['Due out', run.quantity],
-      [l.to === 'crossroads' ? 'Left behind' : 'Short', laneTarget(l, run).gap],
-    ].map(([label, value]) => line(label, value + ' ' + unit)).join('');
-    const manifest = run.trucks.map(t => line(`No. ${no(t.id)} · ${TRUCK_TYPES[t.type].label}`, `${t.loaded} / ${t.capacity} ${unit}`)).join('');
-    const bodies = bodyCapacities(l, forecast, state.loadingDock);
-    const bodyNote = `<p class="body-capacity">Capacity per truck · ${bodies.map(b => b.label + ' ' + b.capacity).join(' / ')} ${unit}</p>`;
-    return [l.to === 'crossroads' ? 'Lane load' : 'Lane shortfall', `<p><b>${names[l.from]} → ${names[l.to]}</b></p><dl class="terms">${exact}</dl>${waterfall}<p>${limitText}</p>
-      <p>${conditionsNote(l, forecast.weather, state.loadingDock)}</p>${bodyNote}${context}<p>${advice}</p>${manifest ? `<h3>Truck loads</h3><dl class="terms">${manifest}</dl>` : ''}` + loadingForecast(l, run) + pick('figure', 'Assigned', 'Assigned vehicles', 'Roster')];
-  }
-  if (key === 'Assigned') {
-    const trucks = roster(state, l.id);
-    const rows = trucks
-      .map((t) => pick('release', t.id, `No. ${no(t.id)} · ${TRUCK_TYPES[t.type].label}`, 'Release'))
-      .join('');
-    return [
-      'Assigned vehicles',
-      (rows || '<p>No trucks assigned to this lane.</p>') + pick('lane-pick', l.id, 'Assign vehicle', 'Roster'),
-    ];
-  }
-  return [key, `<p>${laneResult(l.id, run)}</p>` + loadingForecast(l, run) +
-    (key === 'Capacity' ? pick('figure', 'Assigned', 'Assigned vehicles', 'Roster') : '')];
+  return ['', ''];
+}
+// The route screen, over the atlas with its road picked out. A shortage key, when given,
+// writes the shortage's cause at the top.
+function showRoute(id, shortage = null) {
+  alertKey = shortage;
+  laneId = id;
+  routeView = true;
+  render();
+  openPanel('route', id);
+}
+// A shortage opens on the route that causes it.
+function openShortage(key) {
+  const gap = forecast.shortage.find(g => gapKey(g) === key);
+  const cause = gap && shortageCause(state, forecast, gap);
+  if (!cause) { announce('This shortage has cleared.'); return; }
+  showRoute(cause.lane.id, key);
 }
 function openPanel(kind, key) {
   details = { kind, key, lane:laneId, day:state.day };
@@ -903,8 +767,7 @@ function directFeedback(action,label,cost) {
   if (action==='sign') {
     root.querySelector('.impression')?.classList.add('struck');
     announce(message,750,.3);
-  } else if (['allocate','move','transfer','release'].includes(action)) {
-    root.querySelector('.lane-paper,.lane-peek')?.classList.add('posted');
+  } else if (action === 'move') {
     announce(message,2400,.16);
   } else if (cost) announce(message,750,.25);
   else announce(message);
@@ -928,14 +791,8 @@ function take(a, k) {
     if (quote.action==='sign') activeLetter='fairhaven';
     update(next);
     if (quote.action === 'open-site') {
-      close();
-      laneId = SITES[quote.actionKey].lane.id;
-      alertKey = null;
-      drawer = 'peek';
       visit('map');
-      const station = root.querySelector(`.station[data-key="${quote.actionKey}"]`);
-      station?.focus({preventScroll:true});
-      station?.scrollIntoView({block:'nearest',inline:'nearest'});
+      showRoute(SITES[quote.actionKey].lane.id);
     } else if (quote.action === 'order') {
       openPanel('truck', next.fleet.at(-1).id);
     } else restoreSpendingOrigin(quote);
@@ -944,34 +801,14 @@ function take(a, k) {
   }
   if (a === 'board') { openPanel(a); return; }
   const stale = pending && pending.day < state.day;
-  if (stale && ['transfer','move','allocate','stage-pair'].includes(a)) {
-    const id = a==='move' ? pending.key : String(k).split('/')[0];
+  if (stale && a === 'move') {
+    const id = pending.key;
     if (truckById(id)?.shopDays) {
       announce('No. '+no(id)+' is in the workshop on day '+state.day+'.');
       return;
     }
   }
-  if (a === 'opening') { openPanel('opening'); return; }
-  if (a === 'opening-move') {
-    const truck = roster(state,'idle').find(t => !t.shopDays);
-    if (!truck) { openPanel('opening'); return; }
-    const next = moveTruck(state, truck.id, k);
-    close();
-    laneId = k; alertKey = null;
-    update({...next, readMemos:[...(next.readMemos??[]),'opening']});
-    announce('No. '+no(truck.id)+' → '+routeName(k));
-    return;
-  }
-  if (a === 'focus-gap') {
-    if (!forecast.shortage.some(g => gapKey(g) === k)) { announce('This shortage has cleared.'); return; }
-    close();
-    alertKey = k;
-    drawer = 'peek';
-    render();
-    if (zoomed) root.querySelector('.station.destination')?.scrollIntoView({block:'nearest',inline:'center'});
-    return;
-  }
-  if (a === 'drawer') { drawer = k; render(); return; }
+  if (a === 'focus-gap') { openShortage(k); return; }
   if (a === 'refresh' && pending) {
     if (pending.kind==='spend') restoreSpendingOrigin(pending.key);
     else openPanel(pending.kind,pending.key);
@@ -989,29 +826,14 @@ function take(a, k) {
     openPanel('clock-settings');return;
   }
   if(a==='quiet-board'){update({...state,quietBoard:!state.quietBoard});openPanel('clock-settings');return;}
-  if(a==='receipt' || a==='bundle' || a==='pair') {openPanel(a,k);return;}
-  if(a==='stage-pair') {
-    const [id,l]=k.split('/');
-    let next=moveTruck(state,Number(id),l);
-    if (next.priority!==l) next=setPriority(next,l);
-    close(); update(next);
-    announce('No. '+no(id)+' → '+routeName(l)+' · first dispatch');return;
-  }
+  if(a==='receipt' || a==='bundle') {openPanel(a,k);return;}
   if (a==='goals') {openPanel('goals');return;}
-  if (a==='allocate' && current==='controls') {
-    laneId='cedar-lakeside';
-    visit('map');
-  }
-  const selected = ['choices','lane-pick'].includes(pending?.kind) ? pending.key : pending?.lane ?? laneId;
   const donor=donorId, first=firstDispatch;
   const policy={...policyDraft}, agreement={...letterPolicy};
   const priority=state.priority===k?null:k;
   const actions = {
     'apply-policy': [s=>({...s,...policy}),'Update pickup and shop cover policy'],
     move: [s=>moveTruck(s,Number(pending?.key),k),'No. '+no(pending?.key)+' → '+routeName(k)],
-    release: [s=>moveTruck(s,Number(k),'idle'),'Park No. '+no(k)+' in reserve'],
-    allocate: [s=>moveTruck(s,Number(k),selected),'Assign No. '+no(k)+' → '+routeName(selected)],
-    transfer: [s=>moveTruck(s,Number(k),selected),'No. '+no(k)+' → '+routeName(selected)],
     priority: [s=>s.priority===priority?s:setPriority(s,priority),priority?'First dispatch · '+routeName(priority):'Clear first dispatch'],
     repair: [s=>overhaulTruck(s,Number(k)),'Overhaul No. '+no(k)],
     order: [s=>buyTruck(s,k),'Purchase '+k+' truck'],
@@ -1023,13 +845,6 @@ function take(a, k) {
       return next===s?s:{...next,...agreement,fairhavenAgreement:{day:s.day,truck:donor}};
     },'Sign Fairhaven agreement'],
   };
-  if (a==='allocate' || a==='transfer') {
-    const truck=truckById(k), lane=laneById(selected);
-    if (!truck || truck.shopDays || !lane || !truckPayload(truck.type,lane,forecast.weather,state.loadingDock)) {
-      announce('This truck is unavailable for the selected lane.');
-      return;
-    }
-  }
   if(actions[a]) {
     const [apply,label] = actions[a];
     const next = apply(state);
@@ -1069,7 +884,6 @@ function take(a, k) {
       'incidents',
       'dispatch-order',
       'tray',
-      'routes',
       'history',
       'lane-results',
       'market-history',
@@ -1079,25 +893,16 @@ function take(a, k) {
       'policy',
       'town',
       'truck',
-      'lane-pick',
-      'choices',
       'workshop',
       'buy',
       'rules',
-      'figure',
       'short-note',
       'donor',
       'route',
     ].includes(a)
   ) {
-    if (a === 'route') {
-      // The route popup works on the chosen lane, so the docket's own controls inside it still apply.
-      alertKey = null;
-      laneId = k;
-      routeView = true;
-      render();
-    }
-    openPanel(a, k);
+    if (a === 'route') showRoute(k);
+    else openPanel(a, k);
     return;
   }
   close();
@@ -1148,25 +953,8 @@ function take(a, k) {
     case 'cash':
       visit('ledger');
       break;
-    case 'fold':
-      alertKey = null;
-      laneId = null;
-      visit('map');
-      render();
-      break;
-    case 'alerts': {
-      alertKey = gapKey(nextGap(forecast, alertKey));
-      visit('map');
-      render();
-      break;
-    }
-    case 'lane':
-      drawer = 'peek';
-      alertKey = null;
-      laneId = k;
-      visit('map');
-      render();
-      root.querySelector('.lane-paper h2, .lane-peek button')?.focus({ preventScroll: true });
+    case 'alerts':
+      openShortage(gapKey(nextGap(forecast, alertKey)));
       break;
     case 'speed':
       announce(Number(k)?'Clock running at '+k+'×':'Clock paused');
@@ -1278,27 +1066,10 @@ document.addEventListener('keydown', e => {
   if (chip.getAttribute('aria-disabled') !== 'true') assignToRoute(Number(chip.dataset.truck));
 });
 
-let assignmentPress;
-function rememberAssignment(e) {
-  const el = e.target.closest('[data-act="allocate"]');
-  assignmentPress = el && {day:state.day,lane:laneId,key:el.dataset.key};
-}
-document.addEventListener('pointerdown', rememberAssignment, true);
-document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' || e.key === ' ') rememberAssignment(e);
-}, true);
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled || false) return;
-  const intent = assignmentPress;
-  assignmentPress = null;
-  const advanced = !suspended && tick(Date.now());
-  if (el.dataset.act === 'allocate' && (advanced || details && details.day !== state.day ||
-      intent && (intent.day !== state.day || intent.lane !== laneId || intent.key !== el.dataset.key))) {
-    if (details) openPanel(details.kind,details.key);
-    announce('The dispatch forecast changed. Review the new load before assigning.');
-    return;
-  }
+  if (!suspended) tick(Date.now());
   const key =
     el.matches('.road-hit') && e.detail
       ? nearestRoad(el, e.clientX, e.clientY).dataset.key
