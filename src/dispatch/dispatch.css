@@ -292,7 +292,7 @@ img {
   min-height: 0;
   isolation: isolate;
   overflow: hidden;
-  background: #d4cfab url('../art/print/atlas.webp') center/100% 100% no-repeat;
+  background: #d4cfab;
 }
 .survey:after {
   content: '';
@@ -1565,7 +1565,10 @@ dialog[open] { bottom: max(7px, env(safe-area-inset-bottom)); }
 .road .short-end {stroke:#992f28;stroke-width:3px}.streak {letter-spacing:-1px;font-size:9px}
 .report-table small {display:block}.service-charts {display:flex;gap:12px;flex-wrap:wrap}
 .quiet-board .confidence {display:none}
-.map-surface {position:absolute;inset:0}.survey.zoomed {overflow:auto}.survey.zoomed .map-surface {position:relative;width:160%;height:160%;background:inherit}
+/* The painted atlas keeps its own shape (1145 × 1374) and covers the survey; roads and tags are placed on it. */
+.survey {container-type:size}
+.map-surface {position:absolute;left:50%;top:50%;width:max(100cqw,100cqh*1145/1374);aspect-ratio:1145/1374;transform:translate(-50%,-50%);background:#d4cfab url('../art/print/atlas.webp') center/100% 100% no-repeat}
+.survey.zoomed {overflow:auto}.survey.zoomed .map-surface {position:relative;left:0;top:0;transform:none;width:calc(1.6*max(100cqw,100cqh*1145/1374))}
 .map-zoom {min-width:32px;font-weight:800;border:1px solid var(--rule)}
 .assigned-tokens {fill:#273b43;pointer-events:none}.assigned-tokens path {stroke:none;fill:currentColor}
 .quiet-board .assigned-tokens {display:none}.arrival-tally {position:absolute;left:0;bottom:100%;background:#31584b;color:white;white-space:nowrap;padding:3px 5px;font-size:11px;animation:arrive 2.2s both}
@@ -1595,7 +1598,7 @@ dialog[open] { bottom: max(7px, env(safe-area-inset-bottom)); }
 .alert-chip { min-height: 30px; padding-inline: 12px; font-size: 13px; }
 .commitments { padding: 3px 7px; background: #e0d6bd; }
 .commitments button { padding-inline: 9px; font-size: 13px; }
-.survey { background-image: linear-gradient(#f4ead750,#f4ead750),url('../art/print/atlas.webp'); }
+.survey { background-image: none; }
 .station { gap: 2px; padding: 5px 6px; box-shadow: 0 1px 0 #fff9 inset, 1px 2px 2px #443d3652; }
 .station b { font-size: clamp(13px,2vw,18px); }
 .station small,.station strong { font-size: clamp(12px,1.4vw,14px); }
@@ -1829,3 +1832,10 @@ dialog[open] {
 .station-detail .trial-bid { display:flex; align-items:center; gap:10px; padding:4px 0 6px; }
 .station-detail .trial-bid .control { flex:none; min-height:36px; padding:4px 12px; }
 .station-detail .trial-bid small { font:600 12px/1.25 var(--label); color:#3b4a4f; }
+/* The roads are painted into the atlas: the route lines are a light thread along them, not a second road. */
+.road .casing { stroke: #fff3d6; stroke-width: calc(var(--load, 2px) + 1.6px); opacity: .45; }
+.road .trace { stroke: #23383f; stroke-width: var(--load); opacity: .78; }
+.road.reserve .trace { stroke: #3d3a30; opacity: .55; stroke-dasharray: 3 4; }
+.road .ruled { stroke-width: .6px; opacity: .8; }
+.road.selected .casing { stroke: #fff2d4; stroke-width: 7px; opacity: .85; }
+.road.selected .trace { stroke: #1d3d4a; stroke-width: 3.4px; opacity: 1; }

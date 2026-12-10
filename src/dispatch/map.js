@@ -11,48 +11,74 @@ function marker(id, label, x, y, short, endpoint = '') {
 function shortageAlert(total, name) {
   return `<button class="map-alert" data-act="alerts" aria-label="Open shortage at ${name}">${icon('circle-alert')}<b>${total}</b></button>`;
 }
+// Positions are percentages of the painted atlas (src/art/print/atlas.webp, 1145 × 1374).
+// Town tags sit beside the painted town so the drawing still shows; roads end in the town itself.
 const points = {
-  cedar: [19, 21],
-  steelworks: [77, 16],
-  crossroads: [45, 46],
-  northmarket: [82, 44],
-  bayport: [17, 73],
-  lakeside: [49, 79],
-  quarry: [85, 83],
-  fairhaven: [45, 15],
-  westbank: [14, 46],
+  cedar: [21, 6.5],
+  steelworks: [64, 4.5],
+  crossroads: [37, 38],
+  northmarket: [86, 56],
+  bayport: [13, 77],
+  lakeside: [62, 90],
+  quarry: [86, 87],
+  fairhaven: [45, 9],
+  westbank: [11, 38],
 };
-// The doubled lines have their own tracks and endpoints at the same town.
-const bends = {
-  'cedar-crossroads': [[22, 32], [40, 29]],
-  'bayport-crossroads': [[24, 62], [34, 61]],
-  'steelworks-crossroads': [[74, 28], [52, 30]],
-  'crossroads-northmarket-food': [[54, 38], [67, 46]],
-  'crossroads-northmarket-materials': [[54, 43], [68, 51]],
-  'crossroads-lakeside-food': [[43, 54], [40, 61]],
-  'crossroads-lakeside-materials': [[50, 54], [46, 64]],
-  'cedar-lakeside': [[25, 40], [18, 66]],
-  'steelworks-northmarket': [[81, 28], [87, 31]],
-  'steelworks-lakeside': [[96, 37], [89, 65]],
-  'quarry-lakeside': [[73, 66]],
-  'cedar-fairhaven': [[31, 13]],
-  'crossroads-westbank-materials': [[30, 41]],
+// Each road follows the road painted in the art, traced point by point.
+const US36 = [[45.5,45],[48.7,44.4],[52,45.3],[55,46.5],[57.5,47],[61,46.8],[64,46.4],[67,46.2],[70.5,46.6],[74,47.5],[77.1,48.3],[80.2,49]];
+const US59 = [[45.5,45],[46.7,45.6],[49.3,47.9],[51,51.2],[51.3,54.1],[49.3,56.6],[45.8,58.8],[42.8,61],[40.6,63.9],[39.7,67.6],[40.1,71.2],[42.3,73.7],[45.8,75.9],[48.9,77.8],[50.6,79.9],[50.8,83.2],[50,85]];
+const tracks = {
+  'cedar-crossroads': [[16.4,16.6],[22.5,18.7],[25.5,20.9],[27.7,23.8],[29,26.4],[30.3,29.3],[32.1,32.6],[34.7,34.7],[39,36.2],[41.7,38.4],[43.9,40.6],[45,42.8],[45.5,45]],
+  'steelworks-crossroads': [[77,13.5],[75.3,14.7],[72.9,16.6],[70.9,18.7],[69.7,21],[68.4,23.5],[66.6,26],[64.3,28.4],[60.8,30.3],[57.7,32],[55.4,33.5],[53.3,35],[51.2,37.2],[49.5,40],[47.8,42.5],[45.5,45]],
+  'bayport-crossroads': [[16.5,63.2],[20.9,62.8],[23.1,62.5],[25.7,61.4],[27.5,59.6],[28.3,57.4],[29.2,55.2],[31,53.7],[34.5,52.3],[37.9,51.2],[40.6,50.1],[43.2,48.3],[44.9,46.1],[45.5,45]],
+  'crossroads-northmarket-food': US36,
+  'crossroads-northmarket-materials': US36,
+  'crossroads-lakeside-food': US59,
+  'crossroads-lakeside-materials': US59,
+  'cedar-lakeside': [[16.6,16.9],[14.4,19.1],[12,20.9],[10.5,23.8],[10.2,26],[11.6,28.2],[15,29.7],[18.1,31.1],[19.4,33.3],[18.1,35.5],[17.2,38.4],[17,41.3],[18.5,44.2],[19.6,46.4],[19.4,48.6],[21.1,51.9],[23.1,54.8],[22.7,57.7],[21.8,60.3],[22,62.8],[21.6,65.4],[22,68.7],[24,71.9],[26.6,74.8],[29.2,77.8],[32.7,79.9],[36.2,81.8],[39.7,83.2],[43.2,84.3],[46.5,85],[50,85]],
+  'steelworks-northmarket': [[77.7,13.5],[77.7,15.1],[79.5,17.3],[80.8,19.5],[81.2,21.6],[79.9,23.1],[76.8,23.8],[75.5,25.3],[76.8,26.4],[81.2,26.7],[83,27.8],[82.1,28.9],[78.6,29.3],[75.1,29.7],[74.2,31.1],[75.5,32.6],[79,34],[80.8,35.5],[81.2,37.7],[80.3,39.8],[79,42],[77.7,44.6],[78.4,47.5],[80.2,49]],
+  'steelworks-lakeside': [[81,14.5],[83,15.5],[85.6,16.2],[88.6,18.4],[89.9,20.6],[90.4,22.7],[91.7,24.9],[92.6,27.5],[92.6,30.4],[91.7,33.3],[90.4,36.2],[89.9,38.7],[90.8,41.3],[93,43.5],[94.3,46.4],[95.4,49.4],[96.3,53],[95.4,56.3],[93.7,59.6],[93.2,61.7],[90.2,64.7],[87.1,66.8],[84.9,67.9],[78.8,69.7],[74.9,70.8],[71.4,72.7],[69.2,74.8],[67.5,77],[64.8,79.2],[60.9,81.4],[56.6,83.2],[52.6,84.3],[50,85]],
+  // Expansions are not in this painting yet; their roads run over the land until the repaint.
+  'cedar-fairhaven': [[16.4,16.6],[22,15.5],[29,17.5],[36,15.5],[41,12.5],[45,11.5]],
+  'quarry-lakeside': [[86,84],[80,82],[73,84.5],[66,86.5],[58,86],[50,85]],
+  'crossroads-westbank-materials': [[45.5,45],[41,44.5],[36,45.5],[30,44],[24,42],[18,41.5],[12,41],[7,41.5]],
 };
-
+// Two routes on one road (US 36, US 59) run side by side: food on one side, materials on the other.
+const shared = { 'crossroads-northmarket-food': -.55, 'crossroads-northmarket-materials': .55, 'crossroads-lakeside-food': -.55, 'crossroads-lakeside-materials': .55 };
+function track(id) {
+  const pts = tracks[id], side = shared[id];
+  if (!side) return pts;
+  return pts.map(([x, y], i) => {
+    const [ax, ay] = pts[Math.max(0, i - 1)], [bx, by] = pts[Math.min(pts.length - 1, i + 1)];
+    const len = Math.hypot(bx - ax, by - ay) || 1;
+    return [x - (by - ay) / len * side, y + (bx - ax) / len * side];
+  });
+}
+const round = n => Math.round(n * 100) / 100;
+// A smooth curve through every traced point (Catmull-Rom as cubic Béziers).
 function path(lane) {
-  const controls = bends[lane.id];
-  const command = controls.length === 2 ? 'C' : 'Q';
-  return 'M'+points[lane.from].join(' ')+' '+command+[...controls,points[lane.to]].flat().join(' ');
+  const p = track(lane.id);
+  let d = 'M' + p[0].map(round).join(' ');
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], e = p[Math.min(p.length - 1, i + 2)];
+    d += ' C' + [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6, c[0], c[1]].map(round).join(' ');
+  }
+  return d;
 }
 
-// Interpolate along the road itself. Static assignments have a position even before the clock starts.
+// The assigned-truck tokens sit part way along the road itself.
 function tokenAnchor(lane) {
-  let curve = [points[lane.from], ...bends[lane.id], points[lane.to]];
-  while (curve.length > 1) {
-    curve = curve.slice(1).map(([x,y],i) =>
-      [curve[i][0]*.55+x*.45, curve[i][1]*.55+y*.45]);
+  const p = track(lane.id);
+  const legs = p.slice(1).map((q, i) => Math.hypot(q[0] - p[i][0], q[1] - p[i][1]));
+  let left = legs.reduce((a, b) => a + b, 0) * .45;
+  for (let i = 0; i < legs.length; i++) {
+    if (left <= legs[i]) {
+      const t = left / legs[i];
+      return [p[i][0] + (p[i + 1][0] - p[i][0]) * t, p[i][1] + (p[i + 1][1] - p[i][1]) * t].map(round).join(' ');
+    }
+    left -= legs[i];
   }
-  return curve[0].join(' ');
+  return p.at(-1).join(' ');
 }
 function atlas(state, forecast, selected) {
   const lanes = activeLanes(state).sort((a, b) => Number(a.id === selected) - Number(b.id === selected));
@@ -66,7 +92,7 @@ function atlas(state, forecast, selected) {
       const d = path(l);
       const crew=state.lanes[l.id].ids.map(id=>state.fleet.find(t=>t.id===id));
       const tokens=crew.map((t,j)=>`<g transform="translate(${j*2.35} 0) scale(.12)">${truckMark(t.type)}</g>`).join('');
-      return `<g class="road ${l.cargo} ${kind} ${active ? 'selected' : ''} ${short ? 'shortage' : ''}"><path class="casing" d="${d}"/><path class="trace" style="--load:${1.5+2.5*Math.min(1,run.quantity/Math.max(1,laneTarget(l,run).target))}px" d="${d}"/>${short?`<path class="short-end" d="${d}" pathLength="100" stroke-dasharray="0 78 22 100"/>`:''}${l.cargo==='materials'?'<path class="ruled" d="'+d+'"/>':''}<g class="assigned-tokens" transform="translate(${tokenAnchor(l)})">${tokens}${state.priority===l.id?'<text font-size="3">⚑</text>':''}</g></g>`;
+      return `<g class="road ${l.cargo} ${kind} ${active ? 'selected' : ''} ${short ? 'shortage' : ''}" style="--load:${1.5+2.5*Math.min(1,run.quantity/Math.max(1,laneTarget(l,run).target))}px"><path class="casing" d="${d}"/><path class="trace" d="${d}"/>${short?`<path class="short-end" d="${d}" pathLength="100" stroke-dasharray="0 78 22 100"/>`:''}${l.cargo==='materials'?'<path class="ruled" d="'+d+'"/>':''}<g class="assigned-tokens" transform="translate(${tokenAnchor(l)})">${tokens}${state.priority===l.id?'<text font-size="3">⚑</text>':''}</g></g>`;
     })
     .join('');
   const keys = lanes
