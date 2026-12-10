@@ -159,7 +159,7 @@ function routeRoster(lane) {
 // Put a dragged truck on the open route, keeping the route popup open.
 function assignToRoute(id) {
   const truck = truckById(id), lane = currentLane();
-  if (!truck || !lane || draft) return;
+  if (!truck || !lane) return;
   if (truckLane(state, id) === lane.id) { announce('No. ' + no(id) + ' is already on this route.'); return; }
   if (truck.shopDays) { announce('No. ' + no(id) + ' is in the workshop.'); return; }
   if (!truckPayload(truck.type, lane, forecast.weather, state.loadingDock)) {
@@ -227,12 +227,12 @@ function mapScreen() {
   const alerts = forecast.shortage.length;
   const boardLabel = state.stopCard ? 'Clock stopped' : alerts ? 'Board · '+alerts : 'Board';
   return `<main class="map-page ${laneId && !routeView ? 'withdrawn' : ''}"><header class="atlas-title">
-    <div><small class="atlas-date"><span class="atlas-mode">${draft ? 'Draft' : 'Forecast'} · </span>Day ${forecast.day} · ${CONDITIONS[forecast.weather].name}</small><h1>Freight atlas</h1></div>
+    <div><small class="atlas-date"><span class="atlas-mode">Forecast · </span>Day ${forecast.day} · ${CONDITIONS[forecast.weather].name}</small><h1>Freight atlas</h1></div>
     ${button('zoom',zoomed?'−':'+','','frame-button atlas-zoom',`aria-label="${zoomed?'Zoom out':'Zoom in'}" aria-pressed="${zoomed}"`)}
-    ${draft ? button('plan-park','Park in reserve','idle','frame-button park-unit') : `<div class="atlas-tools">${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':''),'aria-label="Dispatch board, '+(state.stopCard?'clock stopped: '+escapeText(state.stopCard)+', ':'')+alerts+' shortages"')}
-    ${button('planner','Plan<span class="dispatch-word">&nbsp;dispatch</span>','','frame-button plan-launch','aria-label="Plan dispatch"')}</div>`}</header>
-    ${atlas(state,forecast,laneId,draft?.forecast)}
-    ${laneId && !draft && !routeView ? laneSheet(currentLane(),cause ? gap : null) : ''}</main>`;
+    <div class="atlas-tools">${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':''),'aria-label="Dispatch board, '+(state.stopCard?'clock stopped: '+escapeText(state.stopCard)+', ':'')+alerts+' shortages"')}
+    </div></header>
+    ${atlas(state,forecast,laneId)}
+    ${laneId && !routeView ? laneSheet(currentLane(),cause ? gap : null) : ''}</main>`;
 }
 // The truck whose route row brought the player here, marked until they leave the fleet screen.
 let fleetFrom = null;
@@ -304,7 +304,6 @@ function render() {
   const oldCash = root.querySelector('.cash b')?.textContent,
     oldDay = root.querySelector('.day b')?.textContent;
   reconcile(root, `<div class="machine ${state.quietBoard?'quiet-board':''}">${header(state, sound)}${{ map: mapScreen, contract: () => correspondence(state, currentFile(), donorId, firstDispatch), fleet: fleetScreen, ledger, controls: samples }[current]()}${nav(current, state, contracts(state), mail(state))}</div>`);
-  for (const control of root.querySelectorAll('.console,.tabs,.atlas-tools')) control.inert = Boolean(draft);
   for (const [sel, old] of [
     ['.cash b', oldCash],
     ['.day b', oldDay],
@@ -413,49 +412,11 @@ function nearestRoad(hit, x, y) {
   }
   return best;
 }
-let planPage, draft, planUnit, receiptTimer, drawer = 'peek', zoomed = false;
+let receiptTimer, drawer = 'peek', zoomed = false;
 // True while a route popup is open: the route stays highlighted on the map without its docket.
 let routeView = false;
 // Whether the route popup holds its forecast at the top; kept from one route to the next.
 let forecastPinned = false;
-function beginDraft() {
-  if (draft) return;
-  planPage = 'routes';
-  draft = { base: state, forecast, steps: [], redo: [] };
-  state = {...state, speed:0, stopCard:null};
-  save();
-  planUnit = roster(state, 'idle').find(t => !t.shopDays)?.id ?? state.fleet[0].id;
-  current = 'map';
-  location.hash = 'map';
-}
-function stage(apply, label) {
-  const next=apply(state);
-  if (next === state) { render();openPanel('planner');announce('Dispatch unchanged. Check availability and cash.'); return; }
-  draft.redo=[];
-  draft.steps.push({ state, label, apply, purchase: next.trucks > state.trucks });
-  state = next;
-  forecast = forecastDay(state);
-  render();
-  openPanel('planner');
-  announce('Staged · '+label);
-}
-function finishDraft(commit, step = false) {
-  if (!draft) return;
-  const previous = draft;
-  draft = null;
-  if (!commit) state = previous.base;
-  if(commit && previous.steps.length) state={...state,history:[{day:state.day,type:'dispatch',title:'Dispatch plan filed',detail:previous.steps.map(s=>s.label).join(' · ')},...state.history].slice(0,64)};
-  if (commit && state.day===1 && !state.readMemos?.includes('opening')) {
-    state = {...state, readMemos:[...(state.readMemos??[]),'opening']};
-  }
-  state = {...state, speed:previous.base.speed, stopCard:commit ? null : previous.base.stopCard};
-  last = Date.now();
-  if (step) state = advanceDay({ ...state, elapsed: 0 });
-  update(state);
-  close();
-  if (commit) announce('Filed: ' + previous.steps.map(s => s.label).join(' • '), 750, .25);
-  else announce('Draft discarded.');
-}
 const delta = n => (n > 0 ? '+' : '') + number(n);
 function lensRow(before, after) {
   return '<small>' + delta(after.pallets-before.pallets) + ' pallets · ' + money(after.profit-before.profit) + ' profit</small>';
@@ -468,12 +429,6 @@ function depotOutlook() {
 function routeName(id) {
   const lane = laneById(id);
   return lane ? short[lane.from] + ' → ' + short[lane.to] + ' · ' + lane.cargo : 'Reserve';
-}
-function mapRouteIds(action, key) {
-  const road = laneById(key);
-  return activeLanes(state).filter(l => action === 'plan-town'
-    ? l.from === key || l.to === key
-    : l.from === road.from && l.to === road.to).map(l => l.id);
 }
 function routeRows(truck, action) {
   if (truck.shopDays) return '<p>No. '+no(truck.id)+' is booked into the workshop.</p>';
@@ -495,87 +450,18 @@ function routeRows(truck, action) {
   return '<p class="ranking-note">Two-day change · most delivered first, then most profit.</p>'+
     '<div class="move-columns"><span>Route</span><span>Load</span><span>Delivered</span><span>Profit</span></div>'+rows.join('');
 }
-function planFooter() {
-  const cost = draft.base.cash - state.cash;
-  const price = cost ? ' · ' + money(cost) : '';
-  const disabled = draft.steps.length ? '' : 'disabled';
-  return '<footer class="plan-footer">'+button('file','Commit'+price,'','control solid',disabled)+
-    button('file-step','Commit &amp; step'+price,'','control',disabled)+'</footer>';
-}
-function planContent() {
-  const base = decisionLens(draft.base), now = decisionLens(state);
-  const truck = truckById(planUnit) ?? state.fleet[0];
-  planUnit=truck.id;
-  const stakeNotes=[];
-  for(const [id,n] of Object.entries(now.nodes)) {
-    const b=base.nodes[id];if(!b)continue;
-    for(const tier of [40,65,70,80,82]) if((n.reputation>=tier)!==(b.reputation>=tier)) stakeNotes.push(short[id]+' confidence crosses '+tier);
-    for(const [c,r] of Object.entries(n.tideway??{})) {
-      const old=b.tideway?.[c];
-      if(old && (old.misses!==r.misses || old.full!==r.full || old.allotment!==r.allotment)) stakeNotes.push(short[id]+' '+c+' · Tideway '+r.allotment+' pallets · streak '+(r.misses||r.full));
-    }
-  }
-  for (const [id, count] of Object.entries(now.beamDeliveries)) {
-    if (base.beamDeliveries[id] !== count) stakeNotes.push(short[id]+' beams · '+base.beamDeliveries[id]+' → '+count);
-  }
-  const stakes = contracts(state).filter(c => contracts(draft.base).some(old =>
-    old.id === c.id && old.outlook !== c.outlook));
-  const summary = '<div class="plan-summary"><div><small>2-day deliveries</small><b>'+now.pallets+' plt</b><em>'+delta(now.pallets-base.pallets)+'</em></div>'+
-    '<div><small>Operating profit</small><b>'+money(now.profit)+'</b><em>'+money(now.profit-base.profit)+'</em></div>'+
-    '<div><small>Tomorrow</small><b>'+now.days[0]+' plt</b></div></div>';
-  const tabs = '<div class="plan-tabs">'+[['routes','Assignments'],['office','Operations'],['changes','Changes ('+draft.steps.length+')']].map(([key,name])=>
-    button('plan-page',name,key,'', 'aria-pressed="'+(planPage===key)+'"')).join('')+'</div>';
-  let body;
-  if (planPage === 'routes') {
-    const units = state.fleet.map(t => {
-      const home = truckLane(state,t.id);
-      const duty = t.shopDays ? 'In shop' : home === 'idle' ? 'Reserve' : 'Working';
-      const status = [duty];
-      const health = condition(t);
-      if (t.shopDays) status.push(t.shopDays+'d');
-      else if (health !== 'sound') status.push(health);
-      const summary = status.join(' · ');
-      return button('choose-unit', mark(t.type)+'<b>No. '+no(t.id)+'</b><small>'+summary+'</small>',
-        t.id,'unit-chip', `aria-pressed="${t.id===truck.id}" aria-label="No. ${no(t.id)}, ${TRUCK_TYPES[t.type].label}, ${summary}, ${routeName(home)}"`);
-    });
-    body = '<div class="unit-rack" role="group" aria-label="Select dispatch unit">'+units.join('')+'</div>'+
-      '<p class="unit-instruction">No. '+no(truck.id)+' · '+routeName(truckLane(state,truck.id))+
-      '. Tap a route or drag a unit onto the map.</p>'+routeRows(truck,'plan-move');
-  } else if (planPage === 'office') {
-    body = (laneId?pick('choices',laneId,'Compare units for '+routeName(laneId),'Open'):'')+
-      '<details><summary>First dispatch</summary>'+activeLanes(state).map(l=>pick('priority',l.id,routeName(l.id),state.priority===l.id?'Clear':'Stage')).join('')+'</details>'+
-      pick('workshop','','Workshop','Book service')+pick('buy','','Truck catalogue & loading dock','Open')+pick('policy','','Pickup and service cover','Edit');
-  } else {
-    body = '<div class="plan-history">'+button('undo-plan','Undo','','control',draft.steps.length?'':'disabled')+
-      button('redo-plan','Redo','','control',draft.redo.length?'':'disabled')+'</div>'+
-      (draft.steps.length?'<ol class="change-list">'+draft.steps.map((s,i)=>'<li><span>'+escapeText(s.label)+'</span>'+
-        button('remove-step','Remove',i,'quiet',s.purchase && draft.steps.slice(i+1).some(x=>x.purchase)?'disabled title="Remove newer purchases first"':'')+'</li>').join('')+'</ol>':'<p>No changes staged.</p>');
-  }
-  return ['Planning table', summary + tabs + stakes.map(c=>'<p class="stake-flag">'+short[c.nodeId]+' booking · '+c.outlook+'</p>').join('')+
-    stakeNotes.map(n=>'<p class="stake-flag">'+n+'</p>').join('')+body];
-}
-
 function panelContent(kind, key) {
   if (kind === 'spend') {
     return ['Confirm spending','<p>'+escapeText(key.label)+'</p><dl>'+line('Cost',money(key.cost))+
       line('Cash after purchase',money(state.cash-key.cost))+'</dl><div class="spend-actions">'+
       button('cancel-spend','Cancel','','control')+button('confirm-spend','Confirm · '+money(key.cost),'','control solid')+'</div>'];
   }
-  if (kind === 'map-routes') {
-    const rows = rankedMoves(state,forecast,truckById(planUnit)).filter(({lane})=>key.includes(lane.id));
-    return ['Route for No. '+no(planUnit),rows.map(({lane,loaded})=>pick('plan-move',lane.id,
-      routeName(lane.id),'Stage · '+loaded+' loaded')).join('') || '<p>No available reassignment on these routes.</p>'];
-  }
-  if (kind === 'discard-plan') {
-    return ['Discard staged changes?', '<p>'+draft.steps.length+' staged changes will be lost.</p>'+
-      button('plan-back','Keep editing','','control solid')+button('discard-plan','Discard draft','','control')];
-  }
   if (kind === 'board') {
     const memo=memos.find(([id,,,applies])=>!state.readMemos?.includes(id)&&applies(state,forecast));
     const stops = state.stopCard ? '<p>'+escapeText(state.stopCard)+'</p>'+button('clear-stop','Acknowledge','','control') : '';
     const gaps = forecast.shortage.map(g => pick('focus-gap',gapKey(g),short[g.nodeId]+' · '+g.cargo,g.quantity+' short'));
     const note = memo ? '<details><summary>Office memo · '+memo[1]+'</summary><p>'+memo[2]+'</p>'+
-      button(memo[0]==='opening'?'opening':'planner',memo[0]==='opening'?'Compare runs':'Try at table','','control')+
+      (memo[0]==='opening'?button('opening','Compare runs','','control'):'')+
       button('memo','File memo',memo[0],'quiet')+'</details>' : '';
     const section = (heading,content) => content ? '<section class="board-section"><h3>'+heading+'</h3>'+content+'</section>' : '';
     const notices = networkNotices(state).length;
@@ -589,7 +475,7 @@ function panelContent(kind, key) {
   }
   if (kind === 'opening') {
     const truck = roster(state,'idle').find(t => !t.shopDays);
-    if (!truck) return ['First dispatch', '<p>All available trucks have assignments.</p>'+pick('planner','','Review dispatch','Open')];
+    if (!truck) return ['First dispatch', '<p>All available trucks have assignments.</p>'];
     const baseline = decisionLens(state);
     const offers = rankedMoves(state,forecast,truck).filter(({lane}) =>
       lane.id === 'crossroads-northmarket-food' || lane.id === 'cedar-lakeside');
@@ -610,12 +496,11 @@ function panelContent(kind, key) {
   if(kind==='pair') {
     const gap=forecast.shortage.find(g=>gapKey(g)===key);
     const pair=gap && pairedPlan(state,forecast,gap);
-    return ['Two-move outlook',pair?pick('stage-pair',[pair.truck.id,pair.lane.id].join('/'),'Move No. '+no(pair.truck.id)+' to '+short[pair.lane.from]+' → '+short[pair.lane.to]+' and give it first dispatch.<small>'+gap.quantity+' short → '+pair.remaining+' short tomorrow</small>'+lensRow(decisionLens(state),pair.lens),'Stage both'):'<p>'+ (gap?shortageCause(state,forecast,gap)?.reason??'No available pair increases delivery.':'The shortage has cleared.')+'</p>'+pick('planner','','Try another plan','Open')];
+    return ['Two-move outlook',pair?pick('stage-pair',[pair.truck.id,pair.lane.id].join('/'),'Move No. '+no(pair.truck.id)+' to '+short[pair.lane.from]+' → '+short[pair.lane.to]+' and give it first dispatch.<small>'+gap.quantity+' short → '+pair.remaining+' short tomorrow</small>'+lensRow(decisionLens(state),pair.lens),'Make both moves'):'<p>'+ (gap?shortageCause(state,forecast,gap)?.reason??'No available pair increases delivery.':'The shortage has cleared.')+'</p>'];
   }
   if (kind === 'goals') return ['Expansion goals', goals(state)];
   if (kind === 'return') return ['Away dispatch', '<p>'+Math.floor((awayReport.duration??awayReport.blocks*300000)/60000)+' minutes away'+(awayReport.capped?' · eight-hour limit':'')+'</p>'+Object.entries(awayReport.moved).map(([c,q])=>line(c,q+' pallets to Crossroads')).join('')+'<p>'+Object.entries(awayReport.limits??{}).map(([l,v])=>l+' · '+v).join('<br>')+'</p><p>The operating day, accounts and deadlines held.</p>'+button('back-board','Back to the board','','control solid')];
   if (kind==='clock-settings') return ['Clock and board',[1,4,10].map(rate=>'<h3>'+rate+'×</h3>'+['stop','notice','note'].map(level=>pick('clock-setting',rate+'/'+level,'Pause for '+level+' events',pausesFor(state,level,rate)?'On':'Off')).join('')).join('')+pick('quiet-board','','Quiet board',state.quietBoard?'On':'Off')];
-  if (kind === 'planner') return planContent();
   if (kind === 'tray')
     return [
       'Correspondence tray',
@@ -755,7 +640,7 @@ function panelContent(kind, key) {
       ${fuelSum(l, run)}
       ${routeLoadBox(l, forecast, forecastPinned)}
       ${routeRoster(l)}
-      ${draft ? '' : truckChips(l)}</div>`];
+      ${truckChips(l)}</div>`];
   }
   if (kind === 'town') {
     const lanes = activeLanes(state).filter((l) => l.from === key || l.to === key);
@@ -951,17 +836,8 @@ function panelContent(kind, key) {
 }
 function openPanel(kind, key) {
   details = { kind, key, lane:laneId, day:state.day };
-  dialog.classList.toggle('planning',Boolean(draft));
   refreshPanel(true);
-  const mapInteractive = Boolean(draft) && kind === 'planner';
-  if (dialog.open && dialog.matches(':modal') === mapInteractive) dialog.close();
-  if (!dialog.open) {
-    if (mapInteractive) dialog.show();
-    else dialog.showModal();
-  }
-  if (mapInteractive && planPage==='routes') {
-    dialog.querySelector('.unit-chip[aria-pressed="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
-  }
+  if (!dialog.open) dialog.showModal();
 }
 function refreshPanel(reset = false) {
   const { kind, key } = details;
@@ -977,7 +853,7 @@ function refreshPanel(reset = false) {
   const pinned = !routeLane ? '' : `<div class="panel-art">${routeBanner(routeLane, roadName(routeLane))}</div>` +
     // It lies over the body rather than taking room from it, so pinning moves nothing.
     (forecastPinned ? `<div class="pin-anchor"><div class="panel-pin station-detail route-drop">${routeLoadCargo(routeLane, forecast, true)}</div></div>` : '');
-  dialog.innerHTML = `<div class="modal-head">${draft && kind !== 'planner' ? button('plan-back','← Table','','quiet') : ''}<h2 id="panel-title">${heading}</h2>${closeButton()}</div><div class="panel-status" role="status" aria-live="polite"></div>${pinned}<div class="panel-body">${body}</div>${kind === 'planner' ? planFooter() : ''}`;
+  dialog.innerHTML = `<div class="modal-head"><h2 id="panel-title">${heading}</h2>${closeButton()}</div><div class="panel-status" role="status" aria-live="polite"></div>${pinned}<div class="panel-body">${body}</div>`;
   for (const el of dialog.querySelectorAll('details'))
     if (opened.includes(el.querySelector('summary').textContent)) el.open = true;
   if (focused)
@@ -1066,29 +942,7 @@ function take(a, k) {
     directFeedback(quote.action,quote.label,quote.cost);
     return;
   }
-  if (a==='choose-unit' && draft) {
-    planUnit=Number(k); planPage='routes'; openPanel('planner'); return;
-  }
-  if (draft && (a === 'plan-town' || a === 'plan-map-route')) {
-    const routes = mapRouteIds(a,k);
-    if (a === 'plan-town' || routes.length > 1) { openPanel('map-routes',routes); return; }
-    a = 'plan-move';
-  }
-  if (a === 'plan-park' && draft) {
-    const unit = truckById(planUnit);
-    if (unit.shopDays || truckLane(state,unit.id) === 'idle') {
-      openPanel('planner');
-      announce('No. '+no(unit.id)+(unit.shopDays ? ' is in the workshop.' : ' is already in reserve.'));
-      return;
-    }
-    a = 'plan-move';
-  }
-  if (a==='plan-move' && draft && !rankedMoves(state,forecast,truckById(planUnit)).some(o=>o.lane.id===k)) {
-    openPanel('planner');
-    announce('No. '+no(planUnit)+' cannot be reassigned to that route.'); return;
-  }
   if (a === 'board') { openPanel(a); return; }
-  if (a === 'discard-plan' && draft) { finishDraft(false); return; }
   const stale = pending && pending.day < state.day;
   if (stale && ['transfer','move','allocate','stage-pair'].includes(a)) {
     const id = a==='move' ? pending.key : String(k).split('/')[0];
@@ -1101,11 +955,11 @@ function take(a, k) {
   if (a === 'opening-move') {
     const truck = roster(state,'idle').find(t => !t.shopDays);
     if (!truck) { openPanel('opening'); return; }
-    beginDraft();
-    laneId=k;
-    alertKey=null;
-    planUnit=truck.id;
-    stage(s=>moveTruck(s,truck.id,k),'No. '+no(truck.id)+' → '+routeName(k));
+    const next = moveTruck(state, truck.id, k);
+    close();
+    laneId = k; alertKey = null;
+    update({...next, readMemos:[...(next.readMemos??[]),'opening']});
+    announce('No. '+no(truck.id)+' → '+routeName(k));
     return;
   }
   if (a === 'focus-gap') {
@@ -1123,8 +977,6 @@ function take(a, k) {
     else openPanel(pending.kind,pending.key);
     return;
   }
-  if (a === 'plan-page' && draft) { planPage=k; openPanel('planner'); return; }
-  if (a === 'plan-back' && draft) { openPanel('planner'); return; }
 
   if(a==='zoom'){zoomed=!zoomed;render();if(zoomed)root.querySelector('.station.destination')?.scrollIntoView({block:'nearest',inline:'center'});return;}
   if (a==='memo') { close(); update({...state,readMemos:[...(state.readMemos??[]),k]}); announce('Memo filed in Rules'); return; }
@@ -1139,38 +991,23 @@ function take(a, k) {
   if(a==='quiet-board'){update({...state,quietBoard:!state.quietBoard});openPanel('clock-settings');return;}
   if(a==='receipt' || a==='bundle' || a==='pair') {openPanel(a,k);return;}
   if(a==='stage-pair') {
-    const [id,l]=k.split('/');beginDraft();planUnit=Number(id);
-    stage(s=>moveTruck(s,Number(id),l),'Move No. '+no(id)+' to '+routeName(l));
-    stage(s=>s.priority===l?s:setPriority(s,l),'First dispatch '+routeName(l));return;
+    const [id,l]=k.split('/');
+    let next=moveTruck(state,Number(id),l);
+    if (next.priority!==l) next=setPriority(next,l);
+    close(); update(next);
+    announce('No. '+no(id)+' → '+routeName(l)+' · first dispatch');return;
   }
   if (a==='goals') {openPanel('goals');return;}
-  if (a === 'planner') { beginDraft(); render(); openPanel('planner'); return; }
-  if (a === 'file' || a === 'file-step') { finishDraft(true, a === 'file-step'); return; }
-  if (a === 'undo-plan' && draft?.steps.length) {
-    const lastStep=draft.steps.pop(); draft.redo.push({...lastStep,state}); state = lastStep.state; forecast = forecastDay(state); render(); openPanel('planner'); return;
-  }
-  if(a==='redo-plan' && draft?.redo.length) {const next=draft.redo.pop(); draft.steps.push({...next,state}); state=next.state; forecast=forecastDay(state); render();openPanel('planner');return;}
-  if(a==='remove-step' && draft) {
-    const remaining=draft.steps.filter((_,i)=>i!==Number(k));
-    state=draft.base;draft.steps=[];draft.redo=[];
-    for(const entry of remaining) {
-      const next=entry.apply(state);
-      if(next!==state){draft.steps.push({...entry,state});state=next;}
-    }
-    planUnit=truckById(planUnit)?.id??state.fleet[0].id;
-    forecast=forecastDay(state);render();openPanel('planner');return;
-  }
   if (a==='allocate' && current==='controls') {
     laneId='cedar-lakeside';
     visit('map');
   }
   const selected = ['choices','lane-pick'].includes(pending?.kind) ? pending.key : pending?.lane ?? laneId;
-  const unit=planUnit, donor=donorId, first=firstDispatch;
+  const donor=donorId, first=firstDispatch;
   const policy={...policyDraft}, agreement={...letterPolicy};
   const priority=state.priority===k?null:k;
   const actions = {
     'apply-policy': [s=>({...s,...policy}),'Update pickup and shop cover policy'],
-    'plan-move': [s=>moveTruck(s,unit,k), 'No. '+no(unit)+' → '+routeName(k)],
     move: [s=>moveTruck(s,Number(pending?.key),k),'No. '+no(pending?.key)+' → '+routeName(k)],
     release: [s=>moveTruck(s,Number(k),'idle'),'Park No. '+no(k)+' in reserve'],
     allocate: [s=>moveTruck(s,Number(k),selected),'Assign No. '+no(k)+' → '+routeName(selected)],
@@ -1194,27 +1031,18 @@ function take(a, k) {
     }
   }
   if(actions[a]) {
-    if (!draft) {
-      const [apply,label] = actions[a];
-      const next = apply(state);
-      if (next === state) { announce('Dispatch unchanged. Check availability and cash.'); return; }
-      const cost = state.cash-next.cash;
-      if (cost>0) {
-        openPanel('spend',{apply,label,cost,day:state.day,action:a,actionKey:k,origin:pending,
-          scroll:dialog.querySelector('.panel-body')?.scrollTop ?? 0});
-        return;
-      }
-      close();
-      update(next);
-      directFeedback(a,label,cost);
+    const [apply,label] = actions[a];
+    const next = apply(state);
+    if (next === state) { announce('Dispatch unchanged. Check availability and cash.'); return; }
+    const cost = state.cash-next.cash;
+    if (cost>0) {
+      openPanel('spend',{apply,label,cost,day:state.day,action:a,actionKey:k,origin:pending,
+        scroll:dialog.querySelector('.panel-body')?.scrollTop ?? 0});
       return;
     }
-    if (a==='order' && state.cash>=truckPrice(state,k)) {
-      planUnit=state.trucks+1;
-      planPage='routes';
-    }
-    const [apply,label]=actions[a];
-    stage(apply, stale ? label+' (day '+state.day+')' : label);
+    close();
+    update(next);
+    directFeedback(a,label,cost);
     return;
   }
   const opener = document.activeElement;
@@ -1232,7 +1060,6 @@ function take(a, k) {
     return;
   }
   if (a === 'policy' && k !== 'letter') policyDraft = {};
-  if (a === 'close' && draft) { requestDraftClose(); return; }
   if (a === 'close') {
     close();
     return;
@@ -1366,92 +1193,6 @@ function take(a, k) {
     target?.focus({ preventScroll: true });
   }
 }
-// Keep taps native. A deliberate sideways swipe scrolls the rack, while a
-// diagonal pull can carry the truck to the atlas without browser cancellation.
-let unitDrag, suppressRackClick = false;
-document.addEventListener('pointerdown', e => {
-  const chip = e.target.closest('.unit-chip');
-  if (!e.isPrimary || e.button !== 0) return;
-  suppressRackClick = false;
-  if (!draft || !chip) return;
-  const rack = chip.closest('.unit-rack');
-  unitDrag = {rack, truck:truckById(chip.dataset.key), id:e.pointerId,
-    x:e.clientX, y:e.clientY, scroll:rack.scrollLeft};
-  chip.setPointerCapture(e.pointerId);
-});
-function dropTarget(e) {
-  const target = document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-act="plan-town"],[data-act="plan-map-route"],.park-unit');
-  return target?.matches('.road-hit') ? nearestRoad(target,e.clientX,e.clientY) : target;
-}
-function previewDrop(drag,target) {
-  drag.target?.classList.remove('drop-target');
-  drag.target = target;
-  target?.classList.add('drop-target');
-  const unit = 'No. '+no(drag.truck.id);
-  if (!target) return unit;
-  const {act,key} = target.dataset;
-  const routes = key === 'idle' ? [key] : mapRouteIds(act,key);
-  const options = rankedMoves(state,forecast,drag.truck).filter(o => routes.includes(o.lane.id));
-  const place = act === 'plan-town' ? names[key] : routeName(key);
-  if (!options.length) {
-    const reason = drag.truck.shopDays ? 'In workshop' : key === 'idle' ? 'Already in reserve' :
-      routes.length === 1 && truckLane(state,drag.truck.id) === routes[0] ? 'Already assigned' : 'No eligible route';
-    return unit+' · '+place+' — '+reason;
-  }
-  const best = options[0];
-  const choice = options.length > 1 ? options.length+' routes · Best: ' : '';
-  const base = decisionLens(state);
-  const profit = best.lens.profit-base.profit;
-  const lines = [unit+' · '+choice+(key === 'idle' ? 'Park in reserve' : routeName(best.lane.id))];
-  if (key !== 'idle') lines.push((best.blocked === 'closed' ? 'Road closed · ' : '')+
-    best.loaded+'/'+best.capacity+' '+loadUnit(best.lane.cargo,best.capacity)+' loaded');
-  lines.push('2 days · '+delta(best.lens.pallets-base.pallets)+' plt delivered · '+(profit>0?'+':'')+money(profit)+' profit');
-  const donor = laneById(truckLane(state,drag.truck.id));
-  if (donor) lines.push(routeName(donor.id)+' tomorrow: '+delta(0-best.sourceLoss)+' '+loadUnit(donor.cargo,Math.abs(best.sourceLoss)));
-  return lines.join('\n');
-}
-document.addEventListener('pointermove', e => {
-  const drag = unitDrag;
-  if (!drag || drag.id !== e.pointerId) return;
-  const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
-  if (!drag.mode) {
-    if (Math.hypot(dx,dy) < 8) return;
-    drag.mode = e.pointerType === 'touch' && Math.abs(dx) > 2*Math.abs(dy) ? 'scroll' : 'drag';
-  }
-  if (drag.mode === 'scroll') {
-    drag.rack.scrollLeft = drag.scroll-dx;
-    return;
-  }
-  if (!drag.badge) {
-    drag.badge = document.createElement('span');
-    drag.badge.className = 'drag-unit';
-    drag.badge.textContent = 'No. '+no(drag.truck.id);
-    document.body.append(drag.badge);
-  }
-  const target = dropTarget(e);
-  if (target !== drag.target) drag.badge.textContent = previewDrop(drag,target);
-  const x = Math.max(4,Math.min(e.clientX+8,innerWidth-drag.badge.offsetWidth-4));
-  const above = e.clientY-drag.badge.offsetHeight-12;
-  const y = above >= 4 ? above : Math.min(e.clientY+16,innerHeight-drag.badge.offsetHeight-4);
-  drag.badge.style.transform = `translate(${x}px,${y}px)`;
-});
-function endUnitDrag(e) {
-  const drag = unitDrag;
-  if (!drag || drag.id !== e.pointerId) return;
-  unitDrag = null;
-  drag.badge?.remove();
-  drag.target?.classList.remove('drop-target');
-  if (!drag.mode || e.type !== 'pointerup') return;
-  suppressRackClick = true;
-  if (!draft || drag.mode !== 'drag') return;
-  const target = dropTarget(e);
-  if (!target) return;
-  planUnit = drag.truck.id;
-  take(target.dataset.act,target.dataset.key);
-}
-document.addEventListener('pointerup',endUnitDrag);
-document.addEventListener('pointercancel',endUnitDrag);
-document.addEventListener('lostpointercapture',endUnitDrag);
 
 // Truck chips in the route popup: tap one, or drag it onto the route forecast, to assign it.
 let chipDrag;
@@ -1548,7 +1289,7 @@ document.addEventListener('keydown', e => {
 }, true);
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
-  if (!el || el.disabled || (suppressRackClick && e.detail)) return;
+  if (!el || el.disabled || false) return;
   const intent = assignmentPress;
   assignmentPress = null;
   const advanced = !suspended && tick(Date.now());
@@ -1563,7 +1304,7 @@ document.addEventListener('click', (e) => {
       ? nearestRoad(el, e.clientX, e.clientY).dataset.key
       : el.dataset.key;
   const lane=el.matches('.road-hit') && laneById(key);
-  if(!draft && lane && window.innerWidth<=480 && activeLanes(state).some(l=>l.id!==key && l.from===lane.from && l.to===lane.to)) take('bundle',key);
+  if(lane && window.innerWidth<=480 && activeLanes(state).some(l=>l.id!==key && l.from===lane.from && l.to===lane.to)) take('bundle',key);
   else take(el.dataset.act, key);
 });
 let swipeStart;
@@ -1576,9 +1317,6 @@ document.addEventListener('touchend',e=>{
   const next=files[i+(dx<0?1:-1)];if(next)take('read',next.id);
 },{passive:true});
 document.addEventListener('keydown', (e) => {
-  if (draft && dialog.open && !dialog.matches(':modal') && e.key==='Escape') {
-    e.preventDefault(); requestDraftClose(); return;
-  }
   if(e.target.id==='notice' && ['Enter',' '].includes(e.key)){e.preventDefault();take('receipt');return;}
   if (e.target.matches('.road-hit') && ['Enter', ' '].includes(e.key)) {
     e.preventDefault();
@@ -1586,26 +1324,17 @@ document.addEventListener('keydown', (e) => {
   }
 });
 dialog.addEventListener('click', (e) => {
-  if (e.target === dialog && !draft) take('close');
+  if (e.target === dialog) take('close');
 });
-function requestDraftClose() {
-  if (!draft.steps.length) finishDraft(false);
-  else openPanel(details?.kind==='discard-plan'?'planner':'discard-plan');
-}
 dialog.addEventListener('cancel', e => {
   // All dismissals go through take(). Changing the presentation can safely
-  // close and reopen the native dialog without changing the active draft.
+  // close and reopen the native dialog safely.
   e.preventDefault();
   take('close');
 });
 window.addEventListener('hashchange', () => {
   const to = location.hash.slice(1);
   if (allowedView(to) && to !== current) {
-    if (draft) {
-      history.replaceState(null,'','#'+current);
-      requestDraftClose();
-      return;
-    }
     close();
     current = to;
     render();
@@ -1613,10 +1342,9 @@ window.addEventListener('hashchange', () => {
 });
 function save(now = Date.now()) {
   state.savedAt = lastSave = now;
-  if(draft) draft.base.savedAt=now;
   if (!session.save) return;
   try {
-    session.save(draft?.base ?? state);
+    session.save(state);
     saveFailed = false;
   } catch {
     if (!saveFailed) announce('Device storage unavailable. This session is still playable.');
@@ -1638,7 +1366,7 @@ function tick(now) {
     forecast = forecastDay(state);
     render();
     if(!dialog.open && state.stopCard){ current='map';location.hash='map';render(); }
-    if (dialog.open && details && !draft) {
+    if (dialog.open && details) {
       dialog.querySelector('.stale')?.remove();
       dialog.querySelector('.modal-head').after(Object.assign(document.createElement('div'), {className:'stale',innerHTML:button('refresh','Day '+state.day+' · Showing day '+details.day+' · Refresh','','control')}));
     }
@@ -1665,21 +1393,13 @@ function resume() {
   last = Date.now();
   let caughtReturn=false;
   if (session.save) {
-    const caught = catchUp(draft?.base ?? state, last);
-    if(draft && caught.away.blocks) {
-      // Away freight changes the depot baseline. Reopen the live board for a fresh plan.
-      draft=null;
-      close();
-    }
-    if(draft) {
-      draft.base=caught.state;
-      state={...state,awayElapsed:caught.state.awayElapsed};
-    } else state=caught.state;
+    const caught = catchUp(state, last);
+    state=caught.state;
     if (caught.away.blocks) { awayReport = caught.away; caughtReturn=true; state.speed=0; }
   }
   suspended = false;
   update(state);
-  if (awayReport?.blocks && !draft && caughtReturn) openPanel('return');
+  if (awayReport?.blocks && caughtReturn) openPanel('return');
   else if (dialog.open && details) refreshPanel();
 }
 export function startDispatch(initial, options = {}) {

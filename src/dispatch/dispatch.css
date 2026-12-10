@@ -1657,7 +1657,7 @@ dialog[open] { bottom: max(7px, env(safe-area-inset-bottom)); }
   body {position:absolute;inset:0 0 auto;height:max(100%, var(--screen-h, 0px))}
 }
 
-/* Field cards and the planning desk share the stock and ink of the route docket. */
+/* Field cards share the stock and ink of the route docket. */
 .station { position:absolute;transform:translate(-50%,-50%);z-index:1;display:grid;gap:2px;text-align:left;
   min-width:64px;max-width:24%;padding:4px 6px;background:#f7eed7;color:#203540;border:1px solid #938467;border-radius:2px;box-shadow:1px 2px 0 #5c513933; }
 .station b { display:flex;align-items:center;gap:3px;font:700 clamp(11px,2.8vw,16px)/1.15 var(--label); }
@@ -1685,8 +1685,6 @@ dialog[open] { bottom: max(7px, env(safe-area-inset-bottom)); }
 .lane-paper .loading-forecast {display:block}
 .day {position:relative}.day:after {content:'';position:absolute;bottom:0;left:0;height:3px;width:var(--progress,0%);background:#dcaf67}
 #notice.visible {position:fixed;inset:auto 8px calc(65px + env(safe-area-inset-bottom));width:fit-content;max-width:min(94vw,580px);height:auto;margin:auto;padding:10px 15px;clip:auto;clip-path:none;white-space:normal;color:#fff5de;background:#263c42;border-left:4px solid #dab36b;z-index:20;font:600 14px var(--label);pointer-events:none}
-dialog.planning {max-height:50dvh}
-.plan-actions,.desk-list {display:flex;flex-wrap:wrap;gap:5px}
 .lens,.goal,.desk-card,.memo {padding:8px 10px;border:1px solid var(--rule);background:#f7eed9}
 .unit-select {margin-block:12px;font-weight:bold}.unit-select select {display:block;width:100%;padding:8px;background:#fff7e3;color:var(--ink)}
 .roster h3,.desk-tray h2 {padding:5px 10px;background:#dcd0ae;font:700 14px var(--label)}
@@ -1715,7 +1713,6 @@ dialog.planning {max-height:50dvh}
 @keyframes arrive {0% {transform:translateY(5px);opacity:0} 20%,85% {opacity:1} 100% {transform:translateY(-4px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.arrival-tally {animation:none}}
 #notice.visible {pointer-events:auto;cursor:pointer}
-dialog.planning::backdrop {background:rgba(25,35,36,.15)}
 .waterfall label {display:grid;grid-template-columns:100px 30px 1fr;align-items:center;gap:5px;font:600 12px var(--type);margin:3px 0}
 .waterfall progress {width:100%;accent-color:#53766a}.lens small {display:block}
 .memo {max-height:none;padding:6px 9px;font:500 12px/1.35 var(--label)}
@@ -1726,7 +1723,7 @@ dialog.planning::backdrop {background:rgba(25,35,36,.15)}
 .map-key .map-zoom {font-size:16px}.station.future {color:#4f493b}
 
 /* Give the loose sheets and map furniture a common printed scale. */
-.atlas-date, .move-columns, .plan-summary small {
+.atlas-date, .move-columns {
   font: 700 11px/1.2 var(--label);
   text-transform: uppercase;
   letter-spacing: .09em;
@@ -1734,7 +1731,6 @@ dialog.planning::backdrop {background:rgba(25,35,36,.15)}
 .atlas-title { padding-block: 5px; }
 .atlas-date { color: #e2c693; }
 .atlas-title h1 { line-height: 1.05; }
-.atlas-tools .plan-launch { background: #eed5a5; color: #21373c; padding-inline: 12px; }
 .atlas .gap-strip {
   position: static; flex: none; padding: 4px 7px;
   background: #eee4cb; border-bottom: 1px solid #988968; pointer-events: auto;
@@ -1760,7 +1756,6 @@ dialog.planning::backdrop {background:rgba(25,35,36,.15)}
 .crew-count { margin-top:2px; border-top:1px solid #768077; padding-top:3px; }
 .station.future { min-height:32px; opacity:.86; }
 .peek-cause { color:var(--red); }
-.draft-delta { background:#31574d; color:white; padding-inline:2px; font-style:normal; }
 .move-row,.move-columns {
   display:grid; width:100%; align-items:baseline;
   grid-template-columns:minmax(0,1fr) 34px 52px 66px; gap:2px 4px; text-align:right;
@@ -1771,44 +1766,15 @@ dialog.planning::backdrop {background:rgba(25,35,36,.15)}
 .move-row strong { font-size:16px; }
 .move-row small { grid-column:1/-1; color:#545343; }
 .move-columns { background:#d9d1ba; padding:5px 2px; }
-.plan-summary { display:grid; grid-template-columns:1fr 1fr .8fr; margin:0 -2px 6px; background:#f2e8cd; border:1px solid var(--rule); }
-.plan-summary > div { padding:7px; border-right:1px solid #b2a786; }
-.plan-summary > div:last-child { border:0; }
-.plan-summary b,.plan-summary small { display:block; }
-.plan-summary b { font:700 19px var(--label); }
-.plan-summary em { font:600 12px var(--type); color:#365c4f; }
-.plan-tabs,.plan-footer,.plan-history { display:flex; gap:5px; }
-.plan-tabs { border-bottom:1px solid var(--rule); }
-.plan-tabs button { flex:1; min-height:38px; font-size:15px; }
-.plan-tabs [aria-pressed=true] { border-bottom:3px solid #884635; }
-.plan-footer { flex:none; padding:6px 12px; border-top:3px double var(--rule); background:#e9dfc4; }
-.plan-footer button { flex:1; }
-.plan-history { margin:8px 0; }
-.change-list { padding:0; margin:8px 0; list-style:none; }
-.change-list li { display:flex; align-items:center; justify-content:space-between; border-top:1px solid #b2a98f; }
 .unit-select { margin-block:8px; }
 .panel-body .ranking-note { font:600 14px var(--label); padding:0; margin:6px 0; }
-.stake-flag { padding-inline:8px; border-left:3px solid #9c6334; }
-@media(min-width:720px) {
-  dialog.planning { width:min(44vw,520px); margin-right:max(12px,calc((100vw - 1040px)/2)); max-height:78dvh; }
-  body:has(dialog.planning[open]) .map-page { margin-right:min(45vw,530px); }
-}
-@media(max-width:719px) and (min-height:650px) {
-  body:has(dialog.planning[open]) .map-page { margin-bottom:calc(50dvh - 55px); }
-  body:has(dialog.planning[open]) .atlas-tools, body:has(dialog.planning[open]) .map-key,
-  body:has(dialog.planning[open]) .commitments, body:has(dialog.planning[open]) .gap-strip { display:none; }
-  body:has(dialog.planning[open]) .station.future { min-height:22px; }
-  body:has(dialog.planning[open]) .station { padding:2px 4px; }
-}
 @media(max-width:380px) {
   .atlas-tools .frame-button { font-size:13px; padding-inline:5px; }
   .atlas-date { letter-spacing:0; }
 }
-.road.draft-road .casing { stroke:#deaa51; stroke-width:7px; }
 .road .assigned-tokens .field-mark .cut { stroke:#f5e6bc; fill:none; stroke-width:1px; }
 .moving-lorry .field-mark { width:24px; height:16px; color:#172f39; }
 .assignment progress { display:block; width:min(110px,100%); height:4px; accent-color:#456556; }
-.plan-footer :disabled,.plan-history :disabled { opacity:.55; }
 .survey.zoomed { overscroll-behavior:contain; }
 @media (max-width:719px) and (max-height:670px) {
   .map-page,.map-page.withdrawn { overflow:auto; }
@@ -1854,44 +1820,16 @@ dialog.planning::backdrop {background:rgba(25,35,36,.15)}
 .board-commitments { display:grid; }
 .board-commitments button { text-align:left; border-bottom:1px solid #c4b99e; padding:6px; }
 .spend-actions { justify-content:flex-end; margin-top:12px; }
-.unit-rack { display:flex; gap:5px; overflow-x:auto; margin:8px 0; padding:3px; }
-.unit-chip {
-  flex:none; display:grid; grid-template-columns:auto auto; align-items:center; justify-content:center; gap:2px 4px; min-height:44px; padding:4px 8px;
-  background:#f1e8cf; border:1px solid var(--rule); touch-action:none; cursor:grab;
-}
-.unit-chip[aria-pressed=true] { background:#243e44; color:#fff1ca; }
-.unit-chip svg { width:20px; }
-.unit-chip small { grid-column:1/-1; font:600 13px var(--label); }
-.panel-body .unit-instruction { margin:4px 0; padding:0; font:600 15px var(--label); }
-dialog.planning[open] { z-index:12; }
 .lane-paper.posted,.lane-peek.posted { animation:dispatch-post .36s ease-out; }
 @keyframes dispatch-post { from {box-shadow:inset 0 0 0 4px #bf995e} to {box-shadow:inset 0 0 0 0 transparent} }
 @media(prefers-reduced-motion:reduce){.posted,.struck {animation:none!important} }
-.drag-unit { max-width:min(280px,calc(100vw - 8px)); white-space:pre-line; position:fixed; left:0; top:0; z-index:30; pointer-events:none; padding:5px 10px;
-  color:#fff2ca; background:#243e44; border:1px solid #e2bb75; font:700 15px var(--label); }
-.park-unit { border:1px dashed var(--gold); }
-.park-unit.drop-target { background:var(--gold); color:var(--ink); }
-.station.drop-target { outline:3px solid #ad702c; }
-.road-hit.drop-target { stroke:#c3994380; }
-@media(max-height:649px) and (max-width:719px) {
-  body:has(dialog.planning[open]) :is(.console,.tabs,.atlas-tools) { display:none; }
-  body:has(dialog.planning[open]) .map-page {
-    grid-row:1/-1; margin-bottom:calc(50dvh + 9px); overflow:hidden;
-  }
-  body:has(dialog.planning[open]) .map-page .atlas { min-height:0; }
-}
-@media(max-width:719px) and (orientation:landscape) {
-  body:has(dialog.planning[open]) .machine { width:100%; }
-  body:has(dialog.planning[open]) .map-page { margin:4px 51vw 4px 4px; }
-  dialog.planning[open] { width:49vw; max-height:calc(100dvh - 12px); margin-right:4px; }
-}
 
 @media(max-width:480px) {
   .atlas-title, .map-page.withdrawn .atlas-title {
     gap:4px;
     padding:2px 6px;
   }
-  .atlas-title .atlas-mode, .atlas-title .dispatch-word { display:none; }
+  .atlas-title .atlas-mode { display:none; }
   .atlas-title .atlas-date { display:block; letter-spacing:0; }
   .atlas-title .frame-button { min-width:44px; min-height:44px; padding-inline:7px; }
   .atlas-title .atlas-tools { gap:4px; }
@@ -1933,8 +1871,8 @@ dialog.planning[open] { z-index:12; }
   background:repeating-linear-gradient(45deg, transparent 0 4px, color-mix(in srgb, var(--cargo-edge) 45%, transparent) 4px 5px); }
 .station-detail .carry-bar .left { text-shadow:0 0 3px #fbf5e6, 0 0 3px #fbf5e6; }
 
-/* Sheets sit in the middle of the screen, clear of the notch and home bar. The planning table keeps its dock. */
-dialog[open]:not(.planning) {
+/* Sheets sit in the middle of the screen, clear of the notch and home bar. */
+dialog[open] {
   inset:max(7px, env(safe-area-inset-top)) 0 max(7px, env(safe-area-inset-bottom));
   height:fit-content; margin:auto;
 }

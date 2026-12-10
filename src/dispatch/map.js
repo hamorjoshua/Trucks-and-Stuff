@@ -54,7 +54,7 @@ function tokenAnchor(lane) {
   }
   return curve[0].join(' ');
 }
-function atlas(state, forecast, selected, baseline) {
+function atlas(state, forecast, selected) {
   const lanes = activeLanes(state).sort((a, b) => Number(a.id === selected) - Number(b.id === selected));
   const chosen = lanes.find(l=>l.id===selected);
   const roads = lanes
@@ -65,16 +65,14 @@ function atlas(state, forecast, selected, baseline) {
       const short = forecast.shortage.some((s) => s.nodeId === l.to && s.cargo === l.cargo);
       const d = path(l);
       const crew=state.lanes[l.id].ids.map(id=>state.fleet.find(t=>t.id===id));
-      const previous = baseline?.lanes[l.id];
-      const changed = baseline && (previous?.assigned !== run.assigned || previous?.quantity !== run.quantity);
       const tokens=crew.map((t,j)=>`<g transform="translate(${j*2.35} 0) scale(.12)">${truckMark(t.type)}</g>`).join('');
-      return `<g class="road ${changed ? 'draft-road' : ''} ${l.cargo} ${kind} ${active ? 'selected' : ''} ${short ? 'shortage' : ''}"><path class="casing" d="${d}"/><path class="trace" style="--load:${1.5+2.5*Math.min(1,run.quantity/Math.max(1,laneTarget(l,run).target))}px" d="${d}"/>${short?`<path class="short-end" d="${d}" pathLength="100" stroke-dasharray="0 78 22 100"/>`:''}${l.cargo==='materials'?'<path class="ruled" d="'+d+'"/>':''}<g class="assigned-tokens" transform="translate(${tokenAnchor(l)})">${tokens}${state.priority===l.id?'<text font-size="3">⚑</text>':''}</g></g>`;
+      return `<g class="road ${l.cargo} ${kind} ${active ? 'selected' : ''} ${short ? 'shortage' : ''}"><path class="casing" d="${d}"/><path class="trace" style="--load:${1.5+2.5*Math.min(1,run.quantity/Math.max(1,laneTarget(l,run).target))}px" d="${d}"/>${short?`<path class="short-end" d="${d}" pathLength="100" stroke-dasharray="0 78 22 100"/>`:''}${l.cargo==='materials'?'<path class="ruled" d="'+d+'"/>':''}<g class="assigned-tokens" transform="translate(${tokenAnchor(l)})">${tokens}${state.priority===l.id?'<text font-size="3">⚑</text>':''}</g></g>`;
     })
     .join('');
   const keys = lanes
     .map(
       (l) =>
-        `<path class="road-hit" d="${path(l)}" data-act="${baseline?'plan-map-route':'route'}" data-key="${l.id}" tabindex="0" role="button" aria-pressed="${l.id === selected}" aria-label="Open ${laneLabel(l)}"/>`,
+        `<path class="road-hit" d="${path(l)}" data-act="route" data-key="${l.id}" tabindex="0" role="button" aria-pressed="${l.id === selected}" aria-label="Open ${laneLabel(l)}"/>`,
     )
     .join('');
   const trucks = lanes.flatMap((l, i) => forecast.lanes[l.id].trucks.filter(t => t.loaded).map((t, j) =>
@@ -88,23 +86,7 @@ function atlas(state, forecast, selected, baseline) {
     // One line per short cargo, so a town short of food and materials says both.
     const pressure = gaps.map(g => `<strong>−${g.quantity} ${g.cargo}</strong>`).join('');
     const cls = ['station', n.id === 'crossroads' ? 'depot' : '',chosen?.to===n.id?'destination':''].join(' ');
-    const changes = [];
-    if (baseline) {
-      const compare = (label,before,after) => {
-        if (before!==after) changes.push(`<small class="draft-delta">${label} ${before} → ${after}</small>`);
-      };
-      for (const [cargo,load] of Object.entries(forecast.marketDeliveries[n.id] ?? {}))
-        compare(cargo,baseline.marketDeliveries[n.id]?.[cargo] ?? 0,load);
-      if (forecast.beams[n.id]) compare('beams',baseline.beams[n.id]?.delivered ?? 0,forecast.beams[n.id].delivered);
-      if (n.id==='crossroads') {
-        for (const cargo of Object.keys(DEPOT_LIMIT)) {
-          const feeders=lanes.filter(l=>l.to===n.id && l.cargo===cargo);
-          const inbound=report=>feeders.reduce((sum,l)=>sum+(report.lanes[l.id]?.quantity ?? 0),0);
-          compare(cargo+' in',inbound(baseline),inbound(forecast));
-        }
-      }
-    }
-    return button(baseline?'plan-town':'town',`<b>${mark(n.id)}${townName[n.id]}</b>${pressure}${changes.join('')}`,n.id,cls,
+    return button('town',`<b>${mark(n.id)}${townName[n.id]}</b>${pressure}`,n.id,cls,
       `style="left:${x}%;top:${y}%"`);
   }).join('');
   return `<div class="atlas"><div class="survey"><div class="map-surface">

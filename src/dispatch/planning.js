@@ -111,7 +111,7 @@ export function fleetMismatches(state, forecast) {
   return matches;
 }
 
-// Both the Fleet roster and the table compare the same truck against its current assignment.
+// The Fleet roster and the truck sheet compare the same truck against its current assignment.
 const routeOptions = new WeakMap();
 export function rankedMoves(state, forecast, truck) {
   if (truck.shopDays) return [];

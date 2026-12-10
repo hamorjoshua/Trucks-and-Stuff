@@ -54,7 +54,7 @@ export function commitments(state) {
 export const memos = [
   ['opening','Northmarket','Rain cost two spaces per truck today. Try the spare unit on tomorrow’s food run.',s=>s.day===1 && roster(s,'idle').some(t=>!t.shopDays)],
   ['stock','Overnight staging','Freight collected today stays in the Crossroads bins until the next dispatch. Compare both days before moving a supply truck.',(s,f)=>f.shortage.some(g=>s.nodes.crossroads.stock[g.cargo]<g.quantity)],
-  ['priority','First dispatch','When routes share a scarce load, the priority route draws first. Compare their deliveries at the table.',(s,f)=>Object.values(f.lanes).some(l=>l.blocked==='crew'||l.blocked==='stock')],
+  ['priority','First dispatch','When routes share a scarce load, the priority route draws first. Set it with Priority on a route’s screen.',(s,f)=>Object.values(f.lanes).some(l=>l.blocked==='crew'||l.blocked==='stock')],
   ['rain','Wet roads','Rain takes two spaces per truck. Check each load before promising the balance.',(s,f)=>s.day>1&&f.weather==='rain'],
   ['ice','Long food runs','Ice takes space on long food runs. Refrigerated bodies keep their food capacity.',(s,f)=>Object.values(f.lanes).some(l=>l.longHaulIce&&l.dispatched)],
   ['wear','Workshop call','Wear starts raising breakdown risk at 5,400 km. An overhaul costs one shop day.',s=>s.fleet.some(t=>wearKm(t)>=4400)],
