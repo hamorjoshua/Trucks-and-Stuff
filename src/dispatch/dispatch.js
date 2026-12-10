@@ -151,10 +151,10 @@ function truckChips(lane) {
   }).join('');
   return `<section class="truck-chips">${free}${boxes || (free ? '' : '<p class="chip-none">Every truck is on this route.</p>')}</section>`;
 }
-// The trucks on this route, as rows like the fleet roster's.
+// The trucks on this route, as rows like the fleet roster's; each leads to its row there.
 function routeRoster(lane) {
   const trucks = state.fleet.filter(t => truckLane(state, t.id) === lane.id);
-  return trucks.length ? `<div class="roster route-roster">${trucks.map(t => row(t, state, 'truck', forecast)).join('')}</div>` : '';
+  return trucks.length ? `<div class="roster route-roster">${trucks.map(t => row(t, state, 'roster-truck', forecast)).join('')}</div>` : '';
 }
 // Put a dragged truck on the open route, keeping the route popup open.
 function assignToRoute(id) {
@@ -1307,6 +1307,13 @@ function take(a, k) {
     case 'tab':
       visit(k);
       break;
+    case 'roster-truck': {
+      visit('fleet');
+      const target = document.querySelector(`.fleet-page .roster-row[data-key="${k}"]`);
+      target?.scrollIntoView({ block: 'center' });
+      target?.focus({ preventScroll: true });
+      break;
+    }
     case 'cash':
       visit('ledger');
       break;
