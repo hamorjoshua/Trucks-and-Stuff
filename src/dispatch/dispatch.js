@@ -33,6 +33,8 @@ import {
   FUEL_RATE,
   FUEL_SPIKE,
   CARGOS,
+  iceSpaces,
+  LOADING_DOCK_PALLETS,
 } from '../sim.js';
 import { condition, overhaulTruck, wearKm, OVERHAUL_COST } from '../upkeep.js';
 import { icon } from '../icons.js';
@@ -163,6 +165,36 @@ function assignToRoute(id) {
   refreshPanel();
   if (body()) body().scrollTop = top;
   announce('No. ' + no(id) + ' → ' + roadName(lane), 2400, .16);
+}
+// What changes this route tomorrow, as a bar at the top of its screen: weather and ice that
+// take truck space, the loading dock that adds it, fuel prices, closures, loading limits and
+// supply cut at the route's source. Nothing shows on an ordinary day.
+function routeConditions(lane, run) {
+  const w = forecast.weather, day = forecast.day, unit = lane.cargo === 'beams' ? 'beams' : 'pallets';
+  const notices = networkNotices(state).filter(n => n.start <= day && n.end >= day);
+  const items = [];
+  const add = (glyph, name, effect) => items.push(`<li>${icon(glyph)}<b>${name}</b><span>${effect}</span></li>`);
+  if (run.blocked === 'closed') {
+    const notice = notices.find(n => DISRUPTIONS[n.kind].lane === lane.id);
+    add('circle-alert', notice ? DISRUPTIONS[notice.kind].name : lane.cargo === 'beams' ? 'Bridge weight limit' : 'Road closed',
+      notice ? 'Closed through day ' + notice.end : 'Closed tomorrow');
+  }
+  if (w === 'rain' && lane.cargo !== 'beams') add('cloud-rain', 'Rain', '−2 pallets per truck');
+  const ice = iceSpaces('standard', lane, w);
+  if (ice) add(iceSpaces('standard', lane, 'clear') ? 'snowflake' : 'thermometer', iceSpaces('standard', lane, 'clear') ? 'Ice, long run' : 'Ice, heatwave',
+    `−${ice} pallets per truck · not refrigerated`);
+  if (state.loadingDock && lane.from === 'crossroads' && lane.cargo !== 'beams')
+    add('warehouse', 'Loading dock', `+${LOADING_DOCK_PALLETS} pallets per truck`);
+  if (w === 'fuel-spike') add('fuel', 'Fuel spike', 'fuel +35%');
+  const crew = notices.find(n => DISRUPTIONS[n.kind].limit);
+  if (crew && lane.from === 'crossroads') add('boxes', 'Loading crew short', `Crossroads loads ${DISRUPTIONS[crew.kind].limit} pallets a day in all`);
+  if (w === 'heatwave' && lane.from === 'cedar') add('thermometer', 'Heatwave', 'Cedar Farms packs 8 fewer pallets');
+  if (w === 'port-backlog' && lane.from === 'bayport') add('anchor', 'Port backlog', 'Bayport receives 8 fewer pallets');
+  for (const n of notices) {
+    const d = DISRUPTIONS[n.kind];
+    if (d.supplier === lane.from && d.loss) add('circle-alert', d.name, `${d.loss} fewer ${unit} a day, through day ${n.end}`);
+  }
+  return items.length ? `<ul class="route-conditions" aria-label="Conditions on day ${day}">${items.join('')}</ul>` : '';
 }
 // What the route earns tomorrow, worked out: revenue from the forecast load, the fuel to
 // carry it, and what is left. Supply legs into the Crossroads depot are paid nothing
@@ -565,7 +597,7 @@ function panelContent(kind, key) {
     const gap = forecast.shortage.find(g => gapKey(g) === alertKey);
     const chain = gap && shortageCause(state, forecast, gap)?.lane.id === l.id
       ? `<p class="alert-chain">${icon('circle-alert')}<span>${alertChain(gap, l)}</span></p>` : '';
-    return [roadName(l), `<div class="route-sheet">
+    return [roadName(l), `<div class="route-sheet">${routeConditions(l, run)}
       <div class="route-kicker"><span>${from} <i>→</i> ${short[l.to]}</span>${button('dispatch-order', state.priority === l.id ? 'First dispatch' : 'Priority', l.id, 'priority-link')}</div>
       <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
       ${chain}

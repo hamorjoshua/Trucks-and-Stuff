@@ -1815,3 +1815,10 @@ dialog[open] {
 .route-roster { flex:none; overflow:visible; border-top:1px solid #b9af98; background:#fbf5e6; }
 .roster-row.came-from { background:#f3e4bd; box-shadow:inset 4px 0 0 #ad702c; animation:came-from 1.2s ease-out; }
 @keyframes came-from { from { background:#e8c77a; } }
+
+/* Route conditions: a bar at the top of the route screen, one line per condition. */
+.route-conditions { list-style:none; margin:0; padding:6px 10px; display:grid; gap:4px; background:#e3e6e1; border-left:4px solid #4f6672; }
+.route-conditions li { display:flex; align-items:center; gap:7px; font:600 14px var(--label); color:#25343a; }
+.route-conditions li svg { flex:none; width:17px; height:17px; color:#4f6672; }
+.route-conditions li b { white-space:nowrap; }
+.route-conditions li span { margin-left:auto; text-align:right; font-weight:500; }
