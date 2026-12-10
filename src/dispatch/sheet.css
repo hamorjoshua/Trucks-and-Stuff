@@ -16,9 +16,9 @@
   --ink-600: #576067;
   --rule-soft: rgba(29, 35, 40, .14);
   --rule-hard: rgba(29, 35, 40, .32);
-  --cargo-food: #9a742b; --cargo-food-tint: #f5efe0;
-  --cargo-mat: #476275;  --cargo-mat-tint: #e9eff3;
-  --cargo-beam: #8f4a33; --cargo-beam-tint: #f4eae6;
+  --cargo-food: #9a742b; --cargo-food-tint: #efe0b9;
+  --cargo-mat: #476275;  --cargo-mat-tint: #dfe9f0;
+  --cargo-beam: #8f4a33; --cargo-beam-tint: #edd9d1;
   --status-red: #b23a2e; --status-red-tint: #f8e8e6;
   --status-amber: #bd7f1e; --status-amber-tint: #f7f0df;
   --status-green: #3d784b;
@@ -691,30 +691,12 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .eq-net.negative { color:var(--status-red); }
 .eq-work { font:500 12px/16px var(--sans); }
 .eq-work summary { cursor:pointer; }
-.conf-scale { padding:4px 8px 0; margin-block:8px; height:66px; }
-.conf-track { position:relative; height:6px; background:var(--paper-200); }
-.conf-track > i { display:block; height:100%; background:var(--status-green); }
-.conf-track > b { position:absolute; top:-4px; width:3px; height:13px; background:var(--ink-900); transform:translateX(-50%); }
-.conf-tick { position:absolute; top:5px; height:var(--stem,5px); border-left:1px solid var(--rule-hard); color:var(--ink-600); }
-.conf-tick small { position:absolute; top:100%; left:0; transform:translateX(-50%); white-space:nowrap; font:500 11px/15px var(--sans); background:var(--paper-100); }
-.conf-tick.cleared small { font-weight:700; color:var(--ink-900); }
-.conf-tick.tier-1 { --stem:22px; }.conf-tick.tier-3 { --stem:38px; }.conf-tick.tier-4 { --stem:22px; }
-.conf-tick.tier-1 small { transform:translateX(-100%); }
-.conf-tick.tier-4 small { transform:translateX(-25%); }
 .fleet-page .roster :is(.group-attention,.group-mismatched,.group-spare),.panel-body .group-attention { padding-left:7px; border-left:3px solid var(--status-amber); }
 .fleet-page .roster .group-attention,.panel-body .group-attention { border-left-color:var(--status-red); }
 .group-attention b,.group-mismatched b,.group-spare b { padding:1px 6px; border-radius:8px; background:var(--status-amber-tint); }
 .group-attention b { background:var(--status-red-tint); }
 .load-chip { padding:1px 5px; border:1px solid var(--rule-soft); border-radius:3px; font:600 11px/15px var(--sans); }
 .shop-sound summary { padding:8px 0; font-weight:600; cursor:pointer; }
-.panel-body table.buy-matrix { table-layout:fixed; width:100%; border-collapse:collapse; margin-bottom:12px; font:500 12px/16px var(--sans); }
-.buy-matrix :is(th,td) { padding:5px 3px; border-bottom:1px solid var(--rule-soft); text-align:center; overflow-wrap:anywhere; }
-.buy-matrix tr > :first-child { width:21%; text-align:left; color:var(--ink-600); }
-.buy-matrix thead { background:var(--paper-200); }
-.buy-matrix thead svg { display:block; width:30px; height:18px; margin:auto; }
-.buy-matrix .price-pill { display:block; margin:5px auto 0; padding:0 6px; max-width:100%; font-size:12px; }
-.buy-matrix small { display:block; font:inherit; }
-.buy-matrix thead th { vertical-align:bottom; }
 .lr-days .zero { background:var(--status-red-tint); color:var(--status-red); }
 .lr-days .peak { font-weight:700; color:var(--ink-900); }
 .history-day { display:grid; grid-template-columns:1fr; gap:3px; }
@@ -722,5 +704,57 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .hd-confidence { margin-left:auto; font:600 11px var(--sans); }
 .hd-top .tag { font-style:normal; }.hd-top .stop { color:var(--status-red); }.hd-top .ok { color:var(--status-green); }
 .compare th + th,.compare td + td { width:19%; }
-.dock-card header > div { flex:1; min-width:0; }
-.dock-card header small { display:block; font:400 11.5px/16px var(--sans); color:var(--ink-600); }
+
+
+/* Frame the forecast separately from the location and the assignment controls. */
+.forecast-box.station-detail {
+  margin-block:10px; padding:10px; border:1.5px solid var(--rule-hard);
+  border-radius:5px; background:var(--paper-050);
+}
+.forecast-box.station-detail > h3 {
+  margin:-10px -10px 8px !important; padding:6px 10px; background:var(--paper-200);
+  border-radius:4px 4px 0 0; border-bottom:1px solid var(--rule-hard);
+}
+.forecast-box .cargo-box {
+  background:var(--cargo-tint); border:1.5px solid var(--cargo-edge);
+  border-radius:4px; padding:0 10px 8px;
+}
+.forecast-box .cargo-box > h4:first-child {
+  margin:0 -10px 6px; padding:4px 10px; gap:5px; border-left:0;
+  background:color-mix(in srgb,var(--cargo-edge) 18%,var(--cargo-tint));
+}
+.forecast-box .cargo-box + .cargo-box { margin-top:8px; }
+.forecast-box .route-roster { margin-top:4px; padding:0; }
+.forecast-box .band-focus {
+  flex:1; min-height:28px; padding:0; text-align:left; font:inherit;
+  color:var(--ink-900); background:none; text-transform:inherit;
+}
+.band-focus[aria-pressed=true] { text-decoration:underline; text-underline-offset:3px; }
+.forecast-box .priority-link { padding:2px 6px; min-height:24px; font-size:11px; }
+.road-forecast + .truck-chips { margin-top:8px; }
+.route-kicker small { font:600 13px var(--sans); white-space:nowrap; }
+.forecast-box .route-drop.drop-ready { outline:3px solid var(--status-amber); outline-offset:-3px; }
+.panel-pin.forecast-box {
+  margin:0; background:var(--paper-050); padding:8px 12px 10px;
+  border-bottom:1.5px solid var(--rule-hard); box-shadow:0 4px 10px rgba(0,0,0,.16);
+  max-height:30dvh; overflow-y:auto;
+}
+.panel-pin.forecast-box > h3 { margin:-8px -12px 5px !important; }
+.panel-pin .cargo-box { padding-bottom:3px; }
+.panel-pin .cargo-box > h4:first-child { margin-bottom:0; padding-block:0; }
+.panel-pin .haul-manifest { padding:0; gap:1px; }
+.panel-pin .load-head { padding-top:0; }
+.panel-pin .haul-slot,.panel-pin .haul-gap,.panel-pin .haul-empty { padding-block:0; }
+.chip-road-cargos { gap:5px; padding:3px; }
+.truck-chips .chip-cargo { border:1px solid var(--cargo-edge,var(--rule-hard)); border-radius:3px; background:var(--cargo-tint,var(--paper-050)); }
+.truck-chips .chip-cargo.this-route { box-shadow:inset 0 2px var(--cargo-edge); }
+.road-earnings { margin-top:14px !important; padding-top:10px; border-top:1px solid var(--rule-soft); font:500 12px/17px var(--sans); color:var(--ink-600); }
+.road-earnings .negative { color:var(--status-red); }
+.panel-art.town-art { display:grid; place-items:center; width:100%; aspect-ratio:4 / 1; overflow:hidden; }
+.town-art img { width:100%; height:100%; min-height:0; object-fit:contain; }
+.conf-card { margin:4px 0 12px; }
+.conf-head { display:flex; align-items:baseline; justify-content:space-between; }
+.conf-score { font:600 13px var(--sans); }.conf-score b { font-size:20px; }
+.conf-card .conf-bar { height:6px; margin:3px 0; overflow:hidden; background:var(--paper-200); border-radius:3px; }
+.conf-card .conf-bar i { display:block; height:100%; background:var(--status-green); }
+.conf-card .thresholds { margin-top:4px; }
