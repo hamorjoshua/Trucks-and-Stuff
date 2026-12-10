@@ -243,7 +243,9 @@ export function stationDetails(state,forecast,id) {
       const routes = inbound.filter(l => l.cargo === cargo);
       if (!routes.length) return '';
       const arriving = routes.reduce((sum, l) => sum + forecast.lanes[l.id].quantity, 0);
-      return cargoBox(cargo, routes.map(l => routeRow(l, forecast, false)).join('') + storedSum(forecast, id, cargo, arriving,
+      // The depot orders whatever space it has free; the first route to load sees all of it.
+      const ordered = Math.max(...routes.map(l => forecast.lanes[l.id].remaining));
+      return cargoBox(cargo, totalLine('Ordered', pallets(ordered)) + routes.map(l => routeRow(l, forecast, false)).join('') + storedSum(forecast, id, cargo, arriving,
         outbound.filter(l => l.cargo === cargo).reduce((sum, l) => sum + forecast.lanes[l.id].quantity, 0)));
     }).join('');
   }
