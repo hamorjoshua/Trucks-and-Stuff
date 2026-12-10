@@ -1993,8 +1993,6 @@ dialog[open]:not(.planning) {
   background:#fbf5e6; color:var(--ink); touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; }
 .truck-chip .field-mark { width:22px; height:16px; fill:currentColor; --mark-cut:#fbf5e6; }
 .truck-chip b { font:700 12px/1 var(--label); }
-.truck-chip.here { background:var(--navy); color:#f6efdf; --mark-cut:var(--navy); }
-.truck-chip.here .field-mark { --mark-cut:var(--navy); }
 .truck-chip[aria-disabled=true]:not(.here) { opacity:.4; cursor:not-allowed; }
 .truck-chip.lifted { opacity:.3; }
 .chip-ghost { position:fixed; left:0; top:0; z-index:40; pointer-events:none; box-shadow:0 4px 10px #0005; }
