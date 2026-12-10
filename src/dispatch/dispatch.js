@@ -685,7 +685,7 @@ function panelContent(kind, key) {
       .join('');
     return [
       names[key],
-      `<div class="town-entry">${engraving(key)}${confidence}</div>${stationNow(state,forecast,key)}<section class="station-detail"><h3>Day ${forecast.day} dispatch forecast</h3>${stationDetails(state,forecast,key)}</section>${key==='crossroads'?depotOutlook():''}${shortfalls}${bids}${lanes.map((l) => pick('lane', l.id, short[l.from] + ' → ' + short[l.to], cargoName[l.cargo]+(key==='crossroads'?' · '+forecast.lanes[l.id].quantity+' due':''))).join('')}`,
+      `<div class="town-entry">${engraving(key)}${confidence}</div>${stationNow(state,forecast,key)}${stationDetails(state,forecast,key)}${key==='crossroads'?depotOutlook():''}${shortfalls}${bids}`,
     ];
   }
   if (kind === 'truck') {

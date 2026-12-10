@@ -1938,3 +1938,15 @@ dialog[open]:not(.planning) {
   inset:max(7px, env(safe-area-inset-top)) 0 max(7px, env(safe-area-inset-bottom));
   height:fit-content; margin:auto;
 }
+
+/* Routes inside a cargo box: tap to open the route. Order on the right, the trucks' share in the bar. */
+.station-detail .route-row { display:block; width:100%; margin:0; padding:6px 0 2px; border:0; border-top:1px dashed var(--cargo-edge);
+  background:none; color:inherit; text-align:left; font:inherit; cursor:pointer; }
+.station-detail .route-row:active { background:color-mix(in srgb, var(--cargo-edge) 12%, transparent); }
+.station-detail .route-head { display:flex; justify-content:space-between; gap:8px; font:600 14px var(--label); }
+.station-detail .route-head b::after { content:' ›'; color:var(--cargo-edge); }
+.station-detail .route-row .carry { padding:3px 0 4px; }
+.station-detail .route-row > small { display:block; padding:2px 0 6px; font:600 13px var(--label); color:#3b4a4f; }
+.station-detail .sub-line { display:block; margin:-2px 0 4px; padding-left:12px; font:600 13px var(--label); color:#3b4a4f; }
+.station-detail + .station-detail { border-top:0; padding-top:4px; }
+.cargo-beams { --cargo-tint:#ecdcd3; --cargo-edge:#7d3f2c; --cargo-fill:#7d3f2c; --cargo-fill-alt:#a2604a; }
