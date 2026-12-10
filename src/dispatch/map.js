@@ -171,12 +171,12 @@ function routeRow(lane, forecast, toward) {
   const beam = lane.cargo === 'beams';
   const unit = n => beam ? n + (n === 1 ? ' beam' : ' beams') : pallets(n);
   const loads = run.trucks.filter(t => t.loaded).map(t => ({ id: t.id, pallets: t.loaded, to: townName[lane.to] }));
-  // The bar measures what this route could carry: the order, or what the supplier has ready if that is less.
+  // The bar measures what this route could carry: the order, or what the sending end has on hand if that is less.
   // Pallets that were never there to take are not counted as left behind.
   const order = run.remaining;
   const ready = run.stock;
   const available = Math.min(order, ready);
-  const heading = ready < order ? `Ready ${unit(ready)}` : `Order ${unit(order)}`;
+  const heading = ready < order ? `On hand ${unit(ready)}` : `Ordered ${unit(order)}`;
   const n = new Set(loads.map(load => load.id)).size;
   const why = run.quantity < available ? limitWord[docketLimit(lane, run)] : '';
   const note = !order ? 'Nothing ordered on this route' : !ready ? 'Nothing ready to load' : !run.assigned ? 'No trucks assigned' :

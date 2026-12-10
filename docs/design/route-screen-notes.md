@@ -52,7 +52,7 @@ If the docket is replaced by a new route screen, these need a home or a decision
 
 ## Known inconsistency
 
-The docket's load bar heads a route into Crossroads with "Ready at Cedar Farms 36 plt". The 36 is
+Fixed: the load bar used to head a route into Crossroads with "Ready at Cedar Farms 36 plt"; it now reads "Ordered 36 · On hand 42". The 36 is
 Crossroads' free space; Cedar has 42 ready. The town sheet route row says "Order 36 pallets".
 
 ## Open: what the route screen needs

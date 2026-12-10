@@ -62,5 +62,5 @@ test('routes into the depot are measured against supply, not empty depot space',
   assert.equal(docketLimit(lane, run), 'supplied');
   const html = loadBar(lane, run, 'Bayport');
   assert.doesNotMatch(html, /short-flag/);
-  assert.match(html, /Ready at Bayport/);
+  assert.match(html, new RegExp(`On hand <b>${run.stock} plt</b>`));
 });
