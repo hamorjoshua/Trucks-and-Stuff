@@ -1,6 +1,6 @@
 import { daysUntilTransfer } from '../rival.js';
 import { mark, truckMark } from './marks.js';
-import { activeLanes, allNodes, DEPOT_LIMIT, DISRUPTIONS } from '../sim.js';
+import { activeLanes, allNodes, DEPOT_LIMIT, DISRUPTIONS, STEEL_PER_BEAM } from '../sim.js';
 import { icon } from '../icons.js';
 import { laneTarget, docketLimit } from './docket.js';
 import { button, short as townName, laneLabel } from './paper.js';
@@ -113,33 +113,47 @@ function atlas(state, forecast, selected, baseline) {
 }
 
 const stockLine = (label, value) => `<div class="formline"><dt>${label}</dt><dd>${value}</dd></div>`;
+const pallets = (n, cargo) => n + (n === 1 ? ' pallet' : ' pallets') + ' of ' + cargo;
+// One bar meaning at every stop: the filled part is what your trucks carry tomorrow.
+function carryBar(carried, of, note) {
+  const width = of ? Math.min(100, 100 * carried / of) : 0;
+  return `<div class="carry"><span class="carry-bar" role="img" aria-label="${carried} of ${of} carried by your trucks"><i style="width:${width}%"></i></span><small>${note}</small></div>`;
+}
+// Pallets your trucks take from a stop. A beam run uses STEEL_PER_BEAM materials per beam.
+function carriedFrom(lanes, forecast, id, cargo) {
+  return lanes.filter(l => l.from === id).reduce((sum, l) => sum + (l.cargo === cargo ? forecast.lanes[l.id].quantity :
+    l.cargo === 'beams' && cargo === 'materials' ? STEEL_PER_BEAM * forecast.lanes[l.id].quantity : 0), 0);
+}
 
 export function stationDetails(state,forecast,id) {
   const lanes = activeLanes(state);
   const node = state.nodes[id];
+  const ready = cargo => forecast.loadingStock?.[id]?.[cargo] ?? node.stock[cargo];
   if (id === 'crossroads') {
     const outbound = lanes.filter(l=>l.from===id).reduce((v,l)=>v+forecast.lanes[l.id].quantity,0);
     const limit = forecast.disruptions.map(d=>DISRUPTIONS[d.kind].limit).find(Boolean);
-    return Object.entries(DEPOT_LIMIT).map(([cargo, max]) => {
+    return Object.keys(DEPOT_LIMIT).map(cargo => {
       const inbound = lanes.filter(l => l.to === id && l.cargo === cargo)
         .reduce((sum, l) => sum + forecast.lanes[l.id].quantity, 0);
-      const shipped = lanes.filter(l => l.from === id && l.cargo === cargo)
-        .reduce((sum, l) => sum + forecast.lanes[l.id].quantity, 0);
-      const kept = node.stock[cargo] - shipped;
-      return `<span class="bin-row"><small>${cargo} ${node.stock[cargo]}/${max}</small><i>+${inbound} in</i></span>
-        <span class="bin-meter" aria-label="After dispatch, ${kept} stored and ${inbound} arriving">
-        <i style="width:${100*kept/max}%"></i><i style="width:${100*inbound/max}%"></i></span>`;
-    }).join('')+(forecast.shop.length?`<small>Shop · ${forecast.shop.map(t=>'#'+t.id).join(', ')}</small>`:'')+`<small class="crew-count">Crew · ${outbound}${limit?'/'+limit:' loaded'}${state.loadingDock?' · Dock +2':''}</small>`;
+      const carried = carriedFrom(lanes, forecast, id, cargo);
+      const left = ready(cargo) - carried;
+      return `<dl class="terms">${stockLine('Current', pallets(node.stock[cargo], cargo))}${
+        stockLine('Expected', pallets(ready(cargo), cargo))}${
+        carryBar(carried, ready(cargo), `Trucks carry ${carried} · ${left} stay · ${inbound} arriving for the next day`)}</dl>`;
+    }).join('')+(forecast.shop.length?`<small>Shop · ${forecast.shop.map(t=>'No. '+t.id).join(', ')}</small>`:'')+
+      `<small class="crew-count">Loading crew · ${outbound}${limit?' of '+limit:''} pallets${state.loadingDock?' · Dock +2':''}</small>`;
   }
   if (!forecast.demand[id]) {
     // Current is in storage now. Expected is what the trucks find when this dispatch loads.
     const notice = forecast.disruptions.map(d => DISRUPTIONS[d.kind]).find(d => d.supplier === id);
     const cargo = id === 'cedar' ? 'food' : 'materials';
-    const pallets = n => n + (n === 1 ? ' pallet' : ' pallets') + ' of ' + cargo;
-    return `<dl class="terms">${stockLine('Current', pallets(node.stock[cargo]))}${
-      stockLine('Expected', pallets(forecast.loadingStock?.[id]?.[cargo] ?? node.stock[cargo]))}</dl>`+
+    const carried = carriedFrom(lanes, forecast, id, cargo);
+    return `<dl class="terms">${stockLine('Current', pallets(node.stock[cargo], cargo))}${
+      stockLine('Expected', pallets(ready(cargo), cargo))}${
+      carryBar(carried, ready(cargo), `Trucks carry ${carried} · ${ready(cargo) - carried} stay at ${townName[id]}`)}</dl>`+
       (notice ? '<strong>'+notice.name+'</strong>' : '');
   }
+  // A market holds no stock: compare the order with what your trucks deliver.
   return Object.entries(forecast.demand[id]).filter(([,v])=>v).map(([c,v])=>{
     const load=forecast.marketDeliveries[id][c];
     const route=lanes.filter(l=>l.to===id && l.cargo===c).sort((a,b)=>forecast.lanes[b.id].quantity-forecast.lanes[a.id].quantity)[0];
@@ -150,12 +164,11 @@ export function stationDetails(state,forecast,id) {
     const streak=rival?.misses||rival?.full||0;
     const required=rival?.misses?(remaining!=null?streak+remaining:0):(rival?.opening?3:5);
     const pips=streak&&required?' <span class="streak" aria-label="'+streak+' of '+required+' days">'+'●'.repeat(Math.min(required,streak))+'○'.repeat(Math.max(0,required-streak))+'</span>':'';
-    const total = v + (account?.booked ?? 0);
-    const share = (account?.booked ?? 0)/total;
-    return `<small>${c} ${load}/${v}</small><span class="market-meter" aria-label="${load} of ${v} ordered, ${account?.booked??0} booked with Tideway"><i style="width:${100*Math.min(load,v)/total}%"></i><i style="width:${100*share}%"></i></span>`+
-      (load<v?`<strong>−${v-load} · ${why==='trucks'?'truck space':why}</strong>`:'')+
+    const note = load < v ? `<strong>${v-load} short · ${why==='trucks'?'truck space':why}</strong>` : 'Order covered';
+    return `<dl class="terms">${stockLine('Ordered', pallets(v, c))}${stockLine('Expected', pallets(load, c)+' delivered')}${
+      carryBar(load, v, note)}</dl>`+
       (rival?.allotment || rival?.misses || rival?.bid?`<small>Tideway ${rival.allotment}${streak ? ' · '+(pips||streak+'d') : ''}${rival.bid?' · Trial':''}</small>`:'');
-  }).join('')+(node.terms === 'paused' ? '<strong>Orders paused</strong>' : '')+(forecast.beams[id]?.ordered?`<small>⚑ ${forecast.beams[id].delivered}/${forecast.beams[id].ordered} beams</small>`:'')+
-    state.contracts.filter(c=>c.nodeId===id && c.status==='active').map(c=>`<small>Due in ${c.dueDay-state.day}d</small>`).join('');
+  }).join('')+(node.terms === 'paused' ? '<strong>Orders paused</strong>' : '')+(forecast.beams[id]?.ordered?`<small>Beams · ${forecast.beams[id].delivered} of ${forecast.beams[id].ordered} delivered</small>`:'')+
+    state.contracts.filter(c=>c.nodeId===id && c.status==='active').map(c=>`<small>Booking due in ${c.dueDay-state.day} ${c.dueDay-state.day===1?'day':'days'}</small>`).join('');
 }
 export { atlas, marker, shortageAlert };

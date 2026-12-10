@@ -1899,3 +1899,12 @@ dialog.planning[open] { z-index:12; }
 
 /* The page column shrinks the map, not the atlas header, when a docket opens. */
 .map-page .atlas-title { flex:none; }
+
+/* Town sheet: the Expected bar fills with what your trucks carry tomorrow. */
+.station-detail .terms { margin:4px 0 8px; }
+.station-detail .carry { display:grid; gap:4px; padding:4px 0 8px; }
+.station-detail .carry-bar { display:block; height:10px; background:#e3d7bd; border:1px solid #8c7f62; }
+.station-detail .carry-bar i { display:block; height:100%; background:#47685b; }
+.station-detail .carry small { font:600 13px var(--label); color:#3b4a4f; }
+.station-detail .carry strong { color:var(--red); }
+.station-detail .terms + .terms { border-top:0; margin-top:-8px; }
