@@ -936,3 +936,12 @@ test('a player flatbed defends a beam order and a weight limit prevents either c
   assert.ok(!blocked.beams.northmarket.rival);
   assert.equal(advanceDay(base, { projectedWeather: 'fuel-spike' }).report.rival.capacity, 17);
 });
+
+test('the forecast reports the exact stock trucks will find at each supplier when they load', () => {
+  const state = newGame(0);
+  const forecast = forecastDay(state);
+  assert.equal(forecast.loadingStock.cedar.food, state.nodes.cedar.stock.food + forecast.produced.food);
+  // The forecast replays the seeded day, so the live day loads from the same stock.
+  const live = advanceDay(state, { breakdownRoll: () => 0.5 });
+  assert.deepEqual(live.report.loadingStock, forecast.loadingStock);
+});

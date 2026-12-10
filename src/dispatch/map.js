@@ -112,6 +112,8 @@ function atlas(state, forecast, selected, baseline) {
     </div></div>`;
 }
 
+const stockLine = (label, value) => `<div class="formline"><dt>${label}</dt><dd>${value}</dd></div>`;
+
 export function stationDetails(state,forecast,id) {
   const lanes = activeLanes(state);
   const node = state.nodes[id];
@@ -130,9 +132,12 @@ export function stationDetails(state,forecast,id) {
     }).join('')+(forecast.shop.length?`<small>Shop · ${forecast.shop.map(t=>'#'+t.id).join(', ')}</small>`:'')+`<small class="crew-count">Crew · ${outbound}${limit?'/'+limit:' loaded'}${state.loadingDock?' · Dock +2':''}</small>`;
   }
   if (!forecast.demand[id]) {
+    // Current is in storage now. Expected is what the trucks find when this dispatch loads.
     const notice = forecast.disruptions.map(d => DISRUPTIONS[d.kind]).find(d => d.supplier === id);
     const cargo = id === 'cedar' ? 'food' : 'materials';
-    return `<small>${node.stock[cargo]} ${cargo} ready</small>`+
+    const pallets = n => n + (n === 1 ? ' pallet' : ' pallets') + ' of ' + cargo;
+    return `<dl class="terms">${stockLine('Current', pallets(node.stock[cargo]))}${
+      stockLine('Expected', pallets(forecast.loadingStock?.[id]?.[cargo] ?? node.stock[cargo]))}</dl>`+
       (notice ? '<strong>'+notice.name+'</strong>' : '');
   }
   return Object.entries(forecast.demand[id]).filter(([,v])=>v).map(([c,v])=>{

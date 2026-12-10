@@ -403,6 +403,9 @@ function liveBreakdownRoll(state) {
 }
 
 function dispatch(state, order, disruptions, breakdownRoll) {
+  // Stock at each stop once production is in and before the first truck loads.
+  state.report.loadingStock = Object.fromEntries(Object.entries(state.nodes)
+    .filter(([, node]) => node.stock).map(([id, node]) => [id, { ...node.stock }]));
   const lanes = activeLanes(state);
   const laneOrder = [...lanes].sort((a, b) => Number(b.id === state.priority) - Number(a.id === state.priority));
   if (state.nodes.fairhaven) {
