@@ -118,14 +118,19 @@ const pallets = n => n + (n === 1 ? ' pallet' : ' pallets');
 const cargoBox = (cargo, inner) =>
   `<section class="cargo-box cargo-${cargo}"><h4>${cargo[0].toUpperCase() + cargo.slice(1)}</h4>${inner}</section>`;
 // One bar meaning at every stop: each filled block is one truck's load on the coming dispatch.
-function carryBar(loads, of, note) {
+function carryBar(loads, of, note, rest = 'left behind') {
   const carried = loads.reduce((sum, load) => sum + load.pallets, 0);
   const blocks = loads.map(load => {
     const width = of ? 100 * load.pallets / of : 0;
     return `<i style="width:${width}%" title="No. ${load.id} · ${load.pallets} to ${load.to}">${width >= 22 ? `No. ${load.id} · ${load.pallets}` : width >= 12 ? `No. ${load.id}` : ''}</i>`;
   }).join('');
-  const label = `${carried} of ${of} carried by your trucks: ` + loads.map(l => `No. ${l.id} ${l.pallets}`).join(', ');
-  return `<div class="carry"><span class="carry-bar" role="img" aria-label="${label}">${blocks}</span><small>${note}</small></div>`;
+  // Pallets no truck takes fill the rest of the bar, crosshatched, with their count.
+  const left = Math.max(0, of - carried);
+  const restWidth = of ? 100 * left / of : 0;
+  const restBlock = left ? `<b class="left" style="width:${restWidth}%" title="${left} ${rest}">${restWidth >= 7 ? left : ''}</b>` : '';
+  const label = `${carried} of ${of} carried by your trucks: ` + loads.map(l => `No. ${l.id} ${l.pallets}`).join(', ') +
+    (left ? `; ${left} ${rest}` : '');
+  return `<div class="carry"><span class="carry-bar" role="img" aria-label="${label}">${blocks}${restBlock}</span><small>${note}</small></div>`;
 }
 // Each truck's load of this cargo on lanes that match. A beam counts as STEEL_PER_BEAM materials pallets.
 function truckLoads(lanes, forecast, match, cargo) {
@@ -185,7 +190,7 @@ export function stationDetails(state,forecast,id) {
     const pips=streak&&required?' <span class="streak" aria-label="'+streak+' of '+required+' days">'+'●'.repeat(Math.min(required,streak))+'○'.repeat(Math.max(0,required-streak))+'</span>':'';
     const note = load < v ? `<strong>${v-load} short · ${why==='trucks'?'truck space':why}</strong>` : 'Order covered';
     return cargoBox(c, `<dl class="terms">${stockLine('Ordered', pallets(v))}</dl>${
-      carryBar(truckLoads(lanes, forecast, l => l.to === id, c), v, note)}`+
+      carryBar(truckLoads(lanes, forecast, l => l.to === id, c), v, note, 'short')}`+
       (rival?.allotment || rival?.misses || rival?.bid?`<small>Tideway ${rival.allotment}${streak ? ' · '+(pips||streak+'d') : ''}${rival.bid?' · Trial':''}</small>`:''));
   }).join('')+(node.terms === 'paused' ? '<strong>Orders paused</strong>' : '')+(forecast.beams[id]?.ordered?`<small>Beams · ${forecast.beams[id].delivered} of ${forecast.beams[id].ordered} delivered</small>`:'')+
     state.contracts.filter(c=>c.nodeId===id && c.status==='active').map(c=>`<small>Booking due in ${c.dueDay-state.day} ${c.dueDay-state.day===1?'day':'days'}</small>`).join('');
