@@ -187,13 +187,13 @@ function routeRow(lane, forecast, toward) {
     available ? carryBar(loads, available, note, 'not taken') : `<small>${note}</small>`}`, lane.id, 'route-row');
 }
 
-// Expected, worked like a sum: produced, storage and received above a rule, the total beneath.
+// Expected, worked like a sum: production, storage and received above a rule, the total beneath.
 // Only the parts that apply are listed; every part after the first carries a plus sign.
 function expectedSum(id, storage, ready) {
   const added = ready - storage;
   const producer = id !== 'crossroads';
   const parts = [
-    ['Produced', producer ? added : 0],
+    ['Production', producer ? added : 0],
     ['Storage', storage],
     ['Received', producer ? 0 : added],
   ].filter(([, n]) => n > 0);

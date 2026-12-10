@@ -31,7 +31,7 @@ Information the old town sheet showed that no longer appears on it.
   day above capacity.
 - **Suppliers** also have warehouse capacity: Cedar 72 food, Steelworks 66, Bayport 58 materials.
   A full supplier makes only enough to fill its warehouse, and the rest of the day's production is lost.
-  The Produced line shows the smaller amount without saying why; the warehouse bar shows how full it is.
+  The Production line shows the smaller amount without saying why; the warehouse bar shows how full it is.
 
 ## Only on the route docket
 
