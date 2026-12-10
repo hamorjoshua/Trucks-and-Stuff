@@ -184,7 +184,7 @@ function expectedSum(id, storage, ready) {
   if (!parts.length) parts.push(['Storage', storage]);
   return `<dl class="sum">${parts.map(([label, n], i) =>
     `<div class="formline part"><dt>${label}</dt><dd>${i ? '+&nbsp;' : ''}${pallets(n)}</dd></div>`).join('')}${
-    `<div class="formline total"><dt>Expected</dt><dd>${pallets(ready)}</dd></div>`}</dl>`;
+    `<div class="formline total"><dt>Expected On-hand</dt><dd>${pallets(ready)}</dd></div>`}</dl>`;
 }
 
 const forecastSection = (title, boxes) => boxes ? `<section class="station-detail"><h3>${title}</h3>${boxes}</section>` : '';
