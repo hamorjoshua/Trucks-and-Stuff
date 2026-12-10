@@ -1651,7 +1651,8 @@ dialog[open] { bottom: max(7px, env(safe-area-inset-bottom)); }
   #game-update:not([hidden]) {border-top-width:calc(env(safe-area-inset-top) + 28px)}
 }
 
-/* Stretch the installed window to the screen's bottom edge even when iOS reports a viewport short by the status bar. */
+/* Stretch the installed window to the screen's bottom edge even when iOS reports a viewport short by the status bar.
+   Absolute, not fixed: iOS clips fixed layers to that short viewport, which cut the tab bar off. */
 @media (display-mode: standalone) {
-  body {bottom:auto;height:max(100%, var(--screen-h, 0px))}
+  body {position:absolute;inset:0 0 auto;height:max(100%, var(--screen-h, 0px))}
 }
