@@ -6,7 +6,7 @@ import { laneTarget, docketLimit } from './docket.js';
 import { button, short as townName, laneLabel } from './paper.js';
 
 function marker(id, label, x, y, short, endpoint = '') {
-  return `<button type="button" class="place ${endpoint} ${id === 'crossroads' ? 'hub' : ''}" data-act="town" data-key="${id}" style="left:${x}%;top:${y}%" aria-label="Open ${label}${short ? ', ' + short.quantity + ' ' + short.cargo + ' short tomorrow' : ''}"><i></i><b>${mark(id)}${id === 'crossroads' ? 'Crossroads' : label}</b>${short ? `<em>−${short.quantity} ${short.cargo}</em>` : ''}</button>`;
+  return `<button type="button" class="place ${endpoint} ${id === 'crossroads' ? 'hub' : ''}" data-act="town" data-key="${id}" style="left:${x}%;top:${y}%" aria-label="Open ${label}${short ? ', ' + short.quantity + ' ' + short.cargo + ' short tomorrow' : ''}"><i></i><b>${mark(id)}${id === 'crossroads' ? 'Crossroads' : label}</b>${short ? `<em>${short.quantity} ${short.cargo}</em>` : ''}</button>`;
 }
 function shortageAlert(total, name) {
   return `<button class="map-alert" data-act="alerts" aria-label="Open shortage at ${name}">${icon('circle-alert')}<b>${total}</b></button>`;
@@ -83,8 +83,9 @@ function atlas(state, forecast, selected) {
   const nodes = allNodes.filter(n=>state.nodes[n.id]).map(n => {
     const [x,y] = points[n.id];
     const gaps = forecast.shortage.filter(g => g.nodeId === n.id);
-    // One line per short cargo, so a town short of food and materials says both.
-    const pressure = gaps.map(g => `<strong>−${g.quantity} ${g.cargo}</strong>`).join('');
+    // One line per short cargo, so a town short of food and materials says both. It is demand
+    // still outstanding, so it reads as a plain amount in red, not a minus.
+    const pressure = gaps.map(g => `<strong>${g.quantity} ${g.cargo}<span class="sr-only"> short</span></strong>`).join('');
     const cls = ['station', n.id === 'crossroads' ? 'depot' : '',chosen?.to===n.id?'destination':''].join(' ');
     return button('town',`<b>${mark(n.id)}${townName[n.id]}</b>${pressure}`,n.id,cls,
       `style="left:${x}%;top:${y}%"`);
