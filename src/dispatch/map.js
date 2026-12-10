@@ -132,16 +132,18 @@ function carryBar(loads, of, note, rest = 'left behind') {
   return `<span class="carry"><span class="carry-bar" role="img" aria-label="${label}">${blocks}${restBlock}</span><small>${note}</small></span>`;
 }
 
-// Under the inbound routes: everything received against everything ordered, one block per truck.
+// Under the inbound routes: everything received against everything ordered, as one block.
 function fulfillment(routes, forecast, ordered, unit, market) {
   if (!ordered) return '';
-  const loads = routes.flatMap(l => forecast.lanes[l.id].trucks.filter(t => t.loaded)
-    .map(t => ({ id: t.id, pallets: t.loaded, to: townName[l.from] })));
-  const received = loads.reduce((sum, load) => sum + load.pallets, 0);
+  const received = routes.reduce((sum, l) => sum + forecast.lanes[l.id].quantity, 0);
   const missing = Math.max(0, ordered - received);
+  const width = 100 * Math.min(received, ordered) / ordered;
   const shortNote = market ? `<strong>${missing} short</strong>` : `${missing} not received`;
   const note = `${received} received of ${unit(ordered)} ordered${missing ? ' · ' + shortNote : ''}`;
-  return `<div class="fulfillment"><span class="fulfillment-title">Fulfillment</span>${carryBar(loads, ordered, note, 'not received')}</div>`;
+  const bar = `<span class="carry-bar" role="img" aria-label="${received} of ${ordered} received${missing ? ', ' + missing + ' not received' : ''}">${
+    received ? `<i style="width:${width}%">${width >= 12 ? received : ''}</i>` : ''}${
+    missing ? `<b class="left" style="width:${100 - width}%">${100 - width >= 7 ? missing : ''}</b>` : ''}</span>`;
+  return `<div class="fulfillment"><span class="fulfillment-title">Fulfillment</span><span class="carry">${bar}<small>${note}</small></span></div>`;
 }
 
 // What is in storage right now, ahead of the forecast. Markets hold no stock.
