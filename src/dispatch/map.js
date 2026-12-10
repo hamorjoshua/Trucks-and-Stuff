@@ -114,16 +114,25 @@ function atlas(state, forecast, selected, baseline) {
 
 const stockLine = (label, value) => `<div class="formline"><dt>${label}</dt><dd>${value}</dd></div>`;
 const pallets = (n, cargo) => n + (n === 1 ? ' pallet' : ' pallets') + ' of ' + cargo;
-// One bar meaning at every stop: the filled part is what your trucks carry tomorrow.
-function carryBar(carried, of, note) {
-  const width = of ? Math.min(100, 100 * carried / of) : 0;
-  return `<div class="carry"><span class="carry-bar" role="img" aria-label="${carried} of ${of} carried by your trucks"><i style="width:${width}%"></i></span><small>${note}</small></div>`;
+// One bar meaning at every stop: each filled block is one truck's load on the coming dispatch.
+function carryBar(loads, of, note) {
+  const carried = loads.reduce((sum, load) => sum + load.pallets, 0);
+  const blocks = loads.map(load => {
+    const width = of ? 100 * load.pallets / of : 0;
+    return `<i style="width:${width}%" title="No. ${load.id} · ${load.pallets} to ${load.to}">${width >= 22 ? `No. ${load.id} · ${load.pallets}` : width >= 12 ? `No. ${load.id}` : ''}</i>`;
+  }).join('');
+  const label = `${carried} of ${of} carried by your trucks: ` + loads.map(l => `No. ${l.id} ${l.pallets}`).join(', ');
+  return `<div class="carry"><span class="carry-bar" role="img" aria-label="${label}">${blocks}</span><small>${note}</small></div>`;
 }
-// Pallets your trucks take from a stop. A beam run uses STEEL_PER_BEAM materials per beam.
-function carriedFrom(lanes, forecast, id, cargo) {
-  return lanes.filter(l => l.from === id).reduce((sum, l) => sum + (l.cargo === cargo ? forecast.lanes[l.id].quantity :
-    l.cargo === 'beams' && cargo === 'materials' ? STEEL_PER_BEAM * forecast.lanes[l.id].quantity : 0), 0);
+// Each truck's load of this cargo on lanes that match. A beam counts as STEEL_PER_BEAM materials pallets.
+function truckLoads(lanes, forecast, match, cargo) {
+  return lanes.filter(match).flatMap(l => {
+    const units = l.cargo === cargo ? 1 : l.cargo === 'beams' && cargo === 'materials' ? STEEL_PER_BEAM : 0;
+    return units ? forecast.lanes[l.id].trucks.filter(t => t.loaded)
+      .map(t => ({ id: t.id, pallets: t.loaded * units, to: townName[l.to] })) : [];
+  });
 }
+const total = loads => loads.reduce((sum, load) => sum + load.pallets, 0);
 
 export function stationDetails(state,forecast,id) {
   const lanes = activeLanes(state);
@@ -135,11 +144,11 @@ export function stationDetails(state,forecast,id) {
     return Object.keys(DEPOT_LIMIT).map(cargo => {
       const inbound = lanes.filter(l => l.to === id && l.cargo === cargo)
         .reduce((sum, l) => sum + forecast.lanes[l.id].quantity, 0);
-      const carried = carriedFrom(lanes, forecast, id, cargo);
-      const left = ready(cargo) - carried;
+      const loads = truckLoads(lanes, forecast, l => l.from === id, cargo);
+      const left = ready(cargo) - total(loads);
       return `<dl class="terms">${stockLine('Current', pallets(node.stock[cargo], cargo))}${
         stockLine('Expected', pallets(ready(cargo), cargo))}${
-        carryBar(carried, ready(cargo), `Trucks carry ${carried} · ${left} stay · ${inbound} arriving for the next day`)}</dl>`;
+        carryBar(loads, ready(cargo), `Trucks carry ${total(loads)} · ${left} stay${inbound ? ` · ${inbound} unload after, ready for day ${forecast.day + 1}` : ''}`)}</dl>`;
     }).join('')+(forecast.shop.length?`<small>Shop · ${forecast.shop.map(t=>'No. '+t.id).join(', ')}</small>`:'')+
       `<small class="crew-count">Loading crew · ${outbound}${limit?' of '+limit:''} pallets${state.loadingDock?' · Dock +2':''}</small>`;
   }
@@ -147,10 +156,10 @@ export function stationDetails(state,forecast,id) {
     // Current is in storage now. Expected is what the trucks find when this dispatch loads.
     const notice = forecast.disruptions.map(d => DISRUPTIONS[d.kind]).find(d => d.supplier === id);
     const cargo = id === 'cedar' ? 'food' : 'materials';
-    const carried = carriedFrom(lanes, forecast, id, cargo);
+    const loads = truckLoads(lanes, forecast, l => l.from === id, cargo);
     return `<dl class="terms">${stockLine('Current', pallets(node.stock[cargo], cargo))}${
       stockLine('Expected', pallets(ready(cargo), cargo))}${
-      carryBar(carried, ready(cargo), `Trucks carry ${carried} · ${ready(cargo) - carried} stay at ${townName[id]}`)}</dl>`+
+      carryBar(loads, ready(cargo), `Trucks carry ${total(loads)} · ${ready(cargo) - total(loads)} stay at ${townName[id]}`)}</dl>`+
       (notice ? '<strong>'+notice.name+'</strong>' : '');
   }
   // A market holds no stock: compare the order with what your trucks deliver.
@@ -165,8 +174,8 @@ export function stationDetails(state,forecast,id) {
     const required=rival?.misses?(remaining!=null?streak+remaining:0):(rival?.opening?3:5);
     const pips=streak&&required?' <span class="streak" aria-label="'+streak+' of '+required+' days">'+'●'.repeat(Math.min(required,streak))+'○'.repeat(Math.max(0,required-streak))+'</span>':'';
     const note = load < v ? `<strong>${v-load} short · ${why==='trucks'?'truck space':why}</strong>` : 'Order covered';
-    return `<dl class="terms">${stockLine('Ordered', pallets(v, c))}${stockLine('Expected', pallets(load, c)+' delivered')}${
-      carryBar(load, v, note)}</dl>`+
+    return `<dl class="terms">${stockLine('Ordered', pallets(v, c))}${stockLine('Expected', pallets(load, c))}${
+      carryBar(truckLoads(lanes, forecast, l => l.to === id, c), v, note)}</dl>`+
       (rival?.allotment || rival?.misses || rival?.bid?`<small>Tideway ${rival.allotment}${streak ? ' · '+(pips||streak+'d') : ''}${rival.bid?' · Trial':''}</small>`:'');
   }).join('')+(node.terms === 'paused' ? '<strong>Orders paused</strong>' : '')+(forecast.beams[id]?.ordered?`<small>Beams · ${forecast.beams[id].delivered} of ${forecast.beams[id].ordered} delivered</small>`:'')+
     state.contracts.filter(c=>c.nodeId===id && c.status==='active').map(c=>`<small>Booking due in ${c.dueDay-state.day} ${c.dueDay-state.day===1?'day':'days'}</small>`).join('');

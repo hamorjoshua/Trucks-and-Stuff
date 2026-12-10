@@ -1903,8 +1903,10 @@ dialog.planning[open] { z-index:12; }
 /* Town sheet: the Expected bar fills with what your trucks carry tomorrow. */
 .station-detail .terms { margin:4px 0 8px; }
 .station-detail .carry { display:grid; gap:4px; padding:4px 0 8px; }
-.station-detail .carry-bar { display:block; height:10px; background:#e3d7bd; border:1px solid #8c7f62; }
-.station-detail .carry-bar i { display:block; height:100%; background:#47685b; }
+.station-detail .carry-bar { display:flex; height:16px; background:#e3d7bd; border:1px solid #8c7f62; overflow:hidden; }
+.station-detail .carry-bar i { flex:none; height:100%; background:#47685b; box-shadow:inset -2px 0 #f6edda;
+  font:700 10px/16px var(--label); font-style:normal; color:#f6edda; text-align:center; overflow:hidden; }
+.station-detail .carry-bar i:nth-child(even) { background:#5d7d70; }
 .station-detail .carry small { font:600 13px var(--label); color:#3b4a4f; }
 .station-detail .carry strong { color:var(--red); }
 .station-detail .terms + .terms { border-top:0; margin-top:-8px; }
