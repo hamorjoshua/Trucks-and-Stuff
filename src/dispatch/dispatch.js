@@ -53,7 +53,7 @@ import {
   laneResult,
 } from './reports.js';
 import fleetPoster from '../art/print/fleet-poster.webp';
-import { atlas, stationDetails, stationNow, routeLoadBox, marker, shortageAlert } from './map.js';
+import { atlas, stationDetails, stationNow, routeLoadBox, routeLoadCargo, marker, shortageAlert } from './map.js';
 import { mail, correspondence, line } from './mail.js';
 import {
   number,
@@ -745,7 +745,7 @@ function panelContent(kind, key) {
       <div class="route-kicker"><span>${from} <i>→</i> ${short[l.to]}</span>${button('dispatch-order', state.priority === l.id ? 'First dispatch' : 'Priority', l.id, 'priority-link')}</div>
       <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
       ${fuelSum(l, run)}
-      ${routeLoadBox(l, forecast, forecastPinned)}
+      ${forecastPinned ? '' : routeLoadBox(l, forecast)}
       ${draft ? '' : truckChips(l)}</div>`];
   }
   if (kind === 'town') {
@@ -961,7 +961,9 @@ function refreshPanel(reset = false) {
   const focused = document.activeElement?.closest('[data-act]');
   let [heading, body] = panelContent(kind, key);
   if(kind==='rules') body=pick('clock-settings','','Clock and board','Settings')+'<details><summary>Office memos</summary>'+memos.filter(([id])=>state.readMemos?.includes(id)).map(([,name,copy])=>'<h3>'+name+'</h3><p>'+copy+'</p>').join('')+'</details>'+body;
-  dialog.innerHTML = `<div class="modal-head">${draft && kind !== 'planner' ? button('plan-back','← Table','','quiet') : ''}<h2 id="panel-title">${heading}</h2>${closeButton()}</div><div class="panel-status" role="status" aria-live="polite"></div><div class="panel-body">${body}</div>${kind === 'planner' ? planFooter() : ''}`;
+  // A pinned route forecast sits outside the scrolling body, so it cannot scroll away.
+  const pinned = kind === 'route' && forecastPinned && laneById(key) ? `<div class="panel-pin station-detail route-drop">${routeLoadCargo(laneById(key), forecast, true)}</div>` : '';
+  dialog.innerHTML = `<div class="modal-head">${draft && kind !== 'planner' ? button('plan-back','← Table','','quiet') : ''}<h2 id="panel-title">${heading}</h2>${closeButton()}</div><div class="panel-status" role="status" aria-live="polite"></div>${pinned}<div class="panel-body">${body}</div>${kind === 'planner' ? planFooter() : ''}`;
   for (const el of dialog.querySelectorAll('details'))
     if (opened.includes(el.querySelector('summary').textContent)) el.open = true;
   if (focused)
@@ -969,14 +971,6 @@ function refreshPanel(reset = false) {
       .find((el) => el.dataset.act === focused.dataset.act && el.dataset.key === focused.dataset.key)
       ?.focus({ preventScroll: true });
   dialog.querySelector('.panel-body').scrollTop = scroll;
-  fitPinnedForecast();
-}
-// Sticks the pinned forecast high enough that only its cargo box stays in view.
-function fitPinnedForecast() {
-  const drop = dialog.querySelector('.route-drop.pinned'), box = drop?.querySelector('.cargo-box');
-  if (!box) return;
-  const pad = parseFloat(getComputedStyle(dialog.querySelector('.panel-body')).paddingTop) || 0;
-  drop.style.setProperty('--pin-top', -(box.getBoundingClientRect().top - drop.getBoundingClientRect().top) - pad + 'px');
 }
 function close() {
   if (dialog.open) dialog.close();
@@ -1029,9 +1023,6 @@ function take(a, k) {
   if (a === 'pin-forecast') {
     forecastPinned = !forecastPinned;
     refreshPanel();
-    // Pinning brings the forecast to the top straight away.
-    const body = dialog.querySelector('.panel-body'), drop = dialog.querySelector('.route-drop .cargo-box');
-    if (forecastPinned && body && drop) body.scrollTop += drop.getBoundingClientRect().top - body.getBoundingClientRect().top;
     return;
   }
   const pending = details;

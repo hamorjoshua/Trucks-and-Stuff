@@ -197,13 +197,17 @@ function routeRow(lane, forecast, toward) {
 }
 
 // The route popup's load, in the same cargo box and bar as the town sheet.
-// The pin in the cargo header holds the forecast at the top of the popup while the trucks scroll.
-export function routeLoadBox(lane, forecast, pinned = false) {
+// The pin in the cargo header lifts the box out of the scrolling page into a strip
+// under the popup's title, so it stays in view while the trucks scroll.
+export function routeLoadCargo(lane, forecast, pinned = false) {
   // One figure, whichever limits the route: the order, or what is on hand if that is less.
   const { unit, order, ready, bar } = routeLoad(lane, forecast);
   const [label, n] = ready < order ? ['On-hand', ready] : ['Ordered', order];
   const pin = button('pin-forecast', icon('pin'), lane.id, 'pin-forecast', `aria-label="${pinned ? 'Unpin' : 'Pin'} the route forecast" aria-pressed="${pinned}"`);
-  return `<section class="station-detail route-drop${pinned ? ' pinned' : ''}"><h3>Day ${forecast.day} route forecast</h3>${cargoBox(lane.cargo, `${totalLine(label, unit(n))}${bar}`, pin)}</section>`;
+  return cargoBox(lane.cargo, `${totalLine(label, unit(n))}${bar}`, pin);
+}
+export function routeLoadBox(lane, forecast) {
+  return `<section class="station-detail route-drop"><h3>Day ${forecast.day} route forecast</h3>${routeLoadCargo(lane, forecast)}</section>`;
 }
 
 // Expected, worked like a sum: production, storage and received above a rule, the total beneath.
