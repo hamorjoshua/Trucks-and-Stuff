@@ -1950,3 +1950,11 @@ dialog[open]:not(.planning) {
 .station-detail .sub-line { display:block; margin:-2px 0 4px; padding-left:12px; font:600 13px var(--label); color:#3b4a4f; }
 .station-detail + .station-detail { border-top:0; padding-top:4px; }
 .cargo-beams { --cargo-tint:#ecdcd3; --cargo-edge:#7d3f2c; --cargo-fill:#7d3f2c; --cargo-fill-alt:#a2604a; }
+
+/* Expected as a sum: small parts above, a rule, then the total. */
+.station-detail .sum { margin:4px 0 6px; }
+.station-detail .sum .formline { min-height:0; border:0; }
+.station-detail .sum .part { padding:1px 0; }
+.station-detail .sum .part dt { font:600 13px var(--label); color:#3b4a4f; }
+.station-detail .sum .part dd { font:700 13px var(--type); }
+.station-detail .sum .total { margin-top:3px; padding-top:4px; border-top:1px solid var(--cargo-edge, var(--rule)); }

@@ -176,6 +176,22 @@ function routeRow(lane, forecast, toward) {
     order ? carryBar(loads, order, note, 'not taken') : `<small>${note}</small>`}`, lane.id, 'route-row');
 }
 
+// Expected, worked like a sum: produced, storage and received above a rule, the total beneath.
+// Only the parts that apply are listed; every part after the first carries a plus sign.
+function expectedSum(id, storage, ready) {
+  const added = ready - storage;
+  const producer = id !== 'crossroads';
+  const parts = [
+    ['Produced', producer ? added : 0],
+    ['Storage', storage],
+    ['Received', producer ? 0 : added],
+  ].filter(([, n]) => n > 0);
+  if (!parts.length) parts.push(['Storage', storage]);
+  return `<dl class="sum">${parts.map(([label, n], i) =>
+    `<div class="formline part"><dt>${label}</dt><dd>${i ? '+&nbsp;' : ''}${pallets(n)}</dd></div>`).join('')}${
+    `<div class="formline total"><dt>Expected</dt><dd>${pallets(ready)}</dd></div>`}</dl>`;
+}
+
 const forecastSection = (title, boxes) => boxes ? `<section class="station-detail"><h3>${title}</h3>${boxes}</section>` : '';
 
 export function stationDetails(state,forecast,id) {
@@ -192,10 +208,8 @@ export function stationDetails(state,forecast,id) {
   const dispatchBoxes = shipped.map(cargo => {
     const routes = outbound.filter(l => l.cargo === cargo || (l.cargo === 'beams' && cargo === 'materials'));
     const loads = truckLoads(lanes, forecast, l => l.from === id, cargo);
-    const produced = ready(cargo) - node.stock[cargo];
     const stay = ready(cargo) - total(loads);
-    return cargoBox(cargo, `<dl class="terms">${stockLine('Expected', pallets(ready(cargo)))}</dl>${
-      produced > 0 ? `<small class="sub-line">+${produced} produced</small>` : ''}${
+    return cargoBox(cargo, `${expectedSum(id, node.stock[cargo], ready(cargo))}${
       carryBar(loads, ready(cargo), `${trucksCarry(loads)} · ${stay} stay${id === 'crossroads' ? '' : ' at ' + townName[id]}`)}${
       routes.map(l => routeRow(l, forecast, true)).join('')}`);
   }).join('');
