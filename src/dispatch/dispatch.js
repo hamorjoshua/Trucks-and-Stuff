@@ -1074,7 +1074,7 @@ document.addEventListener('click', e => {
   if (!label) return;
   closeCargoPeek();
   const l = laneById(label.dataset.lane), run = forecast.lanes[l.id];
-  const [word, n] = run.stock < run.remaining ? ['On-hand', run.stock] : ['Ordered', run.remaining];
+  const [word, n] = ['Ordered/On-hand', Math.min(run.stock, run.remaining)];
   const pop = document.createElement('div');
   pop.className = 'cargo-pop cargo-' + l.cargo;
   pop.dataset.lane = l.id;

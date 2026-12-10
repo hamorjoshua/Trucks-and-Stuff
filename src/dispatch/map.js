@@ -166,7 +166,8 @@ function routeLoad(lane, forecast) {
     (run.quantity < available ? ` · <strong>${available - run.quantity} not taken${why ? ' · ' + why : ''}</strong>` : '');
   return {
     unit, order, ready,
-    heading: ready < order ? `On-hand ${unit(ready)}` : `Ordered ${unit(order)}`,
+    // The figure is whichever is less, the order or what is on hand; the label names both.
+    heading: `Ordered/On-hand ${unit(Math.min(order, ready))}`,
     bar: available ? carryBar(loads, available, note, 'not taken') : `<small>${note}</small>`,
   };
 }
@@ -183,8 +184,9 @@ function routeRow(lane, forecast, toward) {
 // under the popup's title, so it stays in view while the trucks scroll.
 export function routeLoadCargo(lane, forecast, pinned = false) {
   // One figure, whichever limits the route: the order, or what is on hand if that is less.
+  // The label names both, so it reads the same either way.
   const { unit, order, ready, bar } = routeLoad(lane, forecast);
-  const [label, n] = ready < order ? ['On-hand', ready] : ['Ordered', order];
+  const [label, n] = ['Ordered/On-hand', Math.min(order, ready)];
   const pin = button('pin-forecast', icon('pin'), lane.id, 'pin-forecast', `aria-label="${pinned ? 'Unpin' : 'Pin'} the route forecast" aria-pressed="${pinned}"`);
   return cargoBox(lane.cargo, `${totalLine(label, unit(n))}${bar}`, pin);
 }
