@@ -110,19 +110,35 @@ function loadingForecast(lane, run) {
     <dl>${line('Stock at loading', number(run.stock) + unit)}${line(demand + ' at loading', number(run.remaining) + unit)}
     ${line('Fuel for this lane', money(run.fuel))}</dl></section>`;
 }
-// Every truck as a small chip with its number and body silhouette, to drag onto the route forecast.
+// Every truck as a small chip: body silhouette, number, and what it would carry on this route.
+// Free trucks come first without a heading; the rest are grouped under the route they are on now.
 function truckChips(lane) {
-  const chips = state.fleet.map(t => {
+  const unit = lane.cargo === 'beams' ? 'bm' : 'plt';
+  const chip = t => {
     const home = truckLane(state, t.id);
     const here = home === lane.id;
-    const carries = truckPayload(t.type, lane, forecast.weather, state.loadingDock) > 0;
-    const blocked = t.shopDays ? 'in the workshop' : !carries ? 'cannot carry ' + cargoName[lane.cargo].toLowerCase() : '';
-    const where = here ? 'on this route' : home === 'idle' ? 'in reserve' : 'on ' + roadName(laneById(home));
+    const payload = truckPayload(t.type, lane, forecast.weather, state.loadingDock);
+    const blocked = t.shopDays ? 'in the workshop' : !payload ? 'cannot carry ' + cargoName[lane.cargo].toLowerCase() : '';
+    const where = here ? 'on this route' : home === 'idle' ? 'free' : 'on ' + roadName(laneById(home));
     return `<button type="button" class="truck-chip${here ? ' here' : ''}" data-truck="${t.id}" ${blocked || here ? 'aria-disabled="true"' : ''}
-      aria-label="No. ${no(t.id)}, ${TRUCK_TYPES[t.type].label}, ${blocked || where}. Drag onto the route forecast to assign it here.">
-      ${mark(t.type)}<b>${no(t.id)}</b></button>`;
+      aria-label="No. ${no(t.id)}, ${TRUCK_TYPES[t.type].label}, ${payload} ${unit} here, ${blocked || where}. Drag onto the route forecast to assign it here.">
+      ${mark(t.type)}<b>${no(t.id)}</b><small>${payload} ${unit}.</small></button>`;
+  };
+  const groups = new Map();
+  for (const t of state.fleet) {
+    const home = truckLane(state, t.id);
+    if (!groups.has(home)) groups.set(home, []);
+    groups.get(home).push(t);
+  }
+  const order = ['idle', lane.id, ...activeLanes(state).map(l => l.id).filter(id => id !== lane.id)];
+  const sections = order.filter(id => groups.has(id)).map(id => {
+    const tray = `<div class="chip-tray">${groups.get(id).map(chip).join('')}</div>`;
+    if (id === 'idle') return tray;
+    const route = laneById(id);
+    const label = (id === lane.id ? 'This route · ' : '') + roadName(route) + ' · ' + route.cargo;
+    return `<div class="chip-group"><h4>${label}</h4>${tray}</div>`;
   }).join('');
-  return `<section class="truck-chips"><h3>Trucks</h3><div class="chip-tray">${chips}</div></section>`;
+  return `<section class="truck-chips"><h3>Trucks</h3>${sections}</section>`;
 }
 // Put a dragged truck on the open route, keeping the route popup open.
 function assignToRoute(id) {
@@ -1411,7 +1427,16 @@ document.addEventListener('pointermove', e => {
     (drag.chip.closest('dialog') ?? document.body).append(drag.badge);
     drag.chip.classList.add('lifted');
   }
-  drag.badge.style.transform = `translate(${e.clientX - 22}px,${e.clientY - 22}px)`;
+  drag.badge.style.transform = `translate(${e.clientX - 25}px,${e.clientY - 28}px)`;
+  drag.at = [e.clientX, e.clientY];
+  // Near the top or bottom of the popup, keep scrolling so the forecast can be reached.
+  drag.scroll ??= setInterval(() => {
+    const body = drag.chip.closest('dialog')?.querySelector('.panel-body');
+    if (!body || !drag.at) return;
+    const box = body.getBoundingClientRect(), y = drag.at[1];
+    if (y < box.top + 48) body.scrollTop -= 10;
+    else if (y > box.bottom - 48) body.scrollTop += 10;
+  }, 16);
   const target = chipTarget(e);
   if (target !== drag.target) {
     drag.target?.classList.remove('drop-ready');
@@ -1423,6 +1448,7 @@ function endChipDrag(e) {
   const drag = chipDrag;
   if (!drag || drag.pointer !== e.pointerId) return;
   chipDrag = null;
+  clearInterval(drag.scroll);
   drag.badge?.remove();
   drag.chip.classList.remove('lifted');
   drag.target?.classList.remove('drop-ready');

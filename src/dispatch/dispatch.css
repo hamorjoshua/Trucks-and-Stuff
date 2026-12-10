@@ -1989,7 +1989,7 @@ dialog[open]:not(.planning) {
 /* Truck chips under the route forecast: drag one onto the forecast to assign it. */
 .truck-chips h3 { margin:4px 0 6px; font:700 15px var(--label); }
 .chip-tray { display:flex; flex-wrap:wrap; gap:6px; }
-.truck-chip { display:grid; place-items:center; gap:1px; width:44px; height:44px; padding:2px; border:1px solid var(--ink);
+.truck-chip { display:grid; place-items:center; gap:1px; width:50px; height:56px; padding:3px 2px; border:1px solid var(--ink);
   background:#fbf5e6; color:var(--ink); touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; }
 .truck-chip .field-mark { width:22px; height:16px; fill:currentColor; --mark-cut:#fbf5e6; }
 .truck-chip b { font:700 12px/1 var(--label); }
@@ -1999,3 +1999,7 @@ dialog[open]:not(.planning) {
 .truck-chip.lifted { opacity:.3; }
 .chip-ghost { position:fixed; left:0; top:0; z-index:40; pointer-events:none; box-shadow:0 4px 10px #0005; }
 .route-drop.drop-ready { outline:3px solid #ad702c; outline-offset:-3px; }
+.truck-chip small { font:600 11px/1 var(--label); }
+.truck-chips { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px 14px; }
+.truck-chips h3 { flex:0 0 100%; }
+.truck-chips .chip-group h4 { margin:0 0 4px; font:700 12px var(--label); letter-spacing:.04em; text-transform:uppercase; color:#3b4a4f; }
