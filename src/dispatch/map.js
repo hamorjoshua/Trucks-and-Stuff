@@ -141,10 +141,10 @@ function truckLoads(lanes, forecast, match, cargo) {
   });
 }
 const total = loads => loads.reduce((sum, load) => sum + load.pallets, 0);
-// "2 trucks carry 24", or "1 truck carries 13".
+// "24 carried by 2 trucks", or "13 carried by 1 truck".
 const trucksCarry = loads => {
   const n = new Set(loads.map(load => load.id)).size;
-  return `${n} ${n === 1 ? 'truck carries' : 'trucks carry'} ${total(loads)}`;
+  return `${total(loads)} carried by ${n} ${n === 1 ? 'truck' : 'trucks'}`;
 };
 
 // What is in storage right now, ahead of the forecast. Markets hold no stock.
