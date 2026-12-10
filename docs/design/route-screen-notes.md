@@ -11,12 +11,12 @@ Information the old town sheet showed that no longer appears on it.
 | What | Where it was | Notes |
 | --- | --- | --- |
 | Depot warehouse capacity (food 67, materials 88) | Crossroads, "food 39/67" | Restored: a warehouse bar under each Current stock row. |
-| Depot bin meter | Crossroads: kept after dispatch, inbound hatched, empty space | Replaced by the Fulfillment bar and the Expected On-hand sum. How full the depot is, as a share of its size, is no longer drawn. |
+| Depot bin meter | Crossroads: kept after dispatch, inbound hatched, empty space | Covered: Crossroads' warehouse bars show how full it is (e.g. \"Warehouse capacity 67 · 36 free\"). |
 | Tideway's share of a market | Market meter's second segment | The Tideway text line (allotment, streak pips, Trial) remains; the picture of their share is gone. |
 | Why a market is short, at market level | "−2 · truck space" under the market meter | Only on the route row now. The Fulfillment bar says "2 short" without a reason. |
 | "Order covered" | Market note | A full Fulfillment bar now says it. |
 | Pallets left at a supplier after dispatch | "18 stay at Cedar" | Route rows show what each route leaves; the total left in storage is not stated. |
-| When depot arrivals can be used | "Unloads after loading · ready for day 3" | The receiving sum implies it (Storage + Received = Expected On-hand); the day is not stated. |
+| When depot arrivals can be used | "Unloads after loading · ready for day 3" | Dropped: the one-day forecast is enough. |
 | Cargo names on routes | Bottom route list, "Fresh food" | Route rows sit inside the cargo box instead. |
 | Crossroads "· N due" per route | Bottom route list | Route rows show it as "N taken by …". |
 | Beams line | "⚑ delivered/ordered beams" | A Beams box appears only when beams are ordered. |
