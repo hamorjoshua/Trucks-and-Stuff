@@ -1960,8 +1960,7 @@ dialog[open]:not(.planning) {
 .station-detail .sum .total { margin-top:3px; padding-top:4px; border-top:1px solid var(--cargo-edge, var(--rule)); }
 .station-detail .sum .total:first-child { margin-top:0; padding-top:0; border-top:0; }
 
-/* End-of-day storage, in a neutral box at the foot of the receiving forecast. */
-.station-detail .stored-box { display:flex; justify-content:space-between; align-items:baseline; gap:8px;
-  margin:6px 0 6px; padding:6px 10px; background:var(--navy); color:#f6efdf;
-  font:600 15px var(--label); }
-.station-detail .stored-box b { font:700 15px var(--type); }
+/* End-of-day storage: a sum at the foot of the receiving forecast, its total in a navy band. */
+.station-detail .stored-sum { margin-bottom:-4px; margin-top:6px; padding-top:6px; border-top:1px dashed var(--cargo-edge); }
+.station-detail .sum .stored-box { margin:4px -10px 0; padding:6px 10px; border:0; background:var(--navy); color:#f6efdf; }
+.station-detail .sum .stored-box dt, .station-detail .sum .stored-box dd { color:#f6efdf; }

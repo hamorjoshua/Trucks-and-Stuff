@@ -180,11 +180,17 @@ function expectedSum(id, storage, ready) {
 // The headline figure of a box, in the same type as Expected On-hand.
 const totalLine = (label, value) => `<dl class="sum"><div class="formline total"><dt>${label}</dt><dd>${value}</dd></div></dl>`;
 
-// What stays in the depot once the day closes, set apart in its own box.
-const storedBox = (forecast, id, cargo) => {
+// What the depot keeps overnight, worked like a sum: what loading leaves, plus arrivals, less spoilage.
+function storedSum(forecast, id, cargo, received, shipped) {
   const stored = forecast.closingStock?.[id]?.[cargo];
-  return stored == null ? '' : `<div class="stored-box"><span>Stored:</span><b>${pallets(stored)}</b></div>`;
-};
+  if (stored == null) return '';
+  const left = (forecast.loadingStock?.[id]?.[cargo] ?? 0) - shipped;
+  const spoiled = left + received - stored;
+  const parts = [['Left after loading', left], ['Received', received], ['Spoiled', -spoiled]].filter(([, n], i) => n || i === 0);
+  return `<dl class="sum stored-sum">${parts.map(([label, n], i) =>
+    `<div class="formline part"><dt>${label}</dt><dd>${i ? (n < 0 ? '−&nbsp;' : '+&nbsp;') : ''}${pallets(Math.abs(n))}</dd></div>`).join('')}${
+    `<div class="formline total stored-box"><dt>Stored</dt><dd>${pallets(stored)}</dd></div>`}</dl>`;
+}
 
 const forecastSection = (title, boxes) => boxes ? `<section class="station-detail"><h3>${title}</h3>${boxes}</section>` : '';
 
@@ -237,9 +243,8 @@ export function stationDetails(state,forecast,id) {
       const routes = inbound.filter(l => l.cargo === cargo);
       if (!routes.length) return '';
       const arriving = routes.reduce((sum, l) => sum + forecast.lanes[l.id].quantity, 0);
-      return cargoBox(cargo, totalLine('Arriving', pallets(arriving)) +
-        `<small class="sub-line">Unloads after loading · ready for day ${day + 1}</small>` +
-        routes.map(l => routeRow(l, forecast, false)).join('') + storedBox(forecast, id, cargo));
+      return cargoBox(cargo, routes.map(l => routeRow(l, forecast, false)).join('') + storedSum(forecast, id, cargo, arriving,
+        outbound.filter(l => l.cargo === cargo).reduce((sum, l) => sum + forecast.lanes[l.id].quantity, 0)));
     }).join('');
   }
   const receivingExtra = (node.terms === 'paused' ? '<strong>Orders paused</strong>' : '') +
