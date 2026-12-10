@@ -11,7 +11,7 @@ The attached plan images show what to draw. Each has a white background with bla
 - **Each black dot** is a place.
 - **Each black line** is a road.
 
-The plans fix **which places connect to which**, and **roughly where each place is**. They are a diagram, not a drawing of the roads: the smooth curves are only diagram lines. Real roads follow the land, and so should yours (see the rules below).
+The plans fix **which places connect to which**, **where each place is**, and **the shape of each road**: its main bends. Follow those shapes. The roads into Crossroads Depot are fairly direct, with gentle curves. The outer roads (County Roads 2, 18, 40 and 11, and State Route 21) have strong bends, and every one of those bends must be caused by the land (see rule 1).
 
 ## Eight versions of one picture
 
@@ -34,11 +34,13 @@ Each expansion adds one place and one road. Any mix of the three can be present,
 | Westbank + Slate Quarry | `route-map-westbank-quarry.png` | Base, plus both |
 | All three | `route-map-all.png` | Base, plus all three |
 
-The game shows whichever version matches the player's game, and switches to the next one the moment an expansion arrives. The switch should feel like the new place simply appeared on the same map, so:
+The game shows whichever version matches the player's game, and switches to the next one the moment an expansion arrives.
 
-- **Paint the base first, then add expansions onto copies of it.** Every version must keep the same composition, colours, lighting, hills, water and existing towns.
-- **Add only what the expansion brings:** the new place, its road, and whatever the land right around them naturally needs (a cleared field, a bridge, a hill cut back for the quarry). Nothing else moves or changes.
-- **An expansion looks the same in every version it appears in.** For example, Fairhaven in "Fairhaven + Westbank" is identical to Fairhaven in "Fairhaven" and in "All three".
+**An expansion is not an illustration dropped onto the map.** Don't paint a town or a road once and paste it onto copies of the base. Paint the whole map again for each version, as the same region with the change made, so the new place belongs to the land as if it had always been there:
+
+- **The land around it changes as it really would.** The fields re-lay around a new town, farm lanes and driveways join it up, woods are cleared along the new road, a hillside is cut back for the quarry, and the new road meets the old network the way real roads do.
+- **Everything else stays the same place.** Every version has the same composition, colours, light, hills, water and existing towns, so switching versions feels like the region grew, not like a different map.
+- **An expansion is the same place in every version it appears in.** Fairhaven in "Fairhaven + Westbank" is recognisably the same town as Fairhaven in "Fairhaven" and in "All three".
 
 ## Canvas
 
@@ -60,7 +62,15 @@ A hand-drawn bird's-eye view of a regional landscape, like an old survey print o
 
 ## Rules the picture must follow
 
-1. **Roads follow the land, not the diagram.** Draw each road the way a road built in the 1920s and 30s would actually run. It follows valleys and rivers, bends around hills, and climbs slopes at an angle. **Every road curves and wanders.** Its bends come in different tightnesses, at irregular spacing: a long easy sweep, then a tight kink around a barn or a knoll, then a gentle S over a rise. A straight stretch is short, at most about a fifth of the road, and only across flat farmland. No road is a ruler line, and no road is one smooth arc from end to end. Keep each road leaving its towns in roughly the direction the plan shows, and keep the route recognisable. It may wander up to about 5% of the canvas width from the plan line. **Avoid perfect arcs, ellipses, and pairs of roads that mirror each other.** Paint each road in the surface its class calls for (see *The roads and their character*). The game will trace its route line along your road.
+1. **Every bend has a reason in the land.** Follow each road's shape from the plan, and paint the terrain that makes it bend. A road swings around a hill, keeps to a valley floor beside a river, steps down a steep slope in switchbacks, skirts a ravine, or follows a lake shore. A viewer should be able to see why each bend is there. Add the small detail a real 1920s–30s road has (a slight kink at a property line, an easing over a rise), but keep its main bends where the plan puts them, within about 3% of the canvas width. No road is a ruler line or one perfect arc, and no two roads mirror each other. Paint each road in the surface its class calls for (see *The roads and their character*). The game will trace its route line along your road.
+
+   What shapes the outer roads:
+
+   - **County Road 18, the Old Valley Road**, keeps to the floor of the river valley down the west side. Its big swings follow the river's meanders, with the river running beside the road, never on it, and crossing under it at the covered bridge.
+   - **County Road 40, the Ridge Road**, runs along the eastern ridge. It winds in and out around the ridge's spurs and the heads of ravines (the timber trestle crosses one).
+   - **State Route 21, the Grade**, drops from the Steelworks' high ground to Northmarket. Its S-bends are switchbacks down a steep slope, cut into the hillside with retaining walls.
+   - **County Road 2, the Orchard Lane**, climbs over a rise and bends around an orchard hill crowned by the great oak.
+   - **County Road 11, the Quarry Road**, climbs from the lake basin into rocky ground, hooking around a knoll of bare rock before the quarry.
 2. **The county has ordinary minor roads too, but no extra main ones.** Draw the lanes a real county has: farm lanes, driveways up to farmsteads and a few dirt side roads. Keep them clearly thinner and paler than any route, so nobody mistakes one for a route. Don't add highways, extra connecting main roads or railways.
 3. **Where two roads cross, draw an ordinary country intersection**, as real roads have: a plain crossroads, perhaps with a stop sign or a filling station on one corner. County Road 18 crosses US 24 and State Route 3 this way. Trucks on each road simply go straight through, so don't make the crossing look like a town.
 4. **Water never covers a road.** Where a road meets water, draw a bridge.
@@ -129,7 +139,7 @@ Landmarks sit **beside** the road, never on it, at the same scale as everything 
 
 ## Landscape filling the rest
 
-Rolling hills, woods, farmland and a river or two are all welcome between the roads. Follow the rules above: bridges wherever water meets a road, and no extra main roads. A river that comes down from the northern hills and reaches the sea near Bayport would tie the west side together nicely, as long as it doesn't run along a road. Rivers, coast and hills belong to the base picture; expansions never move them.
+Rolling hills, woods, farmland and a river or two are all welcome between the roads. Follow the rules above: bridges wherever water meets a road, and no extra main roads. A river comes down from the northern hills through the western valley and reaches the sea near Bayport, with County Road 18 following its valley floor. Rivers, coast and hills belong to the base picture; expansions never move them.
 
 ## Deliverable
 
