@@ -150,15 +150,20 @@ function routeRow(lane, forecast, toward) {
   const beam = lane.cargo === 'beams';
   const unit = n => beam ? n + (n === 1 ? ' beam' : ' beams') : pallets(n);
   const loads = run.trucks.filter(t => t.loaded).map(t => ({ id: t.id, pallets: t.loaded, to: townName[lane.to] }));
+  // The bar measures what this route could carry: the order, or what the supplier has ready if that is less.
+  // Pallets that were never there to take are not counted as left behind.
   const order = run.remaining;
+  const ready = run.stock;
+  const available = Math.min(order, ready);
+  const heading = ready < order ? `Ready ${unit(ready)}` : `Order ${unit(order)}`;
   const n = new Set(loads.map(load => load.id)).size;
-  const why = run.quantity < order ? limitWord[docketLimit(lane, run)] : '';
-  const note = !order ? 'Nothing ordered on this route' : !run.assigned ? 'No trucks assigned' :
+  const why = run.quantity < available ? limitWord[docketLimit(lane, run)] : '';
+  const note = !order ? 'Nothing ordered on this route' : !ready ? 'Nothing ready to load' : !run.assigned ? 'No trucks assigned' :
     `${run.quantity} taken by ${n} ${n === 1 ? 'truck' : 'trucks'}` +
-    (run.quantity < order ? ` · <strong>${order - run.quantity} not taken${why ? ' · ' + why : ''}</strong>` : '');
+    (run.quantity < available ? ` · <strong>${available - run.quantity} not taken${why ? ' · ' + why : ''}</strong>` : '');
   const place = toward ? '→ ' + townName[lane.to] : townName[lane.from] + ' →';
-  return button('lane', `<span class="route-head"><b>${place}${beam ? ' · beams' : ''}</b><span>Order ${unit(order)}</span></span>${
-    order ? carryBar(loads, order, note, 'not taken') : `<small>${note}</small>`}`, lane.id, 'route-row');
+  return button('lane', `<span class="route-head"><b>${place}${beam ? ' · beams' : ''}</b><span>${heading}</span></span>${
+    available ? carryBar(loads, available, note, 'not taken') : `<small>${note}</small>`}`, lane.id, 'route-row');
 }
 
 // Expected, worked like a sum: produced, storage and received above a rule, the total beneath.
