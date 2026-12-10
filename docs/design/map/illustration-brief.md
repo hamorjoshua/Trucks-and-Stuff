@@ -11,7 +11,7 @@ The attached plan images show what to draw. Each has a white background with bla
 - **Each black dot** is a place.
 - **Each black line** is a road.
 
-The plans fix **which places connect to which**, **where each place is**, and **the shape of each road**: its main bends. Follow those shapes. The roads into Crossroads Depot are fairly direct, with gentle curves. The outer roads (County Roads 2, 18, 40 and 11, and State Route 21) have strong bends, and every one of those bends must be caused by the land (see rule 1).
+The plans fix **which places connect to which**, **where each place is**, and **the shape of each road**: its main bends. Follow those shapes. Every road bends. The roads into Crossroads Depot have moderate bends, and the outer roads (County Roads 2, 18, 40 and 11, and State Route 21) have strong ones. Every bend must be caused by the land (see rule 1).
 
 ## Eight versions of one picture
 
@@ -64,6 +64,15 @@ A hand-drawn bird's-eye view of a regional landscape, like an old survey print o
 
 1. **Every bend has a reason in the land.** Follow each road's shape from the plan, and paint the terrain that makes it bend. A road swings around a hill, keeps to a valley floor beside a river, steps down a steep slope in switchbacks, skirts a ravine, or follows a lake shore. A viewer should be able to see why each bend is there. Add the small detail a real 1920s–30s road has (a slight kink at a property line, an easing over a rise), but keep its main bends where the plan puts them, within about 3% of the canvas width. No road is a ruler line or one perfect arc, and no two roads mirror each other. Paint each road in the surface its class calls for (see *The roads and their character*). The game will trace its route line along your road.
 
+   What shapes the roads into Crossroads:
+
+   - **State Route 14, the Farm Road**, eases around the edges of big fields and swings to cross a creek at its small bridge.
+   - **State Route 7, the Mill Road**, follows a creek valley down from the Steelworks' high ground and crosses it on the girder bridge.
+   - **US 36, the Highway**, sweeps around the foot of a low hill and over a gentle rise into Northmarket.
+   - **US 59, the Lake Highway**, follows a broad valley south and bends around a wooded knoll on its way down to the lake.
+   - **US 24, the River Road**, dips down to the river to cross it on the truss bridge, then climbs the far bank to Westbank.
+   - **State Route 3, the Port Road**, leaves Bayport along the marsh edge on its causeway, then climbs inland up a long slope.
+
    What shapes the outer roads:
 
    - **County Road 18, the Old Valley Road**, keeps to the floor of the river valley down the west side. Its big swings follow the river's meanders, with the river running beside the road, never on it, and crossing under it at the covered bridge.
@@ -75,7 +84,12 @@ A hand-drawn bird's-eye view of a regional landscape, like an old survey print o
 3. **Where two roads cross, draw an ordinary country intersection**, as real roads have: a plain crossroads, perhaps with a stop sign or a filling station on one corner. County Road 18 crosses US 24 and State Route 3 this way. Trucks on each road simply go straight through, so don't make the crossing look like a town.
 4. **Water never covers a road.** Where a road meets water, draw a bridge.
 5. **Each place sits near its dot and is sized like the real thing.** The dot is roughly where the game puts the place's marker; we will move the marker to wherever you put the place's centre, if it's within about 3% of the dot. A market town is a real town, with streets and houses spreading out along its roads, not a cluster of buildings on bare grass. Below and beside each place the game puts a small label card (about a quarter of the canvas wide), so don't put a place's only important detail there.
-6. **Keep the roads visible.** Don't hide a road under tree canopy or deep shadow, so the game's line on top stays readable. Woods are otherwise welcome right up to a road, as they would be in life.
+6. **The roads are part of the land, not drawn on top of it.** It's one continuous illustration: a road is painted in the same pen, hatching and washes as the fields beside it, not as a flat ribbon laid over the picture. In particular:
+   - **The roads sit in the terrain.** They rise and fall with the ground, run along cuttings and embankments on slopes, and curve with the land's shape in perspective. Where a road goes over a rise it can briefly dip out of sight behind the crest.
+   - **The light falls on them like everything else.** Tree and building shadows lie across the road surface, and slopes are lit or shaded the same way as the fields around them.
+   - **Their edges are soft and lived in.** Verges, ditches, fences, hedgerows, mailboxes and field gates line the road. Paving has worn shoulders, and dirt roads have wheel ruts and grass down the middle. Width varies slightly, the way a real road's does.
+   - **Things overlap the road edges naturally.** A tree can overhang a road or a building stand close to it, but don't hide any road for more than a short stretch, because the game's line sits on top.
+   - **Junctions look built.** Roads meet the way real roads do, with widened corners, a filling station or a store, and lanes branching off. They don't meet at a point like spokes.
 7. **One road between any two places.** No two roads join the same pair of places. Where fresh food and materials both travel between two places, they share the one road. The game shows both on it.
 
 ## Make it real
