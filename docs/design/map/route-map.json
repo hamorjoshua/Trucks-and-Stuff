@@ -39,6 +39,7 @@
  },
  "lanes": {
   "cedar-fairhaven": {
+   "name": "County Road 2",
    "from": "cedar",
    "to": "fairhaven",
    "controls": [
@@ -53,6 +54,7 @@
    ]
   },
   "cedar-crossroads": {
+   "name": "State Route 14",
    "from": "cedar",
    "to": "crossroads",
    "controls": [
@@ -67,6 +69,7 @@
    ]
   },
   "steelworks-crossroads": {
+   "name": "State Route 7",
    "from": "steelworks",
    "to": "crossroads",
    "controls": [
@@ -81,6 +84,7 @@
    ]
   },
   "steelworks-northmarket": {
+   "name": "State Route 21",
    "from": "steelworks",
    "to": "northmarket",
    "controls": [
@@ -95,6 +99,7 @@
    ]
   },
   "steelworks-lakeside": {
+   "name": "County Road 40",
    "from": "steelworks",
    "to": "lakeside",
    "controls": [
@@ -109,6 +114,7 @@
    ]
   },
   "crossroads-northmarket-food": {
+   "name": "US 36",
    "from": "crossroads",
    "to": "northmarket",
    "controls": [
@@ -123,6 +129,7 @@
    ]
   },
   "crossroads-northmarket-materials": {
+   "name": "State Route 9",
    "from": "crossroads",
    "to": "northmarket",
    "controls": [
@@ -137,6 +144,7 @@
    ]
   },
   "crossroads-lakeside-food": {
+   "name": "US 59",
    "from": "crossroads",
    "to": "lakeside",
    "controls": [
@@ -151,6 +159,7 @@
    ]
   },
   "crossroads-lakeside-materials": {
+   "name": "State Route 52",
    "from": "crossroads",
    "to": "lakeside",
    "controls": [
@@ -165,6 +174,7 @@
    ]
   },
   "crossroads-westbank-materials": {
+   "name": "US 24",
    "from": "crossroads",
    "to": "westbank",
    "controls": [
@@ -179,6 +189,7 @@
    ]
   },
   "bayport-crossroads": {
+   "name": "State Route 3",
    "from": "bayport",
    "to": "crossroads",
    "controls": [
@@ -193,6 +204,7 @@
    ]
   },
   "cedar-lakeside": {
+   "name": "County Road 18",
    "from": "cedar",
    "to": "lakeside",
    "controls": [
@@ -207,6 +219,7 @@
    ]
   },
   "quarry-lakeside": {
+   "name": "County Road 11",
    "from": "quarry",
    "to": "lakeside",
    "controls": [

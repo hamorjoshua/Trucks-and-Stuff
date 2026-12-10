@@ -6,7 +6,7 @@
 
 We need a new illustration for that map, drawn from scratch. The game draws its own lines, town markers and labels on top of the picture. Your job is the picture underneath: a beautiful, readable landscape whose roads and towns sit exactly where the game expects them.
 
-The attached plan images show what to draw. Each has a white background with black lines:
+The attached plan images show what to draw. Each has a white background with black lines, and each road is labelled in grey with its name:
 
 - **Each black dot** is a place.
 - **Each black line** is a road.
@@ -60,13 +60,13 @@ A hand-drawn bird's-eye view of a regional landscape, like an old survey print o
 
 ## Rules the picture must follow
 
-1. **Roads go exactly where the lines are.** Paint each line as a pale road ribbon: dirt or simple paving, modest width, about the thickness of the black line. Follow the curves faithfully. The game lays its route line directly on top of this road.
+1. **Roads go exactly where the lines are.** Paint each line as a road ribbon of modest width, in the surface its class calls for (see *The roads and their character*). Follow the curves faithfully. The game lays its route line directly on top of this road.
 2. **No other main roads.** Don't add highways, extra connecting roads or railways that could be mistaken for a route. Tiny farm tracks or footpaths are fine only if they are very faint and short.
-3. **Where two roads cross, draw a plain crossing.** Don't add a town or anything that suggests the roads connect. Several lines cross on purpose (for example, the long Cedar Farms–Lakeside road crosses the Westbank and Bayport roads).
+3. **Where two roads cross, draw a plain crossing.** Don't add a town or anything that suggests the roads connect. Several lines cross on purpose (for example, County Road 18 crosses US 24 and State Route 3).
 4. **Water never covers a road.** Where a road meets water, draw a bridge.
 5. **Each place sits on its dot.** The dot is where the game puts the place's marker. Centre the settlement on the dot and keep it compact, roughly a circle about 12% of the canvas width across. Below and beside each dot the game places a small label card (about a quarter of the canvas wide), so avoid putting the only important detail of a place there.
-6. **Keep road corridors clean.** Don't put dark masses (dense forest, cliffs or shadows) right along the roads, so the overlaid lines stay readable. Woods and hills belong in the spaces between roads.
-7. **Some roads share both ends but are separate.** There are two separate roads between Crossroads and Northmarket (one curving north, one curving south). There are also two between Crossroads and Lakeside (one curving west, one curving east). Draw each pair as two distinct roads, as in the plan. Don't merge them.
+6. **Keep road corridors clean.** Apart from each road's own small landmarks, don't put dark masses (dense forest, cliffs or shadows) right along the roads, so the overlaid lines stay readable. Woods and hills belong in the spaces between roads.
+7. **Some roads share both ends but are separate.** Crossroads and Northmarket are joined by US 36 (curving north) and State Route 9 (curving south). Crossroads and Lakeside are joined by US 59 (curving west) and State Route 52 (curving east). Draw each pair as two distinct roads, as in the plan. Don't merge them.
 
 ## Places
 
@@ -84,23 +84,41 @@ Positions are given as a percentage of the canvas width (x, from the left) and h
 | Lakeside | 50 | 89 | A town on the shore of a lake near the bottom centre. It has houses, a church and a small pier. Put the lake beside or below the town; four roads approach it from the north, west and east, and the lake must not cover them. |
 | Slate Quarry *(expansion)* | 86 | 90 | A quarry cut into rocky hills in the south-east. It has terraced grey rock faces, cut blocks, a derrick crane and a shed. It's modest, because it joins the game later. |
 
-## The roads
+## The roads and their character
 
-For reference only; the plan is the authority. Each entry runs from one end to the other.
+Every road is its own place. It has its own name, its own kind of surface, and a few landmarks along it that belong to no other road. Later the game will reuse these identities for each road's own artwork (a banner at the top of each route's screen), so make each road recognisable from its stretch of the map alone.
 
-- Cedar Farms → Fairhaven *(Fairhaven expansion only)*
-- Cedar Farms → Crossroads Depot
-- Cedar Farms → Lakeside (the long road down the west side, crossing the Westbank and Bayport roads)
-- Steelworks → Crossroads Depot
-- Steelworks → Northmarket
-- Steelworks → Lakeside (the long road sweeping down the east edge)
-- Crossroads Depot → Northmarket, northern road
-- Crossroads Depot → Northmarket, southern road
-- Crossroads Depot → Lakeside, western road
-- Crossroads Depot → Lakeside, eastern road
-- Crossroads Depot → Westbank *(Westbank expansion only)*
-- Bayport → Crossroads Depot
-- Slate Quarry → Lakeside *(Slate Quarry expansion only)*
+### Classes of road
+
+The road's class decides its width and surface, the same on every road of that class:
+
+- **US highways** are the widest. They are smooth grey paving with a thin pale centre line, edged with neat shoulders.
+- **State routes** are medium. They are dark blacktop with no centre line.
+- **County roads** are the narrowest. They are tan dirt or gravel, softer at the edges.
+
+Even so, keep every road ribbon modest. The widest should be only a little wider than the black line on the plan.
+
+### Landmarks
+
+Landmarks sit **beside** the road, never on it. They are small, a few to each road, spaced along its length and not bunched at the towns. None of them carries readable text: signs and billboards are blank shapes. Where a landmark is a bridge, it carries the road over water.
+
+| Road | Runs | Class | Character and landmarks |
+|---|---|---|---|
+| **State Route 14**, the Farm Road | Cedar Farms → Crossroads Depot | State | Straight and open between fenced fields and hayfields, with telephone poles along one side. It has a roadside produce stand, a windbreak row of poplars, and a small white wooden bridge over a creek. |
+| **County Road 2**, the Orchard Lane *(Fairhaven expansion)* | Cedar Farms → Fairhaven | County | A narrow lane climbing a gentle rise through apple orchards. It has split-rail fences, a cluster of farm mailboxes, and a single great oak at the crest. |
+| **County Road 18**, the Old Valley Road | Cedar Farms → Lakeside | County | The longest and quietest road, winding through woods and meadows down the west side. It has a red covered bridge over the river, an old water mill, and hay barns. It crosses the Westbank and Bayport roads at plain crossings. |
+| **State Route 7**, the Mill Road | Steelworks → Crossroads Depot | State | A busy, sooty road. It has cinder shoulders, a line of power pylons, rows of workers' houses near the mill end, and a steel girder bridge. |
+| **State Route 21**, the Grade | Steelworks → Northmarket | State | A steep descent cut into the hillside. It has stone retaining walls, white wooden guard posts on the outer edge, and a small lookout pull-off with a view. |
+| **County Road 40**, the Ridge Road | Steelworks → Lakeside | County | High along the eastern ridge, among pines above the valley. It has a fire lookout tower, a timber trestle across a ravine, and long views out to the east. |
+| **US 36**, the Highway | Crossroads Depot → Northmarket (northern road) | US | The region's showpiece. It is broad and well kept, with shade trees in a row, a roadside diner and filling station with a tall blank sign pole, and a pair of blank billboards. |
+| **State Route 9**, the Low Road | Crossroads Depot → Northmarket (southern road) | State | A working road through the lowlands. It has a lumber yard, gravel pits, a small weigh station, and a squat concrete bridge over a creek. |
+| **US 59**, the Lake Highway | Crossroads Depot → Lakeside (western road) | US | A gentle, scenic highway lined with trees. It has a picnic grove, a motor court of little cabins, and verges full of wildflowers. |
+| **State Route 52**, the Brickyard Road | Crossroads Depot → Lakeside (eastern road) | State | Red clay country. It has a brickworks with beehive kilns, open clay pits, a stone culvert, and stacked pallets of brick. |
+| **US 24**, the River Road *(Westbank expansion)* | Crossroads Depot → Westbank | US | It runs west to the river and crosses it on a tall steel truss bridge, with cottonwoods and a small old toll house at the bridge end. |
+| **State Route 3**, the Port Road | Bayport → Crossroads Depot | State | It starts among dockside warehouses and fishing shacks and crosses a salt marsh on a low causeway. A lighthouse stands on the point near the port, and the road climbs inland past dunes and sea grass. |
+| **County Road 11**, the Quarry Road *(Slate Quarry expansion)* | Slate Quarry → Lakeside | County | Rough, pale with stone dust, cut through rock. It has dry-stone walls, a small stone arch bridge, and stacks of cut slate blocks by the road. |
+
+Where two roads leave the same town side by side, as at Crossroads Depot, their difference should be obvious within a short distance. For example, US 36 is broad, grey and tree-lined, while State Route 9 is dark and runs past the lumber yard.
 
 ## Landscape filling the rest
 
