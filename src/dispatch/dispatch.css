@@ -2023,3 +2023,5 @@ dialog[open]:not(.planning) {
 .cargo-pop::before { content:''; position:absolute; top:-6px; left:var(--arrow, calc(50% - 5px)); width:8px; height:8px; background:inherit; border:inherit; border-right:0; border-bottom:0; transform:rotate(45deg); }
 .pinned-away { opacity:.35; filter:grayscale(1); pointer-events:none; }
 .route-roster { flex:none; overflow:visible; border-top:1px solid #b9af98; background:#fbf5e6; }
+.roster-row.came-from { background:#f3e4bd; box-shadow:inset 4px 0 0 #ad702c; animation:came-from 1.2s ease-out; }
+@keyframes came-from { from { background:#e8c77a; } }

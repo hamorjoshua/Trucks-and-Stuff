@@ -234,6 +234,8 @@ function mapScreen() {
     ${atlas(state,forecast,laneId,draft?.forecast)}
     ${laneId && !draft && !routeView ? laneSheet(currentLane(),cause ? gap : null) : ''}</main>`;
 }
+// The truck whose route row brought the player here, marked until they leave the fleet screen.
+let fleetFrom = null;
 function fleetScreen() {
   const idle = roster(state, 'idle').length;
   const mismatches = fleetMismatches(state,forecast);
@@ -259,7 +261,7 @@ function fleetScreen() {
   return `<main class="fleet-page"><header class="fleet-mast"><div class="paper-title"><h1>Fleet roster</h1></div><div class="fleet-totals">${state.trucks} units <i>/</i> ${idle} idle</div><div class="fleet-plate"><img src="${fleetPoster}" width="1280" height="264" alt="A freight poster showing a mustard box truck, red flatbed and cream refrigerated truck"></div></header>
   <div class="tools">${button('workshop', icon('wrench') + 'Workshop', '', 'control')}${button('buy', icon('plus') + 'Purchases', '', 'control')}${ctl('policy', 'Policy', 'route', '')}</div>
   <div class="roster-labels"><span>Unit</span><span>Lane / body</span><span>Wear · km</span></div>
-  <div class="roster">${[...groups].filter(([,ts])=>ts.length).map(([name,ts])=>'<h3>'+name+'</h3>'+ts.sort((a,b)=>truckLane(state,a.id).localeCompare(truckLane(state,b.id))).map(t=>row(t,state,'truck',forecast,recommendations.get(t.id))).join('')).join('')}</div></main>`;
+  <div class="roster">${[...groups].filter(([,ts])=>ts.length).map(([name,ts])=>'<h3>'+name+'</h3>'+ts.sort((a,b)=>truckLane(state,a.id).localeCompare(truckLane(state,b.id))).map(t=>{const r=row(t,state,'truck',forecast,recommendations.get(t.id));return t.id===fleetFrom?r.replace('class="roster-row"','class="roster-row came-from"'):r;}).join('')).join('')}</div></main>`;
 }
 function ledger() {
   const report = state.report;
@@ -364,6 +366,7 @@ function update(next) {
 }
 function visit(to) {
   if (to === current) return;
+  if (to !== 'fleet') fleetFrom = null;
   current = to;
   if (to==='ledger' && state.awayUnread) {state={...state,awayUnread:false};save();}
   if (to==='contract') {
@@ -1308,6 +1311,7 @@ function take(a, k) {
       visit(k);
       break;
     case 'roster-truck': {
+      fleetFrom = Number(k);
       visit('fleet');
       const target = document.querySelector(`.fleet-page .roster-row[data-key="${k}"]`);
       target?.scrollIntoView({ block: 'center' });
