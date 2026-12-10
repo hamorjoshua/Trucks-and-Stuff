@@ -121,7 +121,7 @@ function truckChips(lane) {
     const blocked = t.shopDays ? 'in the workshop' : !payload ? 'cannot carry ' + cargoName[lane.cargo].toLowerCase() : '';
     const where = here ? 'on this route' : home === 'idle' ? 'free' : 'on ' + roadName(laneById(home));
     return `<button type="button" class="truck-chip${here ? ' here' : ''}" data-truck="${t.id}" ${blocked || here ? 'aria-disabled="true"' : ''}
-      aria-label="No. ${no(t.id)}, ${TRUCK_TYPES[t.type].label}, ${payload} ${unit} here, ${blocked || where}. Drag onto the route forecast to assign it here.">
+      aria-label="No. ${no(t.id)}, ${TRUCK_TYPES[t.type].label}, ${payload} ${unit} here, ${blocked || where}. Tap to assign it here.">
       ${mark(t.type)}<b>${no(t.id)}</b><small>${payload} ${unit}.</small></button>`;
   };
   const byLane = new Map();
@@ -160,8 +160,12 @@ function assignToRoute(id) {
   if (!truckPayload(truck.type, lane, forecast.weather, state.loadingDock)) {
     announce('No. ' + no(id) + ' cannot carry ' + cargoName[lane.cargo].toLowerCase() + '.'); return;
   }
+  // Keep the trucks where they were on screen, so several can be tapped in a row.
+  const body = () => document.querySelector('#panel .panel-body');
+  const top = body()?.scrollTop ?? 0;
   update(moveTruck(state, id, lane.id));
   refreshPanel();
+  if (body()) body().scrollTop = top;
   announce('No. ' + no(id) + ' → ' + roadName(lane), 2400, .16);
 }
 // Fuel for the whole route, worked out: trucks that load × the round trip × the rate per km.
@@ -1418,7 +1422,7 @@ document.addEventListener('pointerup',endUnitDrag);
 document.addEventListener('pointercancel',endUnitDrag);
 document.addEventListener('lostpointercapture',endUnitDrag);
 
-// Truck chips in the route popup: drag one onto the route forecast to assign it.
+// Truck chips in the route popup: tap one, or drag it onto the route forecast, to assign it.
 let chipDrag;
 document.addEventListener('pointerdown', e => {
   const chip = e.target.closest('.truck-chip');
@@ -1463,7 +1467,8 @@ function endChipDrag(e) {
   drag.badge?.remove();
   drag.chip.classList.remove('lifted');
   drag.target?.classList.remove('drop-ready');
-  if (e.type === 'pointerup' && drag.badge && chipTarget(e)) assignToRoute(drag.id);
+  // A tap assigns straight away; a drag assigns only if it ends on the forecast.
+  if (e.type === 'pointerup' && (!drag.badge || chipTarget(e))) assignToRoute(drag.id);
 }
 document.addEventListener('pointerup', endChipDrag);
 document.addEventListener('pointercancel', endChipDrag);
