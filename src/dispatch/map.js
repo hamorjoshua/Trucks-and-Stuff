@@ -141,6 +141,11 @@ function truckLoads(lanes, forecast, match, cargo) {
   });
 }
 const total = loads => loads.reduce((sum, load) => sum + load.pallets, 0);
+// "2 trucks carry 24", or "1 truck carries 13".
+const trucksCarry = loads => {
+  const n = new Set(loads.map(load => load.id)).size;
+  return `${n} ${n === 1 ? 'truck carries' : 'trucks carry'} ${total(loads)}`;
+};
 
 // What is in storage right now, ahead of the forecast. Markets hold no stock.
 export function stationNow(state, forecast, id) {
@@ -164,7 +169,7 @@ export function stationDetails(state,forecast,id) {
       const loads = truckLoads(lanes, forecast, l => l.from === id, cargo);
       const left = ready(cargo) - total(loads);
       return cargoBox(cargo, `<dl class="terms">${stockLine('Expected', pallets(ready(cargo)))}</dl>${
-        carryBar(loads, ready(cargo), `Trucks carry ${total(loads)} · ${left} stay${inbound ? ` · ${inbound} unload after, ready for day ${forecast.day + 1}` : ''}`)}`);
+        carryBar(loads, ready(cargo), `${trucksCarry(loads)} · ${left} stay${inbound ? ` · ${inbound} unload after, ready for day ${forecast.day + 1}` : ''}`)}`);
     }).join('')+(forecast.shop.length?`<small>Shop · ${forecast.shop.map(t=>'No. '+t.id).join(', ')}</small>`:'')+
       `<small class="crew-count">Loading crew · ${outbound}${limit?' of '+limit:''} pallets${state.loadingDock?' · Dock +2':''}</small>`;
   }
@@ -174,7 +179,7 @@ export function stationDetails(state,forecast,id) {
     const cargo = id === 'cedar' ? 'food' : 'materials';
     const loads = truckLoads(lanes, forecast, l => l.from === id, cargo);
     return cargoBox(cargo, `<dl class="terms">${stockLine('Expected', pallets(ready(cargo)))}</dl>${
-      carryBar(loads, ready(cargo), `Trucks carry ${total(loads)} · ${ready(cargo) - total(loads)} stay at ${townName[id]}`)}`)+
+      carryBar(loads, ready(cargo), `${trucksCarry(loads)} · ${ready(cargo) - total(loads)} stay at ${townName[id]}`)}`)+
       (notice ? '<strong>'+notice.name+'</strong>' : '');
   }
   // A market holds no stock: compare the order with what your trucks deliver.
