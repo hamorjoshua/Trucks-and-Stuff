@@ -162,8 +162,8 @@ export function stationNow(state, forecast, id) {
   }).join('')}</dl></section>`;
 }
 
-// Why a route takes less than its order, in a word or two. The language pass will revisit these.
-const limitWord = { trucks: 'truck space', crew: 'loading crew', stock: 'not enough ready', supplied: 'not enough ready', road: 'road closed' };
+// Why a route takes less than its order, in a word or two. Truck space goes without saying.
+const limitWord = { trucks: '', crew: 'loading crew', stock: 'not enough ready', supplied: 'not enough ready', road: 'road closed' };
 
 // One route: what the far end will take, and how much of that the trucks carry.
 // A route's load, shared by the town sheet's route rows and the route popup.
