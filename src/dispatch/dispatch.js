@@ -31,7 +31,7 @@ import {
   DISRUPTIONS,
   CONDITIONS,
 } from '../sim.js';
-import { overhaulTruck, wearKm, OVERHAUL_COST } from '../upkeep.js';
+import { condition, overhaulTruck, wearKm, OVERHAUL_COST } from '../upkeep.js';
 import { icon } from '../icons.js';
 import { alertChain, depotSupply, gapKey, nextGap, shortageCause } from './alerts.js';
 import { laneChoices, bodyCapacities, transferText, moveOutlook } from './choices.js';
@@ -262,7 +262,7 @@ function render() {
     roads.pauseAnimations();
   }
 }
-function announce(message) {
+function announce(message, frequency = 1400, volume = .08) {
   clearTimeout(receiptTimer);
   const notice = document.querySelector('#notice');
   notice.classList.remove('visible');
@@ -274,7 +274,7 @@ function announce(message) {
     notice.classList.add('visible');
     notice.tabIndex = 0;
   }
-  noise(1400,.08);
+  noise(frequency, volume);
   receiptTimer = setTimeout(() => {
     if (panelStatus) panelStatus.textContent = '';
     else { notice.classList.remove('visible'); notice.tabIndex = -1; }
@@ -316,17 +316,19 @@ function specSheet(type) {
 const specLine = (type) => ['food', 'materials', 'beams']
   .filter((cargo) => TRUCK_TYPES[type][cargo])
   .map((cargo) => `${cargoName[cargo]} ${TRUCK_TYPES[type][cargo]}`).join(' · ');
-function nearestRoad(svg, x, y) {
+function nearestRoad(hit, x, y) {
+  const roads = document.elementsFromPoint(x,y).filter(el => el.matches('.road-hit'));
+  if (roads.length < 2) return roads[0] ?? hit;
   let best,
     min = Infinity;
-  for (const road of svg.querySelectorAll('.road-hit')) {
+  for (const road of roads) {
     const length = road.getTotalLength(),
       matrix = road.getScreenCTM();
     for (let i = 0; i <= 60; i++) {
       const p = road.getPointAtLength((i * length) / 60).matrixTransform(matrix);
       const d = (p.x - x) ** 2 + (p.y - y) ** 2;
       if (d < min) {
-        best = road.dataset.key;
+        best = road;
         min = d;
       }
     }
@@ -340,7 +342,7 @@ function beginDraft() {
   draft = { base: state, forecast, steps: [], redo: [] };
   state = {...state, speed:0, stopCard:null};
   save();
-  planUnit = roster(state, 'idle')[0]?.id ?? state.fleet[0].id;
+  planUnit = roster(state, 'idle').find(t => !t.shopDays)?.id ?? state.fleet[0].id;
   current = 'map';
   location.hash = 'map';
 }
@@ -369,8 +371,8 @@ function finishDraft(commit, step = false) {
   if (step) state = advanceDay({ ...state, elapsed: 0 });
   update(state);
   close();
-  announce(commit ? 'Filed: ' + previous.steps.map(s => s.label).join(' • ') : 'Draft discarded.');
-  if (commit) noise(750, .25);
+  if (commit) announce('Filed: ' + previous.steps.map(s => s.label).join(' • '), 750, .25);
+  else announce('Draft discarded.');
 }
 const delta = n => (n > 0 ? '+' : '') + number(n);
 function lensRow(before, after) {
@@ -384,6 +386,12 @@ function depotOutlook() {
 function routeName(id) {
   const lane = laneById(id);
   return lane ? short[lane.from] + ' → ' + short[lane.to] + ' · ' + lane.cargo : 'Reserve';
+}
+function mapRouteIds(action, key) {
+  const road = laneById(key);
+  return activeLanes(state).filter(l => action === 'plan-town'
+    ? l.from === key || l.to === key
+    : l.from === road.from && l.to === road.to).map(l => l.id);
 }
 function routeRows(truck, action) {
   if (truck.shopDays) return '<p>No. '+no(truck.id)+' is booked into the workshop.</p>';
@@ -437,8 +445,17 @@ function planContent() {
     button('plan-page',name,key,'', 'aria-pressed="'+(planPage===key)+'"')).join('')+'</div>';
   let body;
   if (planPage === 'routes') {
-    const units = state.fleet.map(t => button('choose-unit',mark(t.type)+'No. '+no(t.id),t.id,'unit-chip',
-      `aria-pressed="${t.id===truck.id}" aria-label="No. ${no(t.id)}, ${TRUCK_TYPES[t.type].label}, ${routeName(truckLane(state,t.id))}"`));
+    const units = state.fleet.map(t => {
+      const home = truckLane(state,t.id);
+      const duty = t.shopDays ? 'In shop' : home === 'idle' ? 'Reserve' : 'Working';
+      const status = [duty];
+      const health = condition(t);
+      if (t.shopDays) status.push(t.shopDays+'d');
+      else if (health !== 'sound') status.push(health);
+      const summary = status.join(' · ');
+      return button('choose-unit', mark(t.type)+'<b>No. '+no(t.id)+'</b><small>'+summary+'</small>',
+        t.id,'unit-chip', `aria-pressed="${t.id===truck.id}" aria-label="No. ${no(t.id)}, ${TRUCK_TYPES[t.type].label}, ${summary}, ${routeName(home)}"`);
+    });
     body = '<div class="unit-rack" role="group" aria-label="Select dispatch unit">'+units.join('')+'</div>'+
       '<p class="unit-instruction">No. '+no(truck.id)+' · '+routeName(truckLane(state,truck.id))+
       '. Tap a route or drag a unit onto the map.</p>'+routeRows(truck,'plan-move');
@@ -901,14 +918,15 @@ function restoreSpendingOrigin(quote) {
   dialog.querySelector(`[data-act="${quote.action}"][data-key="${CSS.escape(String(quote.actionKey))}"]`)?.focus({preventScroll:true});
 }
 function directFeedback(action,label,cost) {
-  announce('Filed · '+label+(cost?' · '+money(cost):''));
+  const message = 'Filed · '+label+(cost?' · '+money(cost):'');
   if (action==='sign') {
     root.querySelector('.impression')?.classList.add('struck');
-    noise(750,.3);
+    announce(message,750,.3);
   } else if (['allocate','move','transfer','release'].includes(action)) {
     root.querySelector('.lane-paper,.lane-peek')?.classList.add('posted');
-    noise(2400,.16);
-  } else if (cost) noise(750,.25);
+    announce(message,2400,.16);
+  } else if (cost) announce(message,750,.25);
+  else announce(message);
 }
 function take(a, k) {
   const pending = details;
@@ -923,22 +941,28 @@ function take(a, k) {
     }
     if (quote.action==='sign') activeLetter='fairhaven';
     update(next);
-    restoreSpendingOrigin(quote);
+    if (quote.action === 'open-site') {
+      close();
+      laneId = SITES[quote.actionKey].lane.id;
+      alertKey = null;
+      drawer = 'peek';
+      visit('map');
+      const station = root.querySelector(`.station[data-key="${quote.actionKey}"]`);
+      station?.focus({preventScroll:true});
+      station?.scrollIntoView({block:'nearest',inline:'nearest'});
+    } else if (quote.action === 'order') {
+      openPanel('truck', next.fleet.at(-1).id);
+    } else restoreSpendingOrigin(quote);
     directFeedback(quote.action,quote.label,quote.cost);
     return;
   }
   if (a==='choose-unit' && draft) {
     planUnit=Number(k); planPage='routes'; openPanel('planner'); return;
   }
-  if (draft && a==='plan-town') {
-    const routes=activeLanes(state).filter(l=>l.from===k || l.to===k);
-    openPanel('map-routes',routes.map(l=>l.id)); return;
-  }
-  if (a==='plan-map-route' && draft) {
-    const lane=laneById(k);
-    const bundle=activeLanes(state).filter(l=>l.from===lane.from && l.to===lane.to);
-    if (bundle.length>1) { openPanel('map-routes',bundle.map(l=>l.id)); return; }
-    a='plan-move';
+  if (draft && (a === 'plan-town' || a === 'plan-map-route')) {
+    const routes = mapRouteIds(a,k);
+    if (a === 'plan-town' || routes.length > 1) { openPanel('map-routes',routes); return; }
+    a = 'plan-move';
   }
   if (a==='plan-move' && draft && !rankedMoves(state,forecast,truckById(planUnit)).some(o=>o.lane.id===k)) {
     openPanel('planner');
@@ -1066,7 +1090,10 @@ function take(a, k) {
       directFeedback(a,label,cost);
       return;
     }
-    if(a==='order' && state.cash>=truckPrice(state,k)) planUnit=state.trucks+1;
+    if (a==='order' && state.cash>=truckPrice(state,k)) {
+      planUnit=state.trucks+1;
+      planPage='routes';
+    }
     const [apply,label]=actions[a];
     stage(apply, stale ? label+' (day '+state.day+')' : label);
     return;
@@ -1137,7 +1164,6 @@ function take(a, k) {
     case 'accept':
       activeLetter = k;
       const accepted=acceptContract(state,k); announce(accepted===state?'Offer has expired or is unavailable.':'Booking accepted and filed in Letters.');update(accepted);
-      noise();
       break;
     case 'away':
       update({ ...state, awayEnabled: !state.awayEnabled }); announce('Away work '+(state.awayEnabled?'enabled':'disabled'));
@@ -1205,51 +1231,86 @@ function take(a, k) {
     target?.focus({ preventScroll: true });
   }
 }
-// A tap selects a unit. A vertical drag carries it out of the horizontally scrollable rack.
+// Keep taps native. A deliberate sideways swipe scrolls the rack, while a
+// diagonal pull can carry the truck to the atlas without browser cancellation.
 let unitDrag, suppressRackClick = false;
 document.addEventListener('pointerdown', e => {
   const chip = e.target.closest('.unit-chip');
-  if (!draft || !chip || !e.isPrimary || e.button !== 0) return;
-  unitDrag = {chip, id:e.pointerId, x:e.clientX, y:e.clientY};
+  if (!e.isPrimary || e.button !== 0) return;
+  suppressRackClick = false;
+  if (!draft || !chip) return;
+  const rack = chip.closest('.unit-rack');
+  unitDrag = {rack, truck:truckById(chip.dataset.key), id:e.pointerId,
+    x:e.clientX, y:e.clientY, scroll:rack.scrollLeft};
+  chip.setPointerCapture(e.pointerId);
 });
 function dropTarget(e) {
-  return document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-act="plan-town"],[data-act="plan-map-route"]');
+  const target = document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-act="plan-town"],[data-act="plan-map-route"]');
+  return target?.matches('.road-hit') ? nearestRoad(target,e.clientX,e.clientY) : target;
+}
+function previewDrop(drag,target) {
+  drag.target?.classList.remove('drop-target');
+  drag.target = target;
+  target?.classList.add('drop-target');
+  const unit = 'No. '+no(drag.truck.id);
+  if (!target) return unit;
+  const {act,key} = target.dataset;
+  const routes = mapRouteIds(act,key);
+  const options = rankedMoves(state,forecast,drag.truck).filter(o => routes.includes(o.lane.id));
+  const place = act === 'plan-town' ? names[key] : routeName(key);
+  if (!options.length) {
+    const reason = drag.truck.shopDays ? 'In workshop' :
+      routes.length === 1 && truckLane(state,drag.truck.id) === routes[0] ? 'Already assigned' : 'No eligible route';
+    return unit+' · '+place+' — '+reason;
+  }
+  const best = options[0];
+  const choice = options.length > 1 ? options.length+' routes · Best: ' : '';
+  const change = best.lens.pallets-decisionLens(state).pallets;
+  return unit+' · '+choice+routeName(best.lane.id)+'\n'+
+    (best.blocked === 'closed' ? 'Road closed · ' : '')+
+    best.loaded+'/'+best.capacity+' '+loadUnit(best.lane.cargo,best.capacity)+' loaded · '+delta(change)+' plt delivered over 2 days';
 }
 document.addEventListener('pointermove', e => {
-  if (!unitDrag || unitDrag.id!==e.pointerId) return;
-  if (!unitDrag.badge) {
-    const dx=Math.abs(e.clientX-unitDrag.x), dy=Math.abs(e.clientY-unitDrag.y);
-    if (Math.max(dx,dy)<8 || (e.pointerType==='touch' && dx>dy)) return;
-    unitDrag.chip.setPointerCapture(e.pointerId);
-    unitDrag.badge=document.createElement('span');
-    unitDrag.badge.className='drag-unit';
-    unitDrag.badge.textContent=unitDrag.chip.textContent;
-    document.body.append(unitDrag.badge);
+  const drag = unitDrag;
+  if (!drag || drag.id !== e.pointerId) return;
+  const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
+  if (!drag.mode) {
+    if (Math.hypot(dx,dy) < 8) return;
+    drag.mode = e.pointerType === 'touch' && Math.abs(dx) > 2*Math.abs(dy) ? 'scroll' : 'drag';
   }
-  unitDrag.badge.style.transform=`translate(${e.clientX+8}px,${e.clientY-26}px)`;
-  const target=dropTarget(e);
-  unitDrag.target?.classList.remove('drop-target');
-  target?.classList.add('drop-target');
-  unitDrag.target=target;
+  if (drag.mode === 'scroll') {
+    drag.rack.scrollLeft = drag.scroll-dx;
+    return;
+  }
+  if (!drag.badge) {
+    drag.badge = document.createElement('span');
+    drag.badge.className = 'drag-unit';
+    drag.badge.textContent = 'No. '+no(drag.truck.id);
+    document.body.append(drag.badge);
+  }
+  const target = dropTarget(e);
+  if (target !== drag.target) drag.badge.textContent = previewDrop(drag,target);
+  const x = Math.max(4,Math.min(e.clientX+8,innerWidth-drag.badge.offsetWidth-4));
+  const y = Math.max(4,e.clientY-drag.badge.offsetHeight-12);
+  drag.badge.style.transform = `translate(${x}px,${y}px)`;
 });
 function endUnitDrag(e) {
-  if (!unitDrag || unitDrag.id!==e.pointerId) return;
-  const drag=unitDrag;
-  unitDrag=null;
-  if (!drag.badge) return;
-  drag.badge.remove();
+  const drag = unitDrag;
+  if (!drag || drag.id !== e.pointerId) return;
+  unitDrag = null;
+  drag.badge?.remove();
   drag.target?.classList.remove('drop-target');
-  if (e.type==='pointercancel' || !draft) return;
-  suppressRackClick=true;
-  setTimeout(()=>{suppressRackClick=false;},0);
-  const target=dropTarget(e);
+  if (!drag.mode || e.type !== 'pointerup') return;
+  suppressRackClick = true;
+  if (!draft || drag.mode !== 'drag') return;
+  const target = dropTarget(e);
   if (!target) return;
-  planUnit=Number(drag.chip.dataset.key);
-  const key=target.matches('.road-hit') ? nearestRoad(target.ownerSVGElement,e.clientX,e.clientY) : target.dataset.key;
-  take(target.dataset.act,key);
+  planUnit = drag.truck.id;
+  take(target.dataset.act,target.dataset.key);
 }
 document.addEventListener('pointerup',endUnitDrag);
 document.addEventListener('pointercancel',endUnitDrag);
+document.addEventListener('lostpointercapture',endUnitDrag);
 
 let assignmentPress;
 function rememberAssignment(e) {
@@ -1262,7 +1323,7 @@ document.addEventListener('keydown', e => {
 }, true);
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
-  if (!el || el.disabled || suppressRackClick) return;
+  if (!el || el.disabled || (suppressRackClick && e.detail)) return;
   const intent = assignmentPress;
   assignmentPress = null;
   const advanced = !suspended && tick(Date.now());
@@ -1274,7 +1335,7 @@ document.addEventListener('click', (e) => {
   }
   const key =
     el.matches('.road-hit') && e.detail
-      ? nearestRoad(el.ownerSVGElement, e.clientX, e.clientY)
+      ? nearestRoad(el, e.clientX, e.clientY).dataset.key
       : el.dataset.key;
   const lane=el.matches('.road-hit') && laneById(key);
   if(!draft && lane && window.innerWidth<=480 && activeLanes(state).some(l=>l.id!==key && l.from===lane.from && l.to===lane.to)) take('bundle',key);
@@ -1307,11 +1368,10 @@ function requestDraftClose() {
   else openPanel(details?.kind==='discard-plan'?'planner':'discard-plan');
 }
 dialog.addEventListener('cancel', e => {
-  if (draft) { e.preventDefault(); requestDraftClose(); }
-  else if (details?.kind==='spend') { e.preventDefault(); take('cancel-spend'); }
-});
-dialog.addEventListener('close', () => {
-  if (!dialog.open) { details = null; if (draft) finishDraft(false); }
+  // All dismissals go through take(). Changing the presentation can safely
+  // close and reopen the native dialog without changing the active draft.
+  e.preventDefault();
+  take('close');
 });
 window.addEventListener('hashchange', () => {
   const to = location.hash.slice(1);
