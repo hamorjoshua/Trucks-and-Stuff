@@ -741,11 +741,11 @@ function panelContent(kind, key) {
   if (kind === 'route') {
     const l = laneById(key), run = forecast.lanes[l.id];
     const from = short[l.from] === 'Cedar' ? 'Cedar Farms' : short[l.from];
-    return [roadName(l), `<div class="route-sheet">${forecastPinned ? '' : routeBanner(l, roadName(l))}
+    return [roadName(l), `<div class="route-sheet">
       <div class="route-kicker"><span>${from} <i>→</i> ${short[l.to]}</span>${button('dispatch-order', state.priority === l.id ? 'First dispatch' : 'Priority', l.id, 'priority-link')}</div>
       <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
       ${fuelSum(l, run)}
-      ${forecastPinned ? '' : routeLoadBox(l, forecast)}
+      ${routeLoadBox(l, forecast, forecastPinned)}
       ${draft ? '' : truckChips(l)}</div>`];
   }
   if (kind === 'town') {
@@ -962,9 +962,12 @@ function refreshPanel(reset = false) {
   let [heading, body] = panelContent(kind, key);
   if(kind==='rules') body=pick('clock-settings','','Clock and board','Settings')+'<details><summary>Office memos</summary>'+memos.filter(([id])=>state.readMemos?.includes(id)).map(([,name,copy])=>'<h3>'+name+'</h3><p>'+copy+'</p>').join('')+'</details>'+body;
   // A pinned route forecast sits outside the scrolling body, so it cannot scroll away.
-  // The route's art stays above it, so the box pins just below the banner.
-  const pinLane = kind === 'route' && forecastPinned && laneById(key);
-  const pinned = pinLane ? `<div class="panel-art">${routeBanner(pinLane, roadName(pinLane))}</div><div class="panel-pin station-detail route-drop">${routeLoadCargo(pinLane, forecast, true)}</div>` : '';
+  // On a route the art sits above the scrolling body; a pinned forecast joins it just
+  // below, while the forecast in the body stays where it was, greyed out.
+  const routeLane = kind === 'route' && laneById(key);
+  const pinned = !routeLane ? '' : `<div class="panel-art">${routeBanner(routeLane, roadName(routeLane))}</div>` +
+    // It lies over the body rather than taking room from it, so pinning moves nothing.
+    (forecastPinned ? `<div class="pin-anchor"><div class="panel-pin station-detail route-drop">${routeLoadCargo(routeLane, forecast, true)}</div></div>` : '');
   dialog.innerHTML = `<div class="modal-head">${draft && kind !== 'planner' ? button('plan-back','← Table','','quiet') : ''}<h2 id="panel-title">${heading}</h2>${closeButton()}</div><div class="panel-status" role="status" aria-live="polite"></div>${pinned}<div class="panel-body">${body}</div>${kind === 'planner' ? planFooter() : ''}`;
   for (const el of dialog.querySelectorAll('details'))
     if (opened.includes(el.querySelector('summary').textContent)) el.open = true;
