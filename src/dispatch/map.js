@@ -85,9 +85,8 @@ function atlas(state, forecast, selected, baseline) {
   const nodes = allNodes.filter(n=>state.nodes[n.id]).map(n => {
     const [x,y] = points[n.id];
     const gaps = forecast.shortage.filter(g => g.nodeId === n.id);
-    const missed = gaps.reduce((sum,g) => sum+g.quantity,0);
-    const cargo = gaps.length === 1 ? gaps[0].cargo : 'pallets';
-    const pressure = missed ? `<strong>−${missed} ${cargo}</strong>` : '';
+    // One line per short cargo, so a town short of food and materials says both.
+    const pressure = gaps.map(g => `<strong>−${g.quantity} ${g.cargo}</strong>`).join('');
     const cls = ['station', n.id === 'crossroads' ? 'depot' : '',chosen?.to===n.id?'destination':''].join(' ');
     const changes = [];
     if (baseline) {

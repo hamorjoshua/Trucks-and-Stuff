@@ -153,7 +153,7 @@ function mapScreen() {
   return `<main class="map-page ${laneId ? 'withdrawn' : ''}"><header class="atlas-title">
     <div><small class="atlas-date"><span class="atlas-mode">${draft ? 'Draft' : 'Forecast'} · </span>Day ${forecast.day} · ${CONDITIONS[forecast.weather].name}</small><h1>Freight atlas</h1></div>
     ${button('zoom',zoomed?'−':'+','','frame-button atlas-zoom',`aria-label="${zoomed?'Zoom out':'Zoom in'}" aria-pressed="${zoomed}"`)}
-    ${draft ? button('plan-park','Park in reserve','idle','frame-button park-unit') : `<div class="atlas-tools">${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':''),'aria-label="Dispatch board, '+alerts+' shortages"')}
+    ${draft ? button('plan-park','Park in reserve','idle','frame-button park-unit') : `<div class="atlas-tools">${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':''),'aria-label="Dispatch board, '+(state.stopCard?'clock stopped: '+escapeText(state.stopCard)+', ':'')+alerts+' shortages"')}
     ${button('planner','Plan<span class="dispatch-word">&nbsp;dispatch</span>','','frame-button plan-launch','aria-label="Plan dispatch"')}</div>`}</header>
     ${atlas(state,forecast,laneId,draft?.forecast)}
     ${laneId && !draft ? laneSheet(currentLane(),cause ? gap : null) : ''}</main>`;
@@ -1420,7 +1420,7 @@ function tick(now) {
     state = advanceDay({ ...state, elapsed: state.elapsed - DAY_MS });
     const event=interruption(state,forecastDay(state))??{level:'note',text:'Day '+state.day+' deliveries posted'};
     if(pausesFor(state,event.level,state.speed)) {
-      state={...state,elapsed:0,speed:0,stopCard:event.text}; noise(event.level==='stop'?560:1100,event.level==='stop'?.3:.16); break;
+      state={...state,elapsed:0,speed:0,stopCard:event.text}; announce('Clock stopped · '+event.text); noise(event.level==='stop'?560:1100,event.level==='stop'?.3:.16); break;
     }
   }
   if (advanced) {

@@ -1896,3 +1896,6 @@ dialog.planning[open] { z-index:12; }
   .atlas-title .frame-button { min-width:44px; min-height:44px; padding-inline:7px; }
   .atlas-title .atlas-tools { gap:4px; }
 }
+
+/* The page column shrinks the map, not the atlas header, when a docket opens. */
+.map-page .atlas-title { flex:none; }
