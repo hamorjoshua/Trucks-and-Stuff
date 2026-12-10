@@ -110,6 +110,33 @@ function loadingForecast(lane, run) {
     <dl>${line('Stock at loading', number(run.stock) + unit)}${line(demand + ' at loading', number(run.remaining) + unit)}
     ${line('Fuel for this lane', money(run.fuel))}</dl></section>`;
 }
+// Every truck as a small chip with its number and body silhouette, to drag onto the route forecast.
+function truckChips(lane) {
+  const chips = state.fleet.map(t => {
+    const home = truckLane(state, t.id);
+    const here = home === lane.id;
+    const carries = truckPayload(t.type, lane, forecast.weather, state.loadingDock) > 0;
+    const blocked = t.shopDays ? 'in the workshop' : !carries ? 'cannot carry ' + cargoName[lane.cargo].toLowerCase() : '';
+    const where = here ? 'on this route' : home === 'idle' ? 'in reserve' : 'on ' + roadName(laneById(home));
+    return `<button type="button" class="truck-chip${here ? ' here' : ''}" data-truck="${t.id}" ${blocked || here ? 'aria-disabled="true"' : ''}
+      aria-label="No. ${no(t.id)}, ${TRUCK_TYPES[t.type].label}, ${blocked || where}. Drag onto the route forecast to assign it here.">
+      ${mark(t.type)}<b>${no(t.id)}</b></button>`;
+  }).join('');
+  return `<section class="truck-chips"><h3>Trucks</h3><div class="chip-tray">${chips}</div></section>`;
+}
+// Put a dragged truck on the open route, keeping the route popup open.
+function assignToRoute(id) {
+  const truck = truckById(id), lane = currentLane();
+  if (!truck || !lane || draft) return;
+  if (truckLane(state, id) === lane.id) { announce('No. ' + no(id) + ' is already on this route.'); return; }
+  if (truck.shopDays) { announce('No. ' + no(id) + ' is in the workshop.'); return; }
+  if (!truckPayload(truck.type, lane, forecast.weather, state.loadingDock)) {
+    announce('No. ' + no(id) + ' cannot carry ' + cargoName[lane.cargo].toLowerCase() + '.'); return;
+  }
+  update(moveTruck(state, id, lane.id));
+  refreshPanel();
+  announce('No. ' + no(id) + ' → ' + roadName(lane), 2400, .16);
+}
 // Fuel for the whole route, worked out: trucks that load × the round trip × the rate per km.
 function fuelSum(lane, run) {
   const rate = FUEL_RATE * (forecast.weather === 'fuel-spike' ? FUEL_SPIKE : 1);
@@ -685,7 +712,8 @@ function panelContent(kind, key) {
       <div class="route-kicker"><span>${from} <i>→</i> ${short[l.to]}</span>${button('dispatch-order', state.priority === l.id ? 'First dispatch' : 'Priority', l.id, 'priority-link')}</div>
       <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
       ${fuelSum(l, run)}
-      ${routeLoadBox(l, forecast)}</div>`];
+      ${routeLoadBox(l, forecast)}
+      ${draft ? '' : truckChips(l)}</div>`];
   }
   if (kind === 'town') {
     const lanes = activeLanes(state).filter((l) => l.from === key || l.to === key);
@@ -1362,6 +1390,53 @@ function endUnitDrag(e) {
 document.addEventListener('pointerup',endUnitDrag);
 document.addEventListener('pointercancel',endUnitDrag);
 document.addEventListener('lostpointercapture',endUnitDrag);
+
+// Truck chips in the route popup: drag one onto the route forecast to assign it.
+let chipDrag;
+document.addEventListener('pointerdown', e => {
+  const chip = e.target.closest('.truck-chip');
+  if (!chip || !e.isPrimary || e.button !== 0 || chip.getAttribute('aria-disabled') === 'true') return;
+  chipDrag = { chip, id: Number(chip.dataset.truck), pointer: e.pointerId, x: e.clientX, y: e.clientY };
+  chip.setPointerCapture(e.pointerId);
+});
+const chipTarget = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('.route-drop');
+document.addEventListener('pointermove', e => {
+  const drag = chipDrag;
+  if (!drag || drag.pointer !== e.pointerId) return;
+  if (!drag.badge) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    drag.badge = drag.chip.cloneNode(true);
+    drag.badge.classList.add('chip-ghost');
+    // The popup is in the top layer, so the ghost rides inside it to stay visible.
+    (drag.chip.closest('dialog') ?? document.body).append(drag.badge);
+    drag.chip.classList.add('lifted');
+  }
+  drag.badge.style.transform = `translate(${e.clientX - 22}px,${e.clientY - 22}px)`;
+  const target = chipTarget(e);
+  if (target !== drag.target) {
+    drag.target?.classList.remove('drop-ready');
+    target?.classList.add('drop-ready');
+    drag.target = target;
+  }
+});
+function endChipDrag(e) {
+  const drag = chipDrag;
+  if (!drag || drag.pointer !== e.pointerId) return;
+  chipDrag = null;
+  drag.badge?.remove();
+  drag.chip.classList.remove('lifted');
+  drag.target?.classList.remove('drop-ready');
+  if (e.type === 'pointerup' && drag.badge && chipTarget(e)) assignToRoute(drag.id);
+}
+document.addEventListener('pointerup', endChipDrag);
+document.addEventListener('pointercancel', endChipDrag);
+// Without a pointer, Enter or Space on a chip assigns it.
+document.addEventListener('keydown', e => {
+  const chip = e.target.closest?.('.truck-chip');
+  if (!chip || !['Enter', ' '].includes(e.key)) return;
+  e.preventDefault();
+  if (chip.getAttribute('aria-disabled') !== 'true') assignToRoute(Number(chip.dataset.truck));
+});
 
 let assignmentPress;
 function rememberAssignment(e) {

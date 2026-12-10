@@ -77,6 +77,10 @@ and Ordered on the town sheets. The popup's load uses the town sheet's cargo box
 truck, the rest in diagonal lines), showing one figure, Ordered or On-hand, whichever is less. It no longer shows each truck's empty space or opens the
 load-and-shortfall detail; the old docket still does. The popup no longer has the dispatch limit section, so Assign, Options and the dispatch-limit
 sentence are not in it; fuel sits at the top and the load is headed "Day N route forecast".
+Under the forecast, every truck appears as a small chip (number and body silhouette). Dragging a
+chip onto the route forecast moves that truck onto the route at once, keeping the popup open.
+Trucks already on the route are dark; trucks in the workshop or unable to carry the cargo are
+dimmed. Enter or Space on a focused chip assigns it without dragging.
 Shortage alerts still open the old docket.
 
 Each popup opens with placeholder banner art (src/dispatch/route-art.js), drawn in SVG: the road's

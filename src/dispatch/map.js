@@ -201,7 +201,7 @@ export function routeLoadBox(lane, forecast) {
   // One figure, whichever limits the route: the order, or what is on hand if that is less.
   const { unit, order, ready, bar } = routeLoad(lane, forecast);
   const [label, n] = ready < order ? ['On-hand', ready] : ['Ordered', order];
-  return `<section class="station-detail"><h3>Day ${forecast.day} route forecast</h3>${cargoBox(lane.cargo, `${totalLine(label, unit(n))}${bar}`)}</section>`;
+  return `<section class="station-detail route-drop"><h3>Day ${forecast.day} route forecast</h3>${cargoBox(lane.cargo, `${totalLine(label, unit(n))}${bar}`)}</section>`;
 }
 
 // Expected, worked like a sum: production, storage and received above a rule, the total beneath.
