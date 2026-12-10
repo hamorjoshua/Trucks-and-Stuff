@@ -174,7 +174,7 @@ export function stationDetails(state,forecast,id) {
     const required=rival?.misses?(remaining!=null?streak+remaining:0):(rival?.opening?3:5);
     const pips=streak&&required?' <span class="streak" aria-label="'+streak+' of '+required+' days">'+'●'.repeat(Math.min(required,streak))+'○'.repeat(Math.max(0,required-streak))+'</span>':'';
     const note = load < v ? `<strong>${v-load} short · ${why==='trucks'?'truck space':why}</strong>` : 'Order covered';
-    return `<dl class="terms">${stockLine('Ordered', pallets(v, c))}${stockLine('Expected', pallets(load, c))}${
+    return `<dl class="terms">${stockLine('Ordered', pallets(v, c))}${
       carryBar(truckLoads(lanes, forecast, l => l.to === id, c), v, note)}</dl>`+
       (rival?.allotment || rival?.misses || rival?.bid?`<small>Tideway ${rival.allotment}${streak ? ' · '+(pips||streak+'d') : ''}${rival.bid?' · Trial':''}</small>`:'');
   }).join('')+(node.terms === 'paused' ? '<strong>Orders paused</strong>' : '')+(forecast.beams[id]?.ordered?`<small>Beams · ${forecast.beams[id].delivered} of ${forecast.beams[id].ordered} delivered</small>`:'')+
