@@ -1,9 +1,9 @@
 import { laneTarget } from './docket.js';
 import { daysUntilTransfer } from '../rival.js';
 import { mark, truckMark } from './marks.js';
-import { activeLanes, allNodes, DEPOT_LIMIT, warehouseCapacity } from '../sim.js';
+import { activeLanes, allNodes, DEPOT_LIMIT, forecastWeek, warehouseCapacity } from '../sim.js';
 import { icon } from '../icons.js';
-import { button, short as townName, laneLabel, roadName, no } from './paper.js';
+import { button, short as townName, laneLabel, no } from './paper.js';
 
 function marker(id, label, x, y, short, endpoint = '') {
   return `<button type="button" class="place ${endpoint} ${id === 'crossroads' ? 'hub' : ''}" data-act="town" data-key="${id}" style="left:${x}%;top:${y}%" aria-label="Open ${label}${short ? ', ' + short.quantity + ' ' + short.cargo + ' short tomorrow' : ''}"><i></i><b>${mark(id)}${id === 'crossroads' ? 'Crossroads' : label}</b>${short ? `<em>${short.quantity} ${short.cargo}</em>` : ''}</button>`;
@@ -124,28 +124,28 @@ function atlas(state, forecast, selected) {
 const pallets = n => n + (n === 1 ? ' pallet' : ' pallets');
 const plt = n => n + ' plt';
 const beamUnit = n => n + (n === 1 ? ' beam' : ' beams');
+const cargoAmount = (cargo, n) => cargo === 'beams' ? beamUnit(n) : plt(n);
 const bandName = { food: 'Fresh food', materials: 'Materials', beams: 'Steel beams' };
-// Each commodity opens with a tinted band: its name on the left, its headline figure
-// (or the route popup's pin) on the right. Its rows sit on the paper beneath, split by hairlines.
-const bandFigure = (label, value) => `<span class="band-figure"><small>${label}</small> ${value}</span>`;
 const cargoBox = (cargo, inner, corner = '') =>
   `<section class="cargo-box cargo-${cargo}"><h4><span class="band-name">${bandName[cargo]}</span>${corner}</h4>${inner}</section>`;
 // Said once above a band's route rows: each row's figure is the order or what is on hand, whichever is less.
 const routeCaption = rows => rows ? `<div class="route-caption"><span>Routes</span><span>Ordered/On-hand</span></div>${rows}` : '';
 const shortCargo = { food: 'Food', materials: 'Materials', beams: 'Beams' };
 
+// The target and any limiting condition share a line above the truck slots.
+function routeTarget(lane, run) {
+  const { target, gap } = laneTarget(lane, run);
+  let status = '';
+  if (run.blocked === 'closed') status = '<em class="route-status stop">Closed</em>';
+  else if (run.blocked === 'crew') status = '<em class="route-status warn">Crew limit</em>';
+  else if (run.quantity < target && run.quantity === run.stock) status = '<em class="route-status warn">Stock short</em>';
+  else if (gap) status = `<em class="route-status stop">−${gap} short</em>`;
+  return `<span class="route-target">${cargoAmount(lane.cargo, Math.min(run.remaining, run.stock))}${status}</span>`;
+}
+
 function carryBar(run, lane) {
   const unit = lane.cargo === 'beams' ? 'bm' : 'plt';
-  const demand = run.remaining;
-  // Empty depot space is capacity, not a market order for more trucks.
-  const target = laneTarget(lane, run).target;
-  const gap = Math.max(0, target - run.truckCapacity);
-  let status = '';
-  if (run.blocked === 'closed') status = '<b class="tag stop">Closed</b>';
-  else if (run.blocked === 'crew') status = '<b class="tag warn">Crew limit</b>';
-  else if (run.quantity < target && run.quantity === run.stock) status = '<b class="tag warn">Stock short</b>';
-  else if (run.quantity < demand && lane.to !== 'crossroads') status = `<b class="tag stop">−${demand - run.quantity} short</b>`;
-  else if (demand && run.quantity === demand) status = '<b class="tag ok">Full</b>';
+  const gap = Math.max(0, laneTarget(lane, run).target - run.truckCapacity);
   const slots = run.trucks.map(t => {
     const label = `No. ${no(t.id)}: ${t.loaded}/${t.capacity} ${unit}`;
     return `<span class="haul-slot${t.loaded < t.capacity ? ' partial' : ''}${t.loaded ? '' : ' empty'}" style="flex-grow:${Math.max(1,t.capacity)}" title="${label}" aria-label="${label}">
@@ -153,17 +153,7 @@ function carryBar(run, lane) {
   });
   if (!slots.length) slots.push(`<span class="haul-empty">${run.assigned ? 'No trucks available' : 'No trucks assigned'}</span>`);
   else if (gap) slots.push(`<span class="haul-gap" style="flex-grow:${gap}" title="Missing truck space">−${gap}</span>`);
-  const context = lane.to === 'crossroads' ? 'cap '+demand : demand ? 'of '+demand : 'no order';
-  return `<span class="haul-manifest"><span class="haul-head"><span><strong>${run.quantity} ${unit}</strong> · ${context}</span>${status}</span><span class="haul-slots">${slots.join('')}</span></span>`;
-}
-
-function fulfillment(routes, forecast, ordered, unit) {
-  const received = routes.reduce((sum, l) => sum + forecast.lanes[l.id].quantity, 0);
-  const delta = received - ordered;
-  const multi = routes.length > 1;
-  const status = delta < 0 ? (multi ? '−'+(-delta)+' short' : '! '+unit(-delta)+' short of '+ordered+' ordered') :
-    (multi ? '✓ Met' : '✓ Order met') + (delta ? ' · +'+delta+' spare' : '');
-  return `<div class="fulfill-stamp ${delta < 0 ? 'short' : 'ok'}${multi ? ' multi' : ''}">${multi ? '<span>Combined delivery · <b>'+received+' / '+unit(ordered)+'</b></span>' : ''}<strong>${status}</strong></div>`;
+  return `<span class="haul-manifest"><span class="haul-slots">${slots.join('')}</span></span>`;
 }
 
 function tidewayShare(state, forecast, id, cargo, ordered) {
@@ -192,13 +182,13 @@ export function stationNow(state, forecast, id) {
   }).join('')}</div></section>`;
 }
 
-function routeRow(lane, forecast, toward) {
+function routeRow(lane, forecast, outbound) {
   const run = forecast.lanes[lane.id];
+  const label = outbound ? 'To ' + townName[lane.to] : 'From ' + townName[lane.from];
   if (!run.quantity && !run.assigned && !run.remaining && (!run.blocked || run.blocked === 'unassigned')) {
-    return button('route', `<b>${roadName(lane)}</b><span>${townName[lane.from]} → ${townName[lane.to]}</span><small>Idle ›</small>`,lane.id,'route-row idle');
+    return button('route', `<span class="route-head"><b>${label}</b><small>Idle</small></span>`, lane.id, 'route-row idle');
   }
-  const place = toward ? 'To ' + townName[lane.to] : 'From ' + townName[lane.from];
-  return button('route', `<span class="route-head"><b>${place}</b><span>${Math.min(run.remaining,run.stock)} ${lane.cargo === 'beams' ? 'bm' : 'plt'}</span></span>${carryBar(run,lane)}`,lane.id,'route-row');
+  return button('route', `<span class="route-head"><b>${label}</b>${routeTarget(lane, run)}</span>${carryBar(run,lane)}`, lane.id, 'route-row');
 }
 
 // Both the inline and pinned forecasts address the same simulation lane.
@@ -207,12 +197,11 @@ export function routeLoadCargo(lane, forecast, { focused, priority, pinned, cont
   const focus = button('focus-cargo',bandName[lane.cargo],lane.id,'band-focus',`aria-pressed="${focused}"`);
   const first = button('dispatch-order',priority?'First dispatch':'Priority',lane.id,'priority-link'+(priority?' on':''));
   const pin = button('pin-forecast',icon('pin'),lane.id,'pin-forecast',`aria-label="${pinned?'Unpin':'Pin'} road forecast" aria-pressed="${pinned}"`);
-  const ready = Math.min(run.remaining,run.stock);
   return `<section class="cargo-box cargo-${lane.cargo} route-drop${focused?' focused':''}" data-lane="${lane.id}"><h4>${focus}${first}${pin}</h4>${content}
-    <div class="route-head load-head"><b>Ordered/On-hand</b><span>${(lane.cargo==='beams'?beamUnit:plt)(ready)}</span></div>${carryBar(run,lane)}${roster}</section>`;
+    <div class="route-head load-head"><b>Ordered/On-hand</b>${routeTarget(lane, run)}</div>${carryBar(run,lane)}${roster}</section>`;
 }
-export function forecastBox(day,content,cls='') {
-  return `<section class="forecast-box station-detail ${cls}"><h3>Day ${day} forecast</h3>${content}</section>`;
+export function forecastBox(day,content,cls='',direction='') {
+  return `<section class="forecast-box station-detail ${cls}"><h3>Day ${day}${direction ? ' '+direction : ''} forecast</h3>${content}</section>`;
 }
 
 // Expected, worked like a sum: production, storage and received above a rule, the total beneath.
@@ -240,10 +229,34 @@ function storedSum(forecast, id, cargo, received, shipped) {
   const parts = [['Storage', left], ['Received', received], ['Spoiled', -spoiled]].filter(([, n], i) => n || i === 0);
   return `<dl class="sum stored-sum">${parts.map(([label, n], i) =>
     `<div class="formline part"><dt>${label}</dt><dd>${i ? (n < 0 ? '−&nbsp;' : '+&nbsp;') : ''}${pallets(Math.abs(n))}</dd></div>`).join('')}${
-    `<div class="formline total stored-box"><dt>End-of-day stock</dt><dd>${pallets(stored)}</dd></div>`}</dl>`;
+    `<div class="formline total stored-box"><dt>Ready for Day ${forecast.day + 1}</dt><dd>${pallets(stored)}</dd></div>`}</dl>`;
 }
 
-const forecastSection = (title, boxes) => boxes ? `<section class="station-detail"><h3>${title}</h3>${boxes}</section>` : '';
+function hubLeg(routes, forecast, outbound, footer = '') {
+  const heading = outbound ? '↑ Outbound' : '↓ Inbound';
+  return `<div class="hub-leg ${outbound ? 'out' : 'in'}"><div class="hub-leg-head"><b>${heading} · Day ${forecast.day}</b><small>Ordered/On-hand</small></div>
+    ${routes.map(l => routeRow(l, forecast, outbound)).join('')}${footer}</div>`;
+}
+
+function coverage(day, demand, stored) {
+  // Stage whole pallets to cover the projected order.
+  const estimate = Math.ceil(demand);
+  if (!estimate) return '';
+  const shortfall = estimate - stored;
+  return `<div class="coverage"><span>Day ${day} outbound est. · ${plt(estimate)}</span>
+    ${shortfall > 0 ? `<strong class="short">−${shortfall} short</strong>` : '<strong>✓ Covered</strong>'}</div>`;
+}
+
+function marketCargo(cargo, ordered, inbound, forecast, extra = '') {
+  const routes = inbound.filter(l => l.cargo === cargo);
+  const delivered = routes.reduce((sum, l) => sum + forecast.lanes[l.id].quantity, 0);
+  const missing = ordered - delivered;
+  const status = missing > 0 ? `<em class="route-status stop">−${missing} short</em>` :
+    '<span class="order-met" role="img" aria-label="Order met">✓</span>';
+  const amount = cargoAmount(cargo, ordered);
+  const order = `<span class="band-figure"><small>Ordered</small> ${amount} ${status}</span>`;
+  return cargoBox(cargo, routeCaption(routes.map(l => routeRow(l, forecast, false)).join('')) + extra, order);
+}
 
 export function stationDetails(state,forecast,id) {
   const lanes = activeLanes(state);
@@ -255,44 +268,33 @@ export function stationDetails(state,forecast,id) {
   const day = forecast.day;
 
   if (id === 'crossroads') {
-    const boxes = Object.keys(DEPOT_LIMIT).map(c => {
+    const [, next] = forecastWeek(state, 2);
+    return Object.keys(DEPOT_LIMIT).map(c => {
       const arrivals = inbound.filter(l => l.cargo === c), departures = outbound.filter(l => l.cargo === c);
       const total = routes => routes.reduce((n,l) => n+forecast.lanes[l.id].quantity,0);
       const received = total(arrivals), shipped = total(departures), net = received - shipped;
-      const flow = `<div class="hub-flow"><div><small>Stock now</small><b>${node.stock[c]}/${DEPOT_LIMIT[c]}</b></div><i>→</i><div><small>Outbound today</small><b>−${shipped}</b></div><i>→</i><div><small>Inbound for tomorrow</small><b>+${received}</b></div><span class="flow-net ${net<0?'neg':'pos'}">Net ${net>=0?'+':''}${net}</span></div>`;
-      return cargoBox(c,flow + `<h4 class="flow-sub">Outbound · Day ${day}</h4>` + routeCaption(departures.map(l=>routeRow(l,forecast,true)).join('')) +
-        `<h4 class="flow-sub">Inbound · stages for Day ${day+1}</h4>` + routeCaption(arrivals.map(l=>routeRow(l,forecast,false)).join('')) + storedSum(forecast,id,c,received,shipped));
+      const flow = `<div class="hub-flow"><div><small>Stock now</small><b>${node.stock[c]}/${DEPOT_LIMIT[c]}</b></div><i>→</i><div><small>Outbound</small><b>−${shipped}</b></div><i>→</i><div><small>Inbound</small><b>+${received}</b></div><span class="flow-net ${net<0?'neg':'pos'}">Net ${net>=0?'+':''}${net}</span></div>`;
+      const closing = storedSum(forecast,id,c,received,shipped);
+      const check = coverage(next.day, next.depotDemand[c], forecast.closingStock[id][c]);
+      return cargoBox(c, flow + hubLeg(departures, forecast, true) + hubLeg(arrivals, forecast, false, closing + check));
     }).join('');
-    return boxes;
   }
 
   // Dispatch: stock that leaves here. Beam runs draw on materials, so they sit in the materials box.
-  const shipped = market ? [] : [id === 'cedar' ? 'food' : 'materials'];
-  const dispatchBoxes = shipped.map(cargo => {
+  if (!market) {
+    const cargo = id === 'cedar' ? 'food' : 'materials';
     const routes = outbound.filter(l => l.cargo === cargo || (l.cargo === 'beams' && cargo === 'materials'));
-    return cargoBox(cargo, `${expectedSum(id, node.stock[cargo], ready(cargo))}${
-      routeCaption(routes.map(l => routeRow(l, forecast, true)).join(''))}`);
-  }).join('');
-  // Road notices and the depot's shop and crew are shown by the location sheet itself (footer, depot operations).
-  const dispatchExtra = '';
-
-  // Receiving: what arrives here, route by route.
-  let receivingBoxes = '';
-  if (market) {
-    receivingBoxes = Object.entries(forecast.demand[id]).filter(([, v]) => v).map(([c, v]) => {
-      return cargoBox(c, `${routeCaption(inbound.filter(l => l.cargo === c).map(l => routeRow(l, forecast, false)).join(''))}${
-        fulfillment(inbound.filter(l => l.cargo === c), forecast, v, pallets)}${tidewayShare(state, forecast, id, c, v)}`, bandFigure('Ordered', plt(v)));
-    }).join('');
-    const beams = forecast.beams[id];
-    const beamRoutes = inbound.filter(l => l.cargo === 'beams');
-    if (beams?.ordered) receivingBoxes += cargoBox('beams',
-      `${routeCaption(beamRoutes.map(l => routeRow(l, forecast, false)).join(''))}${
-        fulfillment(beamRoutes, forecast, beams.ordered, beamUnit)}`, bandFigure('Ordered', beamUnit(beams.ordered)));
+    return cargoBox(cargo, expectedSum(id, node.stock[cargo], ready(cargo)) +
+      routeCaption(routes.map(l => routeRow(l, forecast, true)).join('')));
   }
+
+  const receivingBoxes = Object.entries(forecast.demand[id]).filter(([, v]) => v).map(([c, v]) =>
+    marketCargo(c, v, inbound, forecast, tidewayShare(state, forecast, id, c, v))).join('');
+  const beamOrder = forecast.beams[id]?.ordered;
+  const beams = beamOrder ? marketCargo('beams', beamOrder, inbound, forecast) : '';
   const receivingExtra = (node.terms === 'paused' ? '<strong>Orders paused</strong>' : '') +
     state.contracts.filter(c => c.nodeId === id && c.status === 'active').map(c => `<small>Booking due in ${c.dueDay - state.day} ${c.dueDay - state.day === 1 ? 'day' : 'days'}</small>`).join('');
 
-  return forecastSection('Outbound', dispatchBoxes && dispatchBoxes + dispatchExtra) +
-    forecastSection('Inbound', receivingBoxes && receivingBoxes + receivingExtra);
+  return receivingBoxes + beams + receivingExtra;
 }
 export { atlas, marker, shortageAlert };

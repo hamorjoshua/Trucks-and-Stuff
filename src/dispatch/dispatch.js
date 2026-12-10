@@ -693,7 +693,8 @@ function panelContent(kind, key) {
     const noticeFoot=notice?'<p class="alert-foot notice"><span>'+icon('circle-alert')+notice.name+'</span></p>':'';
     const depot = key==='crossroads';
     const projection = stationDetails(state,forecast,key)+(depot?depotOutlook():'')+shortfalls+noticeFoot;
-    return [names[key],hero+forecastBox(forecast.day,projection)+(depot?depotSettings():'')];
+    const direction = depot ? '' : forecast.demand[key] ? 'receiving' : 'dispatch';
+    return [names[key],hero+forecastBox(forecast.day,projection,'',direction)+(depot?depotSettings():'')];
   }
   if (kind === 'truck') {
     const truck = truckById(key),

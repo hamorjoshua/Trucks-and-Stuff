@@ -12,13 +12,16 @@
   --paper-100: #f3ede0;
   --paper-200: #e9e1ce;
   --paper-050: #faf7ef;
+  --forecast-tray: #e5ddc9;
+  --forecast-head: #d7ceb8;
+  --inset-card: #faf7ef;
   --ink-900: #1d2328;
   --ink-600: #576067;
   --rule-soft: rgba(29, 35, 40, .14);
   --rule-hard: rgba(29, 35, 40, .32);
-  --cargo-food: #9a742b; --cargo-food-tint: #efe0b9;
-  --cargo-mat: #476275;  --cargo-mat-tint: #dfe9f0;
-  --cargo-beam: #8f4a33; --cargo-beam-tint: #edd9d1;
+  --cargo-food: #9a742b; --cargo-food-tint: #f6ebd0; --cargo-food-head: #ecdaae; --cargo-food-ink: #6b4c14;
+  --cargo-mat: #476275;  --cargo-mat-tint: #e8f0f5; --cargo-mat-head: #d6e4ee; --cargo-mat-ink: #2f4758;
+  --cargo-beam: #8f4a33; --cargo-beam-tint: #f5e6e0; --cargo-beam-head: #ebd3c9; --cargo-beam-ink: #6e3420;
   --status-red: #b23a2e; --status-red-tint: #f8e8e6;
   --status-amber: #bd7f1e; --status-amber-tint: #f7f0df;
   --status-green: #3d784b;
@@ -108,10 +111,10 @@ dialog .panel-body > :first-child { margin-top: 0; }
 .control { font-family: var(--sans); }
 .pick { font-family: var(--sans); }
 
-/* ---------- Cargo section band (no box: a tinted strip, then rows on the paper) ---------- */
-.cargo-food { --cargo-edge: var(--cargo-food); --cargo-fill: var(--cargo-food); --cargo-fill-alt: #b38d47; --cargo-tint: var(--cargo-food-tint); }
-.cargo-materials { --cargo-edge: var(--cargo-mat); --cargo-fill: var(--cargo-mat); --cargo-fill-alt: #6a8496; --cargo-tint: var(--cargo-mat-tint); }
-.cargo-beams { --cargo-edge: var(--cargo-beam); --cargo-fill: var(--cargo-beam); --cargo-fill-alt: #ad6a52; --cargo-tint: var(--cargo-beam-tint); }
+/* ---------- Commodity colors and ledger rows ---------- */
+.cargo-food { --cargo-edge: var(--cargo-food); --cargo-fill: var(--cargo-food); --cargo-fill-alt: #b38d47; --cargo-tint: var(--cargo-food-tint); --cargo-head: var(--cargo-food-head); --cargo-ink: var(--cargo-food-ink); }
+.cargo-materials { --cargo-edge: var(--cargo-mat); --cargo-fill: var(--cargo-mat); --cargo-fill-alt: #6a8496; --cargo-tint: var(--cargo-mat-tint); --cargo-head: var(--cargo-mat-head); --cargo-ink: var(--cargo-mat-ink); }
+.cargo-beams { --cargo-edge: var(--cargo-beam); --cargo-fill: var(--cargo-beam); --cargo-fill-alt: #ad6a52; --cargo-tint: var(--cargo-beam-tint); --cargo-head: var(--cargo-beam-head); --cargo-ink: var(--cargo-beam-ink); }
 .station-detail { margin: 0; padding: 0; border: 0; background: none; }
 .station-detail > h3, .station-now > h3 { font: 700 15px/20px var(--sans) !important; margin: 20px 0 8px !important; color: var(--ink-900); text-transform: none; letter-spacing: 0; }
 .station-detail .cargo-box { border: 0; background: none; padding: 0; }
@@ -126,16 +129,18 @@ dialog .panel-body > :first-child { margin-top: 0; }
 .station-detail .cargo-box h4 .pin-forecast svg { width: 15px; height: 15px; }
 .station-detail .cargo-box h4 .pin-forecast[aria-pressed='true'] { color: var(--ink-900); }
 .station-detail .sum { margin: 0; padding: 0; border: 0; }
-.station-detail .sum .formline { border-bottom: 1px solid var(--rule-soft); }
+.station-detail .sum .formline { border-bottom: 0; }
+.station-detail .sum .part { padding: 3px 0; }
+.station-detail .sum .part dt { color: var(--ink-600); }
 .station-detail .sum .total { margin: 0; padding-top: 5px; border-top: 1.5px solid var(--rule-hard); }
-.station-detail .stored-sum { margin: 4px 0 0; padding: 0; border-top: 1px solid var(--rule-soft); }
-.station-detail .stored-sum .stored-box { background: var(--paper-200); padding-inline: 8px; margin-inline: -8px; border-top: 1.5px solid var(--rule-hard); color: var(--ink-900); }
+.station-detail .stored-sum { margin: 6px 0 0; border: 0; }
+.station-detail .stored-sum .stored-box { background: transparent; padding-inline: 0; margin-inline: 0; border-top: 1.5px solid var(--rule-hard); color: var(--ink-900); }
 .station-detail .stored-sum .stored-box :is(dt, dd) { color: var(--ink-900); }
 
 .route-caption { display: flex; justify-content: space-between; padding: 8px 0 0; font: 700 10px/14px var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-600); }
 
 /* ---------- Unified forecast bar: route and figure / bar / one meta line ---------- */
-.station-detail .route-row { padding: 8px 0 8px; border: 0; border-bottom: 1px solid var(--rule-soft); }
+.station-detail .route-row { padding: 4px 0; border: 0; }
 .station-detail .route-caption + .route-row { padding-top: 4px; }
 .station-detail .route-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font: 600 13px/18px var(--sans); color: var(--ink-900); }
 .station-detail .route-head b { font-weight: 600; }
@@ -657,12 +662,14 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .silo-tank { display:flex; align-items:flex-end; width:28px; height:48px; border:1px solid var(--rule-hard); border-radius:3px; background:var(--paper-200); overflow:hidden; }
 .silo-fill { width:100%; background:var(--cargo-edge); }
 .haul-manifest { display:grid; gap:4px; padding-block:4px; }
-.haul-head,.fulfill-stamp.multi,.share-split > div { display:flex; justify-content:space-between; align-items:baseline; gap:6px; }
-.haul-head,.fulfill-stamp,.share-split,.share-pips { font:500 12px/16px var(--sans); }
-.haul-head .tag { padding:0 5px; border-radius:3px; }
-.haul-head .stop,.fulfill-stamp.short strong,.share-pips.loss,.compare .neg,.flow-net.neg { color:var(--status-red); }
-.haul-head .warn,.load-chip.partial { color:#754d0f; background:var(--status-amber-tint); }
-.haul-head .ok,.fulfill-stamp.ok strong,.share-pips.gain,.compare .pos,.flow-net.pos { color:var(--status-green); }
+.share-split > div { display:flex; justify-content:space-between; align-items:baseline; gap:6px; }
+.share-split,.share-pips { font:500 12px/16px var(--sans); }
+.route-target { display:inline-flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:5px; }
+.route-status { display:inline-block; padding:1px 5px; border-radius:4px; font:600 11px/15px var(--sans); white-space:nowrap; }
+.route-status.stop { background:var(--status-red-tint); }
+.route-status.stop,.coverage .short,.share-pips.loss,.compare .neg,.flow-net.neg { color:var(--status-red); }
+.route-status.warn,.load-chip.partial { color:#754d0f; background:var(--status-amber-tint); }
+.order-met,.coverage strong,.share-pips.gain,.compare .pos,.flow-net.pos { color:var(--status-green); }
 .haul-slots { display:flex; flex-wrap:wrap; gap:3px; }
 .haul-slot,.haul-gap,.haul-empty { position:relative; min-width:4.2em; padding:3px; text-align:center; border:1px solid var(--cargo-edge); border-radius:3px; font:600 11px/15px var(--sans); }
 .haul-slot { flex-basis:0; background:var(--paper-050); overflow:hidden; }
@@ -671,13 +678,12 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .haul-slot.empty { border-style:dotted; }
 .haul-gap,.haul-empty { border:1px dashed var(--rule-hard); color:var(--ink-600); }
 .haul-empty { flex:1; }
-.fulfill-stamp { padding:5px 0; border-bottom:1px solid var(--rule-soft); }
 .share-split { padding-top:8px; }
 .share-track { display:flex; height:9px; margin:3px 0; background:var(--paper-200); }
 .share-track i:first-child { background:var(--cargo-edge); }
 .share-track i:last-child { background:repeating-linear-gradient(135deg,#5c6870 0 4px,#89959c 4px 6px); box-shadow:inset 2px 0 var(--paper-050); }
 .share-pips { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }.share-pips > span { letter-spacing:1px; }
-.station-detail .route-row.idle { display:flex; align-items:center; gap:6px; min-height:32px; padding:3px 0; font:500 12px var(--sans); }
+.station-detail .route-row.idle { display:block; min-height:32px; padding:3px 0; font:500 12px var(--sans); }
 .station-detail .route-row.idle small { margin-left:auto; padding:0; }
 .hub-flow,.eq-row { display:flex; align-items:center; justify-content:space-between; gap:4px; }
 .hub-flow { margin:8px 0; }
@@ -686,7 +692,13 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .hub-flow b,.eq-row b { font:700 15px/18px var(--sans); }
 .hub-flow i { color:var(--ink-600); font-style:normal; }
 .flow-net { font:700 11px var(--sans); white-space:nowrap; }
-.station-detail .cargo-box h4.flow-sub { background:none; color:var(--ink-900); border:0; margin:8px 0 0; padding:0; font:700 12px var(--sans); }
+.hub-leg { background:var(--inset-card); border-radius:4px; padding:7px 9px; }
+.hub-leg + .hub-leg { margin-top:8px; }
+.hub-leg-head,.coverage { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:2px 6px; }
+.hub-leg-head { font:700 13px/18px var(--sans); }
+.hub-leg-head small,.coverage { font:500 12px/16px var(--sans); color:var(--ink-600); }
+.coverage { margin-top:5px; }
+.coverage strong { white-space:nowrap; }
 .eq-row { padding:4px 0; }
 .eq-net.negative { color:var(--status-red); }
 .eq-work { font:500 12px/16px var(--sans); }
@@ -708,26 +720,25 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 
 /* Frame the forecast separately from the location and the assignment controls. */
 .forecast-box.station-detail {
-  margin-block:10px; padding:10px; border:1.5px solid var(--rule-hard);
-  border-radius:5px; background:var(--paper-050);
+  margin-block:10px; padding:10px; border:0;
+  border-radius:6px; background:var(--forecast-tray); overflow:hidden;
 }
 .forecast-box.station-detail > h3 {
-  margin:-10px -10px 8px !important; padding:6px 10px; background:var(--paper-200);
-  border-radius:4px 4px 0 0; border-bottom:1px solid var(--rule-hard);
+  margin:-10px -10px 8px !important; padding:6px 10px; background:var(--forecast-head); border:0;
 }
 .forecast-box .cargo-box {
-  background:var(--cargo-tint); border:1.5px solid var(--cargo-edge);
-  border-radius:4px; padding:0 10px 8px;
+  --ink-600:#3f464c; background:var(--cargo-tint); border:0; overflow:hidden;
+  border-radius:5px; padding:0 10px 8px;
 }
 .forecast-box .cargo-box > h4:first-child {
   margin:0 -10px 6px; padding:4px 10px; gap:5px; border-left:0;
-  background:color-mix(in srgb,var(--cargo-edge) 18%,var(--cargo-tint));
+  background:var(--cargo-head); color:var(--cargo-ink);
 }
 .forecast-box .cargo-box + .cargo-box { margin-top:8px; }
 .forecast-box .route-roster { margin-top:4px; padding:0; }
 .forecast-box .band-focus {
   flex:1; min-height:28px; padding:0; text-align:left; font:inherit;
-  color:var(--ink-900); background:none; text-transform:inherit;
+  color:inherit; background:none; text-transform:inherit;
 }
 .band-focus[aria-pressed=true] { text-decoration:underline; text-underline-offset:3px; }
 .forecast-box .priority-link { padding:2px 6px; min-height:24px; font-size:11px; }
@@ -735,8 +746,8 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .route-kicker small { font:600 13px var(--sans); white-space:nowrap; }
 .forecast-box .route-drop.drop-ready { outline:3px solid var(--status-amber); outline-offset:-3px; }
 .panel-pin.forecast-box {
-  margin:0; background:var(--paper-050); padding:8px 12px 10px;
-  border-bottom:1.5px solid var(--rule-hard); box-shadow:0 4px 10px rgba(0,0,0,.16);
+  margin:0; background:var(--forecast-tray); padding:8px 12px 10px;
+  box-shadow:0 4px 10px rgba(0,0,0,.16);
   max-height:30dvh; overflow-y:auto;
 }
 .panel-pin.forecast-box > h3 { margin:-8px -12px 5px !important; }

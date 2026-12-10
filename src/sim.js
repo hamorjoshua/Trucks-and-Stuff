@@ -851,6 +851,11 @@ function summarizeForecast(states, opening) {
   }));
   const laneLoads = Object.fromEntries(Object.keys(first.report.lanes).map(id =>
     [id, mean(s => s.report.lanes[id].quantity)]));
+  // Remaining orders when each depot lane loads, before truck and stock limits.
+  const depotDemand = cargoCounts();
+  for (const lane of activeLanes(first)) {
+    if (lane.from === 'crossroads') depotDemand[lane.cargo] += mean(s => s.report.lanes[lane.id].remaining);
+  }
   const breakdownRisks = {};
   for (const { report } of states) {
     for (const [id, risk] of Object.entries(report.breakdownRisks)) {
@@ -862,13 +867,13 @@ function summarizeForecast(states, opening) {
     operatingProfit: mean(s=>s.report.revenue-s.report.fuel-s.report.service),
     weather: states.every(s=>s.weather===first.weather)?first.weather:null,
     deadlines: opening.contracts.filter(c=>c.status==='active' && c.dueDay===first.day).map(c=>c.nodeId),
-    breakdownRisks, markets, beams, pickups, laneLoads, westbankRival: mean(s => Number(Boolean(s.growth?.tidewayFirst))), shop: Object.values(shop),
+    breakdownRisks, markets, beams, pickups, laneLoads, depotDemand, westbankRival: mean(s => Number(Boolean(s.growth?.tidewayFirst))), shop: Object.values(shop),
     disruptions: first.report.disruptions, cash: mean(s => s.cash), spoiled: mean(s => s.report.spoiled.food),
     laneLoss: mean(s => Number(s.report.shop.some(truck => truck.laneId !== 'idle'))),
   };
 }
 
-export function forecastWeek(state) {
+export function forecastWeek(state, daysAhead = 7) {
   // Each truck/day gets a stratified set of independent-of-live mechanical draws.
   // An odd stride permutes the 16 bins so a truck does not always fail on the same paths.
   const simulate = (previous, index, projectedWeather) => advanceDay(previous, {
@@ -886,7 +891,7 @@ export function forecastWeek(state) {
     paths = paths.map((first, i) => i === 0 ? first : simulate(state, i));
   }
   const days = [summarizeForecast(paths, state)];
-  for (let offset = 2; offset <= 7; offset++) {
+  for (let offset = 2; offset <= Math.min(daysAhead, 7); offset++) {
     const samples = weatherSamples(state.day + offset);
     paths = paths.map((previous, i) => simulate(previous, i, samples[i]));
     days.push(summarizeForecast(paths, state));
