@@ -1,5 +1,4 @@
 import { decisionLens } from './planning.js';
-import { goals, contracts } from './office.js';
 import {
   FAIRHAVEN_COST,
   FAIRHAVEN_DAY,
@@ -118,7 +117,7 @@ function regional(state, file, donor, first) {
     `${priority}<div class="signatures">${signature}${impression}</div>` +
     (signed
       ? `<footer class="filed">${icon('check')} Carrier’s copy${day ? ' · opens Day ' + (day + 1) : ''}</footer>`
-      : `<footer class="sign-actions">${button('comparison', '7-day outlook', '', 'quiet')}${button(fair ? 'sign' : 'open-site', 'Accept', file.id, 'stamp', state.cash < cost ? 'disabled' : '')}</footer>`);
+      : `<footer class="sign-actions">${button('comparison', '7-day outlook', '', 'quiet')}${button(fair ? 'sign' : 'open-site', 'Sign · '+money(cost), file.id, 'stamp', state.cash < cost ? 'disabled' : '')}</footer>`);
   return letter(
     descriptor,
     file.title,
@@ -182,17 +181,10 @@ export function correspondence(state, file, donor, first) {
       'Depot delivery',
       '<p>One food lot is available for immediate delivery to Crossroads during the harvest shortage.</p>',
       line('Quantity', lot + ' pallets') + line('Price', money(lot * RELIEF_PRICE)) + estimate,
-      `<footer class="sign-actions">${button('relief', 'Buy food', '', 'stamp', proposal === state ? 'disabled' : '')}</footer>`,
+      `<footer class="sign-actions">${button('relief', 'Buy food · '+money(lot*RELIEF_PRICE), '', 'stamp', proposal === state ? 'disabled' : '')}</footer>`,
       file.id,
     );
   } else if (file) body = regional(state, file, donor, first);
-  const active=contracts(state);
-  const trays=[['Promised',files.filter(f=>f.order?.status==='active')],['Offered',files.filter(f=>f.order?.status==='open' || !f.order && f.note!=='Filed agreement').sort((a,b)=>(b.order?.expiresDay??state.day)-(a.order?.expiresDay??state.day))]];
-  const tray=([name,items])=>`<section class="desk-tray"><h2>${name}</h2><div class="desk-list">${items.map(f=>{
-    const c=active.find(c=>c.id===f.id);
-    return button('read',`<strong>${f.title}</strong><small>${c?c.delivered+'/'+c.quantity+' pallets · '+(c.dueDay-state.day)+'d · '+c.outlook:f.note}</small>`+
-      (c?`<progress value="${c.delivered}" max="${c.quantity}"></progress><small>${money(c.reward)} reward · ${money(c.penalty)} penalty</small>`:f.order?`<small>Expires day ${f.order.expiresDay}</small>`:''),f.id,'desk-card',`aria-pressed="${f.id===file?.id}"`);
-  }).join('')||'<small>Tray empty</small>'}</div>${items.some(f=>f.id===file?.id)?body:''}</section>`;
-  const filed=files.filter(f=>!trays.some(([,items])=>items.includes(f)));
-  return `<main class="contract-page"><div class="tray-head"><h1>Letters</h1></div><div class="letter-well desk">${trays.map(tray).join('')}<section class="desk-tray"><h2>Goals</h2>${goals(state)}</section>${filed.length?tray(['Filed',filed]):''}</div></main>`;
+  return `<main class="contract-page"><div class="tray-head"><h1>Letters</h1>
+    ${button('tray','Tray · '+files.length,'','frame-button')}</div><div class="letter-well">${body}</div></main>`;
 }

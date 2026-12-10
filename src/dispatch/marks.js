@@ -29,3 +29,7 @@ const shapes = {
 export function mark(key) {
   return `<svg class="field-mark" viewBox="0 0 24 24" aria-hidden="true">${shapes[key]}</svg>`;
 }
+
+export function truckMark(type) {
+  return `<g class="field-mark" aria-hidden="true">${shapes[type]}</g>`;
+}
