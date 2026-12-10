@@ -4,14 +4,14 @@
 
 *Trucks & Stuff* is a mobile game about running a small regional trucking network. The main screen is a map of the region. The player taps towns and roads on that map to plan the day's freight.
 
-We need a new illustration for that map, drawn from scratch. The game draws its own lines, town markers and labels on top of the picture. Your job is the picture underneath: a beautiful, readable landscape whose roads and towns sit exactly where the game expects them.
+We need a new illustration for that map, drawn from scratch. The game draws its own lines, town markers and labels on top of the picture. Your job is the picture underneath: a believable, beautiful landscape that a real county could have looked like. Once it is finished, we trace the game's roads and town positions from your picture, so put the roads where real roads would go.
 
 The attached plan images show what to draw. Each has a white background with black lines, and each road is labelled in grey with its name:
 
 - **Each black dot** is a place.
 - **Each black line** is a road.
 
-Treat the plans as fixed. The landscape works around the roads, never the other way.
+The plans fix **which places connect to which**, and **roughly where each place is**. They are a diagram, not a drawing of the roads: the smooth curves are only diagram lines. Real roads follow the land, and so should yours (see the rules below).
 
 ## Eight versions of one picture
 
@@ -60,13 +60,24 @@ A hand-drawn bird's-eye view of a regional landscape, like an old survey print o
 
 ## Rules the picture must follow
 
-1. **Roads go exactly where the lines are.** Paint each line as a road ribbon of modest width, in the surface its class calls for (see *The roads and their character*). Follow the curves faithfully. The game lays its route line directly on top of this road.
-2. **No other main roads.** Don't add highways, extra connecting roads or railways that could be mistaken for a route. Tiny farm tracks or footpaths are fine only if they are very faint and short.
+1. **Roads follow the land, not the diagram.** Draw each road the way a road built in the 1920s and 30s would actually run. It follows valleys and rivers, bends around hills, and climbs slopes at an angle. Across flat farmland it runs straight along field edges, with the odd square turn at a property line. Keep each road leaving its towns in roughly the direction the plan shows, and keep the route recognisable. It may wander up to about 5% of the canvas width from the plan line. **Avoid perfect arcs, ellipses, and pairs of roads that mirror each other.** Paint each road in the surface its class calls for (see *The roads and their character*). The game will trace its route line along your road.
+2. **The county has ordinary minor roads too, but no extra main ones.** Draw the lanes a real county has: farm lanes, driveways up to farmsteads and a few dirt side roads. Keep them clearly thinner and paler than any route, so nobody mistakes one for a route. Don't add highways, extra connecting main roads or railways.
 3. **Where two roads cross, draw a plain crossing.** Don't add a town or anything that suggests the roads connect. Several lines cross on purpose (for example, County Road 18 crosses US 24 and State Route 3).
 4. **Water never covers a road.** Where a road meets water, draw a bridge.
-5. **Each place sits on its dot.** The dot is where the game puts the place's marker. Centre the settlement on the dot and keep it compact, roughly a circle about 12% of the canvas width across. Below and beside each dot the game places a small label card (about a quarter of the canvas wide), so avoid putting the only important detail of a place there.
-6. **Keep road corridors clean.** Apart from each road's own small landmarks, don't put dark masses (dense forest, cliffs or shadows) right along the roads, so the overlaid lines stay readable. Woods and hills belong in the spaces between roads.
-7. **Some roads share both ends but are separate.** Crossroads and Northmarket are joined by US 36 (curving north) and State Route 9 (curving south). Crossroads and Lakeside are joined by US 59 (curving west) and State Route 52 (curving east). Draw each pair as two distinct roads, as in the plan. Don't merge them.
+5. **Each place sits near its dot and is sized like the real thing.** The dot is roughly where the game puts the place's marker; we will move the marker to wherever you put the place's centre, if it's within about 3% of the dot. A market town is a real town, with streets and houses spreading out along its roads, not a cluster of buildings on bare grass. Below and beside each place the game puts a small label card (about a quarter of the canvas wide), so don't put a place's only important detail there.
+6. **Keep the roads visible.** Don't hide a road under tree canopy or deep shadow, so the game's line on top stays readable. Woods are otherwise welcome right up to a road, as they would be in life.
+7. **Some roads share both ends but are separate.** Crossroads and Northmarket are joined by US 36 (the northern road) and State Route 9 (the southern road). Crossroads and Lakeside are joined by US 59 (the western road) and State Route 52 (the eastern road). Each pair is two different roads, built at different times for different reasons. Keep them well apart and make them look different: different routes, bends and country. Don't merge them, and don't draw them as matching curves.
+
+## Make it real
+
+The picture should hold up as a believable place. Most of what makes a bird's-eye map look fake is breaking these:
+
+- **One consistent scale.** A house is a few road-widths across. A tree is smaller than a house. A town is many houses. Nothing is a giant prop.
+- **One light.** Light comes from one direction (upper left), with consistent cast shadows on buildings, trees and hills.
+- **The land makes sense.** Water runs downhill, along valley floors, to the sea or the lake. Farms sit on flat land near roads and water. Woods sit on steep slopes, ridges and wet ground. Fields are fitted to the terrain, in irregular patchworks of different crops and fallow ground, with hedgerows and fences.
+- **Everything is connected.** Every farmstead has a lane to a road. Buildings sit in yards with fences, outbuildings and paths. Nothing floats on its own in empty grass.
+- **Crossroads Depot is a working junction town**, not a yard in a field. Give it a main street, freight warehouses with loading docks, a truck yard, houses and a water tower. The roads come into it from different sides through the town, as roads do. They don't all converge on one point.
+- **Variety, not stamps.** Avoid repeated identical tree clumps, uniform airbrushed grass, and evenly sprinkled props. Real country has big empty fields next to dense woods, and clusters next to gaps.
 
 ## Places
 
@@ -78,7 +89,7 @@ Positions are given as a percentage of the canvas width (x, from the left) and h
 | Cedar Farms | 17 | 19 | The region's farm country. It has a patchwork of fields, orchards, barns, silos and a packing shed where fresh food is loaded onto trucks. |
 | Steelworks | 79 | 15 | An industrial mill in the north-east hills. It has tall brick smokestacks with drifting smoke, long sheds, a rolling mill and slag heaps. It makes steel beams and building materials. |
 | Westbank *(expansion)* | 10 | 38 | A small market town on the west side of the region, possibly on the west bank of a river. It's modest, because it joins the game later. |
-| Crossroads Depot | 48 | 48 | The heart of the network: a freight depot where eight roads meet. It has warehouses, loading docks, a fenced truck yard and a water tower. The open yard should sit right on the dot so all the roads visibly meet there. |
+| Crossroads Depot | 48 | 48 | The heart of the network: a freight depot where eight roads meet. It has warehouses, loading docks, a fenced truck yard and a water tower. It is a small working town around the depot, and the roads reach it from all sides through its streets. |
 | Northmarket | 82 | 51 | A market town in the east with a brick main street, a market square and a church spire. |
 | Bayport | 10 | 69 | A small harbour on the west coast. It has docks, a crane, warehouses and a freighter or two. The sea occupies the lower-left edge of the canvas around and below it. Building materials arrive here by ship. |
 | Lakeside | 50 | 89 | A town on the shore of a lake near the bottom centre. It has houses, a church and a small pier. Put the lake beside or below the town; four roads approach it from the north, west and east, and the lake must not cover them. |
@@ -100,7 +111,7 @@ Even so, keep every road ribbon modest. The widest should be only a little wider
 
 ### Landmarks
 
-Landmarks sit **beside** the road, never on it. They are small, a few to each road, spaced along its length and not bunched at the towns. None of them carries readable text: signs and billboards are blank shapes. Where a landmark is a bridge, it carries the road over water.
+Landmarks sit **beside** the road, never on it, at the same scale as everything else. Use one or two for each road where they make sense in the landscape, and skip any that don't fit. They should belong to the place (a diner at a bend near a town, a mill on the river), not be set out evenly along the road. None of them carries readable text: signs and billboards are blank shapes. Where a landmark is a bridge, it carries the road over water.
 
 | Road | Runs | Class | Character and landmarks |
 |---|---|---|---|
@@ -122,7 +133,7 @@ Where two roads leave the same town side by side, as at Crossroads Depot, their 
 
 ## Landscape filling the rest
 
-Rolling hills, woods, farmland and a river or two are all welcome between the roads. Follow the rules above: bridges wherever water meets a road, no extra main roads, and quiet ground along the road corridors. A river that comes down from the northern hills and reaches the sea near Bayport would tie the west side together nicely, as long as it doesn't run along a road. Rivers, coast and hills belong to the base picture; expansions never move them.
+Rolling hills, woods, farmland and a river or two are all welcome between the roads. Follow the rules above: bridges wherever water meets a road, and no extra main roads. A river that comes down from the northern hills and reaches the sea near Bayport would tie the west side together nicely, as long as it doesn't run along a road. Rivers, coast and hills belong to the base picture; expansions never move them.
 
 ## Deliverable
 
