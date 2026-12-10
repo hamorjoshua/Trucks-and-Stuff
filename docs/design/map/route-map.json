@@ -1,0 +1,224 @@
+{
+ "towns": {
+  "fairhaven": [
+   45.0,
+   8.75
+  ],
+  "cedar": [
+   17.0,
+   19.166666666666668
+  ],
+  "steelworks": [
+   79.0,
+   15.416666666666668
+  ],
+  "westbank": [
+   9.5,
+   37.5
+  ],
+  "crossroads": [
+   48.0,
+   47.5
+  ],
+  "northmarket": [
+   81.5,
+   50.83333333333333
+  ],
+  "bayport": [
+   9.5,
+   69.16666666666667
+  ],
+  "lakeside": [
+   50.0,
+   88.75
+  ],
+  "quarry": [
+   86.5,
+   90.41666666666667
+  ]
+ },
+ "lanes": {
+  "cedar-fairhaven": {
+   "from": "cedar",
+   "to": "fairhaven",
+   "controls": [
+    [
+     25.0,
+     11.666666666666666
+    ],
+    [
+     36.0,
+     7.916666666666666
+    ]
+   ]
+  },
+  "cedar-crossroads": {
+   "from": "cedar",
+   "to": "crossroads",
+   "controls": [
+    [
+     28.000000000000004,
+     26.666666666666668
+    ],
+    [
+     38.0,
+     38.333333333333336
+    ]
+   ]
+  },
+  "steelworks-crossroads": {
+   "from": "steelworks",
+   "to": "crossroads",
+   "controls": [
+    [
+     68.0,
+     23.333333333333332
+    ],
+    [
+     52.0,
+     35.0
+    ]
+   ]
+  },
+  "steelworks-northmarket": {
+   "from": "steelworks",
+   "to": "northmarket",
+   "controls": [
+    [
+     80.0,
+     27.500000000000004
+    ],
+    [
+     82.0,
+     39.166666666666664
+    ]
+   ]
+  },
+  "steelworks-lakeside": {
+   "from": "steelworks",
+   "to": "lakeside",
+   "controls": [
+    [
+     102.0,
+     18.333333333333332
+    ],
+    [
+     101.0,
+     81.66666666666667
+    ]
+   ]
+  },
+  "crossroads-northmarket-food": {
+   "from": "crossroads",
+   "to": "northmarket",
+   "controls": [
+    [
+     62.0,
+     41.66666666666667
+    ],
+    [
+     73.0,
+     36.666666666666664
+    ]
+   ]
+  },
+  "crossroads-northmarket-materials": {
+   "from": "crossroads",
+   "to": "northmarket",
+   "controls": [
+    [
+     63.0,
+     55.00000000000001
+    ],
+    [
+     76.0,
+     64.16666666666667
+    ]
+   ]
+  },
+  "crossroads-lakeside-food": {
+   "from": "crossroads",
+   "to": "lakeside",
+   "controls": [
+    [
+     37.0,
+     60.0
+    ],
+    [
+     34.0,
+     80.0
+    ]
+   ]
+  },
+  "crossroads-lakeside-materials": {
+   "from": "crossroads",
+   "to": "lakeside",
+   "controls": [
+    [
+     60.0,
+     64.16666666666667
+    ],
+    [
+     67.0,
+     79.16666666666666
+    ]
+   ]
+  },
+  "crossroads-westbank-materials": {
+   "from": "crossroads",
+   "to": "westbank",
+   "controls": [
+    [
+     36.0,
+     43.333333333333336
+    ],
+    [
+     22.0,
+     37.5
+    ]
+   ]
+  },
+  "bayport-crossroads": {
+   "from": "bayport",
+   "to": "crossroads",
+   "controls": [
+    [
+     23.0,
+     66.66666666666666
+    ],
+    [
+     36.0,
+     55.00000000000001
+    ]
+   ]
+  },
+  "cedar-lakeside": {
+   "from": "cedar",
+   "to": "lakeside",
+   "controls": [
+    [
+     26.0,
+     58.333333333333336
+    ],
+    [
+     23.0,
+     90.83333333333333
+    ]
+   ]
+  },
+  "quarry-lakeside": {
+   "from": "quarry",
+   "to": "lakeside",
+   "controls": [
+    [
+     78.0,
+     95.83333333333334
+    ],
+    [
+     62.0,
+     95.0
+    ]
+   ]
+  }
+ }
+}
