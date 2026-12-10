@@ -1976,3 +1976,8 @@ dialog[open]:not(.planning) {
 .station-now .warehouse-bar i { display:block; height:100%; background:var(--cargo-fill); }
 .station-now .warehouse small { font:600 13px var(--label); color:#3b4a4f; }
 .station-now .formline + .warehouse { border:0; }
+
+/* Route popup: the road's name heads it, then where it runs, the cargo and the trucks. */
+.route-sheet { display:grid; gap:8px; padding-block:6px; }
+.route-sheet .route-kicker { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font:700 19px var(--label); }
+.route-sheet .route-kicker i { font-style:normal; color:var(--rule); }

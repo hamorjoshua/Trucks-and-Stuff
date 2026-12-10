@@ -68,6 +68,7 @@ import {
   row,
   wear,
   stamp,
+  roadName,
 } from './paper.js';
 
 let state, forecast, current, laneId, donorId, session;
@@ -150,13 +151,13 @@ function mapScreen() {
   else alertKey = null;
   const alerts = forecast.shortage.length;
   const boardLabel = state.stopCard ? 'Clock stopped' : alerts ? 'Board · '+alerts : 'Board';
-  return `<main class="map-page ${laneId ? 'withdrawn' : ''}"><header class="atlas-title">
+  return `<main class="map-page ${laneId && !routeView ? 'withdrawn' : ''}"><header class="atlas-title">
     <div><small class="atlas-date"><span class="atlas-mode">${draft ? 'Draft' : 'Forecast'} · </span>Day ${forecast.day} · ${CONDITIONS[forecast.weather].name}</small><h1>Freight atlas</h1></div>
     ${button('zoom',zoomed?'−':'+','','frame-button atlas-zoom',`aria-label="${zoomed?'Zoom out':'Zoom in'}" aria-pressed="${zoomed}"`)}
     ${draft ? button('plan-park','Park in reserve','idle','frame-button park-unit') : `<div class="atlas-tools">${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':''),'aria-label="Dispatch board, '+(state.stopCard?'clock stopped: '+escapeText(state.stopCard)+', ':'')+alerts+' shortages"')}
     ${button('planner','Plan<span class="dispatch-word">&nbsp;dispatch</span>','','frame-button plan-launch','aria-label="Plan dispatch"')}</div>`}</header>
     ${atlas(state,forecast,laneId,draft?.forecast)}
-    ${laneId && !draft ? laneSheet(currentLane(),cause ? gap : null) : ''}</main>`;
+    ${laneId && !draft && !routeView ? laneSheet(currentLane(),cause ? gap : null) : ''}</main>`;
 }
 function fleetScreen() {
   const idle = roster(state, 'idle').length;
@@ -335,6 +336,8 @@ function nearestRoad(hit, x, y) {
   return best;
 }
 let planPage, draft, planUnit, receiptTimer, drawer = 'peek', zoomed = false;
+// True while a route popup is open: the route stays highlighted on the map without its docket.
+let routeView = false;
 function beginDraft() {
   if (draft) return;
   planPage = 'routes';
@@ -522,7 +525,7 @@ function panelContent(kind, key) {
   }
   if(kind==='bundle') {
     const selected=laneById(key);
-    return ['Choose a route', activeLanes(state).filter(l=>l.from===selected.from && l.to===selected.to).map(l=>pick('lane',l.id,cargoName[l.cargo]+' · '+forecast.lanes[l.id].assigned+' trucks',forecast.lanes[l.id].quantity+' due')).join('')];
+    return ['Choose a route', activeLanes(state).filter(l=>l.from===selected.from && l.to===selected.to).map(l=>pick('route',l.id,cargoName[l.cargo]+' · '+forecast.lanes[l.id].assigned+' trucks',forecast.lanes[l.id].quantity+' due')).join('')];
   }
   if(kind==='pair') {
     const gap=forecast.shortage.find(g=>gapKey(g)===key);
@@ -663,6 +666,16 @@ function panelContent(kind, key) {
           .join('') +
         rivalDispatch(forecast.rival),
     ];
+  if (kind === 'route') {
+    const l = laneById(key), run = forecast.lanes[l.id];
+    const from = short[l.from] === 'Cedar' ? 'Cedar Farms' : short[l.from];
+    return [roadName(l), `<div class="route-sheet">
+      <div class="route-kicker"><span>${from} <i>→</i> ${short[l.to]}</span>${button('dispatch-order', state.priority === l.id ? 'First dispatch' : 'Priority', l.id, 'priority-link')}</div>
+      <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
+      ${loadBar(l, run, from)}
+      <div class="allocation">${allocation(l, run)}</div>
+      ${loadingForecast(l, run)}</div>`];
+  }
   if (kind === 'town') {
     const lanes = activeLanes(state).filter((l) => l.from === key || l.to === key);
     const n = state.nodes[key],
@@ -888,6 +901,11 @@ function refreshPanel(reset = false) {
 function close() {
   if (dialog.open) dialog.close();
   details = null;
+  if (routeView) {
+    routeView = false;
+    laneId = null;
+    render();
+  }
 }
 function noise(frequency = 1100, volume = 0.55) {
   if (!sound) return;
@@ -1149,8 +1167,16 @@ function take(a, k) {
       'figure',
       'short-note',
       'donor',
+      'route',
     ].includes(a)
   ) {
+    if (a === 'route') {
+      // The route popup works on the chosen lane, so the docket's own controls inside it still apply.
+      alertKey = null;
+      laneId = k;
+      routeView = true;
+      render();
+    }
     openPanel(a, k);
     return;
   }

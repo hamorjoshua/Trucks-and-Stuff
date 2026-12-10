@@ -64,3 +64,27 @@ To be decided. A route screen should open from a route row on a town sheet and f
 The location images take too much height (a squarish plate, 154px tall, half the sheet's width).
 Bracketed for now: on market sheets the space beside the image holds Confidence and its thresholds,
 so resizing the image means deciding where that goes.
+
+## Route popup (first version)
+
+Tapping a route row on a town sheet, or a road on the map, opens a route popup like the town popup.
+On a phone, a road carrying two cargos still opens the "Choose a route" picker first, because the
+tap zone is ambiguous; picking a cargo opens its popup. For now the popup holds the docket's
+contents: where the road runs, Priority, cargo and distance, the load bar, the dispatch limit and
+Options, and the loading forecast. Shortage alerts still open the old docket.
+
+Road names, one per road and shared by every cargo on it:
+
+| Road | Name |
+| --- | --- |
+| Cedar – Crossroads | State Route 14 |
+| Bayport – Crossroads | State Route 3 |
+| Steelworks – Crossroads | State Route 7 |
+| Crossroads – Northmarket | US 36 |
+| Crossroads – Westbank | US 36 |
+| Crossroads – Lakeside | US 59 |
+| Cedar – Lakeside | County Road 18 |
+| Steelworks – Northmarket | State Route 21 |
+| Steelworks – Lakeside | County Road 40 |
+| Cedar – Fairhaven | County Road 2 |
+| Quarry – Lakeside | County Road 11 |

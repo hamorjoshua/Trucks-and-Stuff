@@ -74,7 +74,7 @@ function atlas(state, forecast, selected, baseline) {
   const keys = lanes
     .map(
       (l) =>
-        `<path class="road-hit" d="${path(l)}" data-act="${baseline?'plan-map-route':'lane'}" data-key="${l.id}" tabindex="0" role="button" aria-pressed="${l.id === selected}" aria-label="Open ${laneLabel(l)}"/>`,
+        `<path class="road-hit" d="${path(l)}" data-act="${baseline?'plan-map-route':'route'}" data-key="${l.id}" tabindex="0" role="button" aria-pressed="${l.id === selected}" aria-label="Open ${laneLabel(l)}"/>`,
     )
     .join('');
   const trucks = lanes.flatMap((l, i) => forecast.lanes[l.id].trucks.filter(t => t.loaded).map((t, j) =>
@@ -183,7 +183,7 @@ function routeRow(lane, forecast, toward) {
     `${run.quantity} taken by ${n} ${n === 1 ? 'truck' : 'trucks'}` +
     (run.quantity < available ? ` · <strong>${available - run.quantity} not taken${why ? ' · ' + why : ''}</strong>` : '');
   const place = toward ? 'To ' + townName[lane.to] : 'From ' + townName[lane.from];
-  return button('lane', `<span class="route-head"><b>${place}${beam ? ' · beams' : ''}</b><span>${heading}</span></span>${
+  return button('route', `<span class="route-head"><b>${place}${beam ? ' · beams' : ''}</b><span>${heading}</span></span>${
     available ? carryBar(loads, available, note, 'not taken') : `<small>${note}</small>`}`, lane.id, 'route-row');
 }
 
