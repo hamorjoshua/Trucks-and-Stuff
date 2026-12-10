@@ -124,7 +124,7 @@ function carryBar(loads, of, note, rest = 'left behind') {
     const width = of ? 100 * load.pallets / of : 0;
     return `<i style="width:${width}%" title="No. ${load.id} · ${load.pallets} to ${load.to}">${width >= 22 ? `No. ${load.id} · ${load.pallets}` : width >= 12 ? `No. ${load.id}` : ''}</i>`;
   }).join('');
-  // Pallets no truck takes fill the rest of the bar, crosshatched, with their count.
+  // Pallets no truck takes fill the rest of the bar in diagonal lines, with their count.
   const left = Math.max(0, of - carried);
   const restWidth = of ? 100 * left / of : 0;
   const restBlock = left ? `<b class="left" style="width:${restWidth}%" title="${left} ${rest}">${restWidth >= 7 ? left : ''}</b>` : '';

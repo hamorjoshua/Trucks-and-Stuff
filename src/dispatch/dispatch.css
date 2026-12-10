@@ -1928,8 +1928,7 @@ dialog.planning[open] { z-index:12; }
 .station-now .formline dt { display:flex; align-items:center; gap:6px; }
 .station-now .formline dt::before { content:''; width:10px; height:10px; background:var(--cargo-edge); }
 
-/* Pallets left behind (or short at a market): crosshatched, with their count. */
+/* Pallets left behind (or short at a market): diagonal lines, with their count. */
 .station-detail .carry-bar .left { flex:none; height:100%; font:700 10px/16px var(--label); color:var(--cargo-edge); text-align:center;
-  background:repeating-linear-gradient(45deg, transparent 0 4px, color-mix(in srgb, var(--cargo-edge) 45%, transparent) 4px 5px),
-    repeating-linear-gradient(-45deg, transparent 0 4px, color-mix(in srgb, var(--cargo-edge) 45%, transparent) 4px 5px); }
+  background:repeating-linear-gradient(45deg, transparent 0 4px, color-mix(in srgb, var(--cargo-edge) 45%, transparent) 4px 5px); }
 .station-detail .carry-bar .left { text-shadow:0 0 3px #fbf5e6, 0 0 3px #fbf5e6; }
