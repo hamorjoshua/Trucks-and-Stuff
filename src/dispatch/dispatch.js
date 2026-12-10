@@ -146,7 +146,7 @@ function truckChips(lane) {
   }
   const boxes = [...roads.values()].map(lanes => {
     const l = lanes[0];
-    const parts = lanes.map(r => `<div class="chip-cargo cargo-${r.cargo}"><h5>${cargoName[r.cargo]}</h5>${tray(byLane.get(r.id))}</div>`).join('');
+    const parts = lanes.map(r => `<div class="chip-cargo cargo-${r.cargo}"><h5><button type="button" class="cargo-peek" data-lane="${r.id}" aria-haspopup="dialog">${cargoName[r.cargo]}</button></h5>${tray(byLane.get(r.id))}</div>`).join('');
     return `<div class="chip-road"><h4>${button(activeLanes(state).some(r => r.id !== l.id && r.from === l.from && r.to === l.to) ? 'bundle' : 'route', roadName(l), l.id, 'road-link')}</h4><div class="chip-parts">${parts}</div></div>`;
   }).join('');
   return `<section class="truck-chips"><h3>Trucks</h3>${free}${boxes || (free ? '' : '<p class="chip-none">Every truck is on this route.</p>')}</section>`;
@@ -1482,6 +1482,32 @@ function endChipDrag(e) {
 }
 document.addEventListener('pointerup', endChipDrag);
 document.addEventListener('pointercancel', endChipDrag);
+// A cargo label in the truck chips opens a small note anchored to it: that route's
+// order (or what is on hand, if less) against the room its trucks have.
+function closeCargoPeek() { document.querySelector('.cargo-pop')?.remove(); }
+document.addEventListener('click', e => {
+  const label = e.target.closest?.('.cargo-peek');
+  const open = document.querySelector('.cargo-pop');
+  if (open && (!label || open.dataset.lane === label.dataset.lane)) { closeCargoPeek(); if (label) return; }
+  if (!label) return;
+  closeCargoPeek();
+  const l = laneById(label.dataset.lane), run = forecast.lanes[l.id];
+  const unit = n => l.cargo === 'beams' ? n + ' bm.' : n + ' plt.';
+  const [word, n] = run.stock < run.remaining ? ['On-hand', run.stock] : ['Ordered', run.remaining];
+  const pop = document.createElement('div');
+  pop.className = 'cargo-pop cargo-' + l.cargo;
+  pop.dataset.lane = l.id;
+  pop.setAttribute('role', 'status');
+  pop.innerHTML = `<b>${word} ${unit(n)}</b> / ${unit(run.truckCapacity)} <small>truck capacity</small>`;
+  (label.closest('dialog') ?? document.body).append(pop);
+  const box = label.getBoundingClientRect(), w = pop.offsetWidth;
+  const left = Math.max(8, Math.min(innerWidth - w - 8, box.left + box.width / 2 - w / 2));
+  pop.style.left = left + 'px';
+  pop.style.setProperty('--arrow', box.left + box.width / 2 - left - 5 + 'px');
+  pop.style.top = box.bottom + 6 + 'px';
+});
+document.addEventListener('scroll', closeCargoPeek, true);
+dialog.addEventListener('close', closeCargoPeek);
 // Without a pointer, Enter or Space on a chip assigns it.
 document.addEventListener('keydown', e => {
   const chip = e.target.closest?.('.truck-chip');
