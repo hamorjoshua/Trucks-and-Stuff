@@ -180,6 +180,12 @@ function expectedSum(id, storage, ready) {
 // The headline figure of a box, in the same type as Expected On-hand.
 const totalLine = (label, value) => `<dl class="sum"><div class="formline total"><dt>${label}</dt><dd>${value}</dd></div></dl>`;
 
+// What stays in the depot once the day closes, set apart in its own box.
+const storedBox = (forecast, id, cargo) => {
+  const stored = forecast.closingStock?.[id]?.[cargo];
+  return stored == null ? '' : `<div class="stored-box"><span>Stored:</span><b>${pallets(stored)}</b></div>`;
+};
+
 const forecastSection = (title, boxes) => boxes ? `<section class="station-detail"><h3>${title}</h3>${boxes}</section>` : '';
 
 export function stationDetails(state,forecast,id) {
@@ -233,7 +239,7 @@ export function stationDetails(state,forecast,id) {
       const arriving = routes.reduce((sum, l) => sum + forecast.lanes[l.id].quantity, 0);
       return cargoBox(cargo, totalLine('Arriving', pallets(arriving)) +
         `<small class="sub-line">Unloads after loading · ready for day ${day + 1}</small>` +
-        routes.map(l => routeRow(l, forecast, false)).join(''));
+        routes.map(l => routeRow(l, forecast, false)).join('') + storedBox(forecast, id, cargo));
     }).join('');
   }
   const receivingExtra = (node.terms === 'paused' ? '<strong>Orders paused</strong>' : '') +

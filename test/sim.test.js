@@ -945,3 +945,11 @@ test('the forecast reports the exact stock trucks will find at each supplier whe
   const live = advanceDay(state, { breakdownRoll: () => 0.5 });
   assert.deepEqual(live.report.loadingStock, forecast.loadingStock);
 });
+
+test('the forecast reports the stock left at each stop once the day closes', () => {
+  const state = newGame(0);
+  const forecast = forecastDay(state);
+  const live = advanceDay(state, { breakdownRoll: () => 1 });
+  assert.deepEqual(forecast.closingStock, live.report.closingStock);
+  assert.deepEqual(live.report.closingStock.crossroads, live.nodes.crossroads.stock);
+});

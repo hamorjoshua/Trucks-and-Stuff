@@ -610,6 +610,9 @@ function closeDay(state, depotFoodLossFactor) {
     node.stock.food -= waste;
     state.report.spoiled.food += waste;
   }
+  // Stock left at each stop once the day is done: after loading, unloading and spoilage.
+  state.report.closingStock = Object.fromEntries(Object.entries(state.nodes)
+    .filter(([, node]) => node.stock).map(([id, node]) => [id, { ...node.stock }]));
   const biggest = state.report.shortage.sort((a, b) => b.quantity - a.quantity)[0];
   if (biggest) {
     const { nodeId, cargo, quantity } = biggest;
