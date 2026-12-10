@@ -2005,7 +2005,6 @@ dialog[open]:not(.planning) {
 .truck-chips .chip-box h4 { margin:0 0 6px; font:700 12px var(--label); letter-spacing:.06em; text-transform:uppercase; color:var(--cargo-edge, #3b4a4f); }
 .truck-chips .chip-route { display:grid; grid-template-columns:116px 1fr; align-items:center; gap:6px; padding:5px 0; border-top:1px solid color-mix(in srgb, var(--cargo-edge) 30%, transparent); }
 .truck-chips .chip-route:first-of-type { border-top:0; padding-top:0; }
-.truck-chips .chip-box.free .chip-route { padding-bottom:0; }
 .truck-chips .chip-route > span { display:grid; font:700 13px/1.15 var(--label); }
 .truck-chips .chip-route small { font:500 10.5px var(--label); opacity:.75; white-space:nowrap; }
 .chip-none { margin:0; font:500 13px var(--label); opacity:.7; }

@@ -134,7 +134,7 @@ function truckChips(lane) {
     byLane.get(home).push(t);
   }
   const tray = list => `<div class="chip-tray">${list.map(chip).join('')}</div>`;
-  const free = byLane.has('idle') ? `<div class="chip-box free"><div class="chip-route"><span>Free<small>Not on a route</small></span>${tray(byLane.get('idle'))}</div></div>` : '';
+  const free = byLane.has('idle') ? tray(byLane.get('idle')) : '';
   const boxes = ['food', 'materials', 'beams'].map(cargo => {
     const rows = activeLanes(state).filter(l => l.cargo === cargo && byLane.has(l.id)).map(l =>
       `<div class="chip-route"><span>${roadName(l)}<small>${short[l.from]} → ${short[l.to]}</small></span>${tray(byLane.get(l.id))}</div>`).join('');
