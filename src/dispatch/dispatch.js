@@ -408,6 +408,8 @@ function nearestRoad(hit, x, y) {
 let planPage, draft, planUnit, receiptTimer, drawer = 'peek', zoomed = false;
 // True while a route popup is open: the route stays highlighted on the map without its docket.
 let routeView = false;
+// Whether the route popup holds its forecast at the top; kept from one route to the next.
+let forecastPinned = false;
 function beginDraft() {
   if (draft) return;
   planPage = 'routes';
@@ -743,7 +745,7 @@ function panelContent(kind, key) {
       <div class="route-kicker"><span>${from} <i>→</i> ${short[l.to]}</span>${button('dispatch-order', state.priority === l.id ? 'First dispatch' : 'Priority', l.id, 'priority-link')}</div>
       <div class="lane-kind">${icon(cargoIcon[l.cargo])} ${cargoName[l.cargo]}<span>•</span>${l.km} km</div>
       ${fuelSum(l, run)}
-      ${routeLoadBox(l, forecast)}
+      ${routeLoadBox(l, forecast, forecastPinned)}
       ${draft ? '' : truckChips(l)}</div>`];
   }
   if (kind === 'town') {
@@ -1016,6 +1018,14 @@ function directFeedback(action,label,cost) {
   else announce(message);
 }
 function take(a, k) {
+  if (a === 'pin-forecast') {
+    forecastPinned = !forecastPinned;
+    refreshPanel();
+    // Pinning brings the forecast to the top straight away.
+    const body = dialog.querySelector('.panel-body'), drop = dialog.querySelector('.route-drop');
+    if (forecastPinned && body && drop) body.scrollTop += drop.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    return;
+  }
   const pending = details;
   if (pending?.kind==='spend' && ['confirm-spend','cancel-spend','close'].includes(a)) {
     const quote=pending.key;

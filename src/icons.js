@@ -26,6 +26,7 @@ import notebookPen from 'lucide-static/icons/notebook-pen.svg?raw';
 import packageIcon from 'lucide-static/icons/package.svg?raw';
 import packageCheck from 'lucide-static/icons/package-check.svg?raw';
 import pause from 'lucide-static/icons/pause.svg?raw';
+import pin from 'lucide-static/icons/pin.svg?raw';
 import play from 'lucide-static/icons/play.svg?raw';
 import plus from 'lucide-static/icons/plus.svg?raw';
 import route from 'lucide-static/icons/route.svg?raw';
@@ -66,6 +67,7 @@ const icons = { info, snowflake, flatbed, beam,
   'fuel': fuel,
   'gauge': gauge,
   'map-pin': mapPin,
+  pin,
   'minus': minus,
   'network': network,
   'notebook-pen': notebookPen,

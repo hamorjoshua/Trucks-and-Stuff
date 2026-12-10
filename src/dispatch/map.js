@@ -114,8 +114,8 @@ function atlas(state, forecast, selected, baseline) {
 
 const pallets = n => n + (n === 1 ? ' pallet' : ' pallets');
 // Everything about one commodity sits in its own tinted box, named at the top.
-const cargoBox = (cargo, inner) =>
-  `<section class="cargo-box cargo-${cargo}"><h4>${cargo[0].toUpperCase() + cargo.slice(1)}</h4>${inner}</section>`;
+const cargoBox = (cargo, inner, corner = '') =>
+  `<section class="cargo-box cargo-${cargo}"><h4>${cargo[0].toUpperCase() + cargo.slice(1)}${corner}</h4>${inner}</section>`;
 // One bar meaning at every stop: each filled block is one truck's load on the coming dispatch.
 function carryBar(loads, of, note, rest = 'left behind') {
   const carried = loads.reduce((sum, load) => sum + load.pallets, 0);
@@ -197,11 +197,13 @@ function routeRow(lane, forecast, toward) {
 }
 
 // The route popup's load, in the same cargo box and bar as the town sheet.
-export function routeLoadBox(lane, forecast) {
+// The pin in the cargo header holds the forecast at the top of the popup while the trucks scroll.
+export function routeLoadBox(lane, forecast, pinned = false) {
   // One figure, whichever limits the route: the order, or what is on hand if that is less.
   const { unit, order, ready, bar } = routeLoad(lane, forecast);
   const [label, n] = ready < order ? ['On-hand', ready] : ['Ordered', order];
-  return `<section class="station-detail route-drop"><h3>Day ${forecast.day} route forecast</h3>${cargoBox(lane.cargo, `${totalLine(label, unit(n))}${bar}`)}</section>`;
+  const pin = button('pin-forecast', icon('pin'), lane.id, 'pin-forecast', `aria-label="${pinned ? 'Unpin' : 'Pin'} the route forecast" aria-pressed="${pinned}"`);
+  return `<section class="station-detail route-drop${pinned ? ' pinned' : ''}"><h3>Day ${forecast.day} route forecast</h3>${cargoBox(lane.cargo, `${totalLine(label, unit(n))}${bar}`, pin)}</section>`;
 }
 
 // Expected, worked like a sum: production, storage and received above a rule, the total beneath.
