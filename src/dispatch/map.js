@@ -186,7 +186,7 @@ function storedSum(forecast, id, cargo, received, shipped) {
   if (stored == null) return '';
   const left = (forecast.loadingStock?.[id]?.[cargo] ?? 0) - shipped;
   const spoiled = left + received - stored;
-  const parts = [['Stored', left], ['Received', received], ['Spoiled', -spoiled]].filter(([, n], i) => n || i === 0);
+  const parts = [['Storage', left], ['Received', received], ['Spoiled', -spoiled]].filter(([, n], i) => n || i === 0);
   return `<dl class="sum stored-sum">${parts.map(([label, n], i) =>
     `<div class="formline part"><dt>${label}</dt><dd>${i ? (n < 0 ? '−&nbsp;' : '+&nbsp;') : ''}${pallets(Math.abs(n))}</dd></div>`).join('')}${
     `<div class="formline total stored-box"><dt>Expected On-hand</dt><dd>${pallets(stored)}</dd></div>`}</dl>`;
