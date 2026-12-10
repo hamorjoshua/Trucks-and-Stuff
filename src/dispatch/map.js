@@ -129,6 +129,33 @@ function fulfillment(routes, forecast, ordered, unit, market) {
   return `<div class="fulfillment"><span class="fulfillment-title">Fulfillment</span><span class="carry">${bar}<small>${note}</small></span></div>`;
 }
 
+// Tideway's part of a market's order, inside that cargo's box: the customer's whole order split
+// between you and Tideway, the run of days that moves freight between you, and the trial bid.
+function tidewayShare(state, forecast, id, cargo, ordered) {
+  const account = state.nodes[id].tideway?.[cargo];
+  if (!account?.allotment && !account?.misses && !account?.bid) return '';
+  const route = forecast.rival?.routes.find(r => r.market === id && r.cargo === cargo);
+  const booked = route?.booked ?? 0, total = ordered + booked;
+  const yours = total ? 100 * ordered / total : 100;
+  const bar = `<span class="carry-bar share-bar" role="img" aria-label="${townName[id]} orders ${total}: ${ordered} from you, ${booked} from Tideway">` +
+    (ordered ? `<i style="width:${yours}%">${yours >= 24 ? 'You · ' + ordered : yours >= 8 ? ordered : ''}</i>` : '') +
+    (booked ? `<b class="rival" style="width:${100 - yours}%">${100 - yours >= 30 ? 'Tideway · ' + booked : 100 - yours >= 8 ? booked : ''}</b>` : '') + '</span>';
+  const pips = (n, of) => `<span class="streak" aria-label="${n} of ${of} days">${'●'.repeat(Math.min(n, of))}${'○'.repeat(Math.max(0, of - n))}</span>`;
+  const left = route && daysUntilTransfer(state, route);
+  let streak = '';
+  if (account.misses && left != null) {
+    const of = account.misses + left;
+    streak = `<small>Short days ${pips(account.misses, of)} · at ${of}, Tideway takes more</small>`;
+  } else if (account.bid) {
+    const of = account.opening ? 3 : 5;
+    streak = `<small>Full days on the trial ${pips(account.full, of)} · at ${of}, up to ${Math.min(6, account.allotment)} come back</small>`;
+  }
+  const trial = account.allotment ? `<div class="trial-bid">${button('trial', account.bid ? 'Withdraw trial' : 'Bid for a trial', id + '/' + cargo, 'control')}<small>${
+    account.bid ? 'You carry 3 of Tideway’s pallets. Fill the whole order to win freight back.' : 'Carry 3 of Tideway’s pallets a day to win freight back.'}</small></div>` : '';
+  return `<div class="fulfillment tideway"><span class="fulfillment-title">Share of the order</span><span class="carry">${bar}<small>${
+    booked ? `${townName[id]} orders ${pallets(total)} · Tideway carries ${booked}` : `${townName[id]} orders ${pallets(total)} · all yours`}</small>${streak}</span>${trial}</div>`;
+}
+
 // What is in storage right now, ahead of the forecast. Markets hold no stock.
 export function stationNow(state, forecast, id) {
   const node = state.nodes[id];
@@ -259,16 +286,9 @@ export function stationDetails(state,forecast,id) {
   let receivingBoxes = '';
   if (market) {
     receivingBoxes = Object.entries(forecast.demand[id]).filter(([, v]) => v).map(([c, v]) => {
-      const rival = node.tideway?.[c];
-      const account = forecast.rival?.routes.find(r => r.market === id && r.cargo === c);
-      const remaining = account && daysUntilTransfer(state, account);
-      const streak = rival?.misses || rival?.full || 0;
-      const required = rival?.misses ? (remaining != null ? streak + remaining : 0) : (rival?.opening ? 3 : 5);
-      const pips = streak && required ? ' <span class="streak" aria-label="' + streak + ' of ' + required + ' days">' + '●'.repeat(Math.min(required, streak)) + '○'.repeat(Math.max(0, required - streak)) + '</span>' : '';
       return cargoBox(c, `${totalLine('Ordered', pallets(v))}${
         inbound.filter(l => l.cargo === c).map(l => routeRow(l, forecast, false)).join('')}${
-        fulfillment(inbound.filter(l => l.cargo === c), forecast, v, pallets, true)}` +
-        (rival?.allotment || rival?.misses || rival?.bid ? `<small>Tideway ${rival.allotment}${streak ? ' · ' + (pips || streak + 'd') : ''}${rival.bid ? ' · Trial' : ''}</small>` : ''));
+        fulfillment(inbound.filter(l => l.cargo === c), forecast, v, pallets, true)}${tidewayShare(state, forecast, id, c, v)}`);
     }).join('');
     const beams = forecast.beams[id];
     const beamRoutes = inbound.filter(l => l.cargo === 'beams');

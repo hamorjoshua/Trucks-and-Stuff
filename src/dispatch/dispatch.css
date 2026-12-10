@@ -1822,3 +1822,10 @@ dialog[open] {
 .route-conditions li svg { flex:none; width:17px; height:17px; color:#4f6672; }
 .route-conditions li b { white-space:nowrap; }
 .route-conditions li span { margin-left:auto; text-align:right; font-weight:500; }
+
+/* Tideway's part of a market's order: your share in the cargo colour, Tideway's in grey. */
+.station-detail .share-bar .rival { flex:none; height:100%; background:#8f8a7c; color:#fbf5e6; font:700 10px/16px var(--label); text-align:center; overflow:hidden; }
+.station-detail .tideway .streak { font-size:11px; letter-spacing:1px; color:var(--cargo-edge); }
+.station-detail .trial-bid { display:flex; align-items:center; gap:10px; padding:4px 0 6px; }
+.station-detail .trial-bid .control { flex:none; min-height:36px; padding:4px 12px; }
+.station-detail .trial-bid small { font:600 12px/1.25 var(--label); color:#3b4a4f; }

@@ -190,6 +190,8 @@ function routeConditions(lane, run) {
   if (crew && lane.from === 'crossroads') add('boxes', 'Loading crew short', `Crossroads loads ${DISRUPTIONS[crew.kind].limit} pallets a day in all`);
   if (w === 'heatwave' && lane.from === 'cedar') add('thermometer', 'Heatwave', 'Cedar Farms packs 8 fewer pallets');
   if (w === 'port-backlog' && lane.from === 'bayport') add('anchor', 'Port backlog', 'Bayport receives 8 fewer pallets');
+  const rival = forecast.rival?.routes.find(r => r.lane === lane.id);
+  if (rival?.booked) add('truck', 'Tideway', `carries ${rival.booked} of ${short[lane.to]}’s ${cargoName[lane.cargo].toLowerCase()} a day`);
   for (const n of notices) {
     const d = DISRUPTIONS[n.kind];
     if (d.supplier === lane.from && d.loss) add('circle-alert', d.name, `${d.loss} fewer ${unit} a day, through day ${n.end}`);
@@ -613,22 +615,9 @@ function panelContent(kind, key) {
     const shortfalls=forecast.shortage.filter(g=>g.nodeId===key).map(g=>pick('focus-gap',gapKey(g),cargoName[g.cargo]+' shortage','Inspect route')).join('');
     const confidence = isMarket ? '<dl class="terms">'+line('Confidence',n.reputation+' / 100')+
       line('Thresholds','40 / 70 beams · 65 Westbank · 80 site orders · 82 expansion')+'</dl>' : '';
-    const bids = Object.entries(n.tideway ?? {})
-      .filter(([, a]) => a.allotment)
-      .map(([cargo, a]) => {
-        const proposed = forecastDay(toggleTrial(state, key, cargo));
-        const deliverable = Math.min(proposed.demand[key][cargo], proposed.marketDeliveries[key][cargo]);
-        return pick(
-          'trial',
-          key + '/' + cargo,
-          (a.bid ? 'Withdraw ' + cargo + ' trial' : 'Bid for ' + cargo) + `<small>${deliverable} pallets deliverable tomorrow</small>`,
-          forecast.demand[key][cargo] + ' → ' + proposed.demand[key][cargo] + ' plt',
-        );
-      })
-      .join('');
     return [
       names[key],
-      `<div class="town-entry">${engraving(key)}${confidence}</div>${stationNow(state,forecast,key)}${stationDetails(state,forecast,key)}${key==='crossroads'?depotOutlook():''}${shortfalls}${bids}`,
+      `<div class="town-entry">${engraving(key)}${confidence}</div>${stationNow(state,forecast,key)}${stationDetails(state,forecast,key)}${key==='crossroads'?depotOutlook():''}${shortfalls}`,
     ];
   }
   if (kind === 'truck') {
@@ -841,6 +830,15 @@ function take(a, k) {
     }
   }
   if (a === 'focus-gap') { openShortage(k); return; }
+  // A trial bid is made in the market's own screen, which stays open.
+  if (a === 'trial') {
+    const [market, cargo] = k.split('/');
+    const bid = !state.nodes[market]?.tideway?.[cargo]?.bid;
+    update(toggleTrial(state, market, cargo));
+    if (details) refreshPanel();
+    announce((bid ? 'Trial bid for ' : 'Trial withdrawn at ') + short[market] + ' · ' + cargo);
+    return;
+  }
   if (a === 'refresh' && pending) {
     if (pending.kind==='spend') restoreSpendingOrigin(pending.key);
     else openPanel(pending.kind,pending.key);
@@ -964,11 +962,6 @@ function take(a, k) {
       const draft = pending.key === 'letter' ? letterPolicy : policyDraft;
       draft[a === 'cedar-first' ? 'cedarFirst' : 'serviceLane'] = k;
       openPanel('policy', pending.key);
-      break;
-    }
-    case 'trial': {
-      const [market, cargo] = k.split('/');
-      update(toggleTrial(state, market, cargo)); announce(short[market]+' '+cargo+' trial updated');
       break;
     }
     case 'tab':
