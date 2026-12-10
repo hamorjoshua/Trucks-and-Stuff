@@ -1964,3 +1964,8 @@ dialog[open]:not(.planning) {
 .station-detail .stored-sum { margin-bottom:-4px; margin-top:6px; padding-top:6px; border-top:1px dashed var(--cargo-edge); }
 .station-detail .sum .stored-box { margin:4px -10px 0; padding:6px 10px; border:0; background:var(--navy); color:#f6efdf; }
 .station-detail .sum .stored-box dt, .station-detail .sum .stored-box dd { color:#f6efdf; }
+
+/* Fulfillment: everything received against everything ordered, under the inbound routes. */
+.station-detail .fulfillment { display:grid; gap:2px; margin-top:4px; padding-top:6px; border-top:1px dashed var(--cargo-edge); }
+.station-detail .fulfillment-title { font:700 12px var(--label); letter-spacing:.06em; text-transform:uppercase; color:var(--cargo-edge); }
+.station-detail .fulfillment .carry { padding:2px 0 4px; }
