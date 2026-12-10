@@ -58,3 +58,9 @@ Crossroads' free space; Cedar has 42 ready. The town sheet route row says "Order
 ## Open: what the route screen needs
 
 To be decided. A route screen should open from a route row on a town sheet and from a road on the map.
+
+## Open: location image
+
+The location images take too much height (a squarish plate, 154px tall, half the sheet's width).
+Bracketed for now: on market sheets the space beside the image holds Confidence and its thresholds,
+so resizing the image means deciding where that goes.
