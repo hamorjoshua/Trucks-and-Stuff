@@ -1,0 +1,62 @@
+import { FAIRHAVEN_COST, advanceDay, DISRUPTIONS, networkNotices } from '../sim.js';
+
+import { wearKm } from '../upkeep.js';
+import { money, short, button } from './paper.js';
+
+export function goals(state) {
+  const g = state.growth ?? {};
+  const bar = (label, value, target) => `<label>${label} <b>${value.toLocaleString()}/${target.toLocaleString()}</b><progress value="${value}" max="${target}"></progress></label>`;
+  return [['fairhaven','Fairhaven Foods',bar('Operating day',state.day,8)+bar('Signing funds',state.cash,FAIRHAVEN_COST)],
+    ['quarry','Slate Quarry',bar('Steelworks collections',g.mill??0,230)+bar('Lakeside service days',g.lakeService??0,3)],
+    ['westbank','Westbank',bar('Regional materials',g.regional??0,620)+bar('Lakeside confidence',state.nodes.lakeside.reputation,65)+(g.offers?.westbank?bar('Tideway samples',g.samples??0,3):'')]]
+    .map(([id,name,fields])=>`<article class="goal"><h3>${name}</h3>${state.nodes[id]?'Open for dispatch':fields}${!state.nodes[id] && (id==='fairhaven'?state.day>=8:g.offers?.[id])?button('read','Review invitation',id,'control'):''}</article>`).join('');
+}
+const outlookCache = new WeakMap();
+export function contracts(state) {
+  if (outlookCache.has(state)) return outlookCache.get(state);
+  const result = state.contracts.filter(c=>c.status==='active').map(c=>{
+    let day=state;
+    while(day.day<c.dueDay) day=advanceDay(day,{breakdownRoll:()=>1});
+    const end=day.contracts.find(x=>x.id===c.id);
+    return {...c,outlook:end?.status==='completed'?'On track':c.dueDay<=state.day+1?'Will miss':'At risk'};
+  });
+  outlookCache.set(state,result);
+  return result;
+}
+export function commitments(state) {
+  const cards=contracts(state).map(c=>button('read',short[c.nodeId]+' · '+(c.quantity-c.delivered)+' left · '+(c.dueDay-state.day)+'d · '+c.outlook,c.id));
+  for(const [id,node] of Object.entries(state.nodes)) for(const [cargo,a] of Object.entries(node.tideway??{}))
+    if(Math.max(a.misses,a.full)>=2) cards.push(button('town',short[id]+' · '+cargo+' · '+Math.max(a.misses,a.full)+' day streak',id));
+  const next= !state.nodes.fairhaven?'Fairhaven · '+(state.day<8?'day 8':money(FAIRHAVEN_COST)):!state.nodes.quarry?'Quarry · '+(state.growth?.mill??0)+'/230':!state.nodes.westbank?'Westbank · '+(state.growth?.regional??0)+'/620':'';
+  if(next) cards.push(button('goals',next));
+  return cards.length?`<div class="commitments">${cards.join('')}</div>`:'';
+}
+export const memos = [
+  ['opening','Northmarket rain posting','Rain took two spaces per truck on the opening run. Open the shortage docket to inspect the spare truck, or try the Cedar direct run at the planning table.',s=>s.day===1],
+  ['stock','Overnight staging','Freight collected today stays in the Crossroads bins until the next dispatch. Compare both days before moving a supply truck.',(s,f)=>f.shortage.some(g=>s.nodes.crossroads.stock[g.cargo]<g.quantity)],
+  ['priority','First dispatch','When routes share a scarce load, the priority route draws first. Compare their deliveries at the table.',(s,f)=>Object.values(f.lanes).some(l=>l.blocked==='crew'||l.blocked==='stock')],
+  ['rain','Wet roads','Rain takes two spaces per truck. Check each load before promising the balance.',(s,f)=>s.day>1&&f.weather==='rain'],
+  ['ice','Long food runs','Ice takes space on long food runs. Refrigerated bodies keep their food capacity.',(s,f)=>Object.values(f.lanes).some(l=>l.longHaulIce&&l.dispatched)],
+  ['wear','Workshop call','Wear starts raising breakdown risk at 5,400 km. An overhaul costs one shop day.',s=>s.fleet.some(t=>wearKm(t)>=4400)],
+  ['incident','Notice from the road office','Check the start and end days. A direct road can bypass a depot restriction.',s=>networkNotices(s).length],
+  ['beams','Construction docket','A beam occupies eight pallet spaces and travels by flatbed from Steelworks.',(s,f)=>Object.values(f.beams).some(b=>b.ordered)],
+  ['rival','Tideway account review','Repeated short deliveries can transfer part of the order to Tideway. A trial can earn it back.',s=>Object.values(s.nodes).some(n=>Object.values(n.tideway??{}).some(a=>a.misses>=3))],
+  ['season','Seasonal order book','The regional cycle lasts six weeks. Read Market service to compare the next week with this one.',s=>s.day>=30],
+];
+export function interruption(state,f) {
+  const breakdown=state.report.events.find(e=>e.title.includes('broke down'));
+  const closure=networkNotices(state).find(n=>n.start===state.day+1 && DISRUPTIONS[n.kind].lane);
+  const miss=contracts(state).find(c=>c.outlook==='Will miss');
+  const transfer=f.events.find(e=>/to Tideway/i.test(e.title));
+  const stop=breakdown?.title || (closure&&DISRUPTIONS[closure.kind].name+' starts tomorrow') || (miss&&short[miss.nodeId]+' booking will miss tomorrow') || transfer?.title;
+  if(stop) return {level:'stop',text:stop};
+  const event=state.report.events.find(e=>/offer|invite|invites|notice|risk|seeks/i.test(e.title));
+  const expiry=state.offers.find(o=>o.expiresDay===state.day+1);
+  if(event||expiry) return {level:'notice',text:event?.title??short[expiry.nodeId]+' offer expires tomorrow'};
+}
+
+export function seasonDial(day) {
+  if(day<15)return 'Seasonal shifts begin day 15';
+  const index=(day-15)%42;
+  return '<span class="season-dial" style="--turn:'+index/42+'turn"></span> Week '+(1+Math.floor(index/7))+' of 6';
+}

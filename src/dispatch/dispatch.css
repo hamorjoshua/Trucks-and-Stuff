@@ -1656,3 +1656,62 @@ dialog[open] { bottom: max(7px, env(safe-area-inset-bottom)); }
 @media (display-mode: standalone) {
   body {position:absolute;inset:0 0 auto;height:max(100%, var(--screen-h, 0px))}
 }
+
+/* Field cards and the planning desk share the stock and ink of the route docket. */
+.station { position:absolute;transform:translate(-50%,-50%);z-index:1;display:grid;gap:2px;text-align:left;
+  min-width:64px;max-width:24%;padding:4px 6px;background:#f7eed7;color:#203540;border:1px solid #938467;border-radius:2px;box-shadow:1px 2px 0 #5c513933; }
+.station b { display:flex;align-items:center;gap:3px;font:700 clamp(11px,2.8vw,16px)/1.15 var(--label); }
+.station .field-mark {width:14px;height:14px}
+.station small,.station strong {font:600 clamp(9px,2.2vw,12px)/1.1 var(--type);white-space:normal}
+.station progress,.goal progress,.desk-card progress {width:100%;height:4px;accent-color:#477160}
+.station strong { color:#922f23; }
+.station.future { background:#e9e1c8cf;border-style:dashed;min-width:0;color:#635c4b; }
+.station.depot { background:#253c41;color:#fff1cd; }
+.station.depot i {color:#f4c68f;font-style:normal}
+.station.destination { outline:2px solid #a17638; }
+.road .trace {stroke-width:var(--load)}
+.road .ruled {stroke:#f4e6c9;stroke-width:.9px}
+.road.beams .trace {stroke-dasharray:7 1}
+.future-road {stroke:#736855;stroke-width:1.4px;stroke-dasharray:4 5;fill:none;vector-effect:non-scaling-stroke}
+.gap-strip,.commitments {display:flex;overflow:auto;gap:5px;scrollbar-width:thin;}
+.gap-strip {position:absolute;top:4px;left:4px;right:4px;pointer-events:none}
+.alert-chip,.commitments button {white-space:nowrap;padding:5px 8px;font:700 11px var(--label);border:1px solid currentColor;}
+.alert-chip {pointer-events:auto;background:#932e23;color:#fff2d7}
+.commitments {background:#e8dec2;padding:3px 5px;border-bottom:1px solid var(--rule)}
+.lane-peek {display:flex;align-items:center;gap:6px;padding:6px 9px;border-top:3px double var(--rule)}
+.lane-peek div {flex:1}.lane-peek small,.unit-select {display:block}
+.map-page.withdrawn {display:flex;overflow:hidden}.map-page.withdrawn .atlas-title {display:flex}
+.map-page.withdrawn .atlas {min-height:100px}.lane-paper.half {max-height:40%;overflow:auto}.lane-paper.full {max-height:66%;overflow:auto}
+.lane-paper .loading-forecast {display:block}
+.day {position:relative}.day:after {content:'';position:absolute;bottom:0;left:0;height:3px;width:var(--progress,0%);background:#dcaf67}
+#notice.visible {position:fixed;inset:auto 8px calc(65px + env(safe-area-inset-bottom));width:fit-content;max-width:min(94vw,580px);height:auto;margin:auto;padding:10px 15px;clip:auto;clip-path:none;white-space:normal;color:#fff5de;background:#263c42;border-left:4px solid #dab36b;z-index:20;font:600 14px var(--label);pointer-events:none}
+dialog.planning {max-height:50dvh}
+.plan-actions,.desk-list {display:flex;flex-wrap:wrap;gap:5px}
+.lens,.goal,.desk-card,.memo {padding:8px 10px;border:1px solid var(--rule);background:#f7eed9}
+.unit-select {margin-block:12px;font-weight:bold}.unit-select select {display:block;width:100%;padding:8px;background:#fff7e3;color:var(--ink)}
+.roster h3,.desk-tray h2 {padding:5px 10px;background:#dcd0ae;font:700 14px var(--label)}
+.wear-track {display:block;width:64px;height:6px;background:linear-gradient(90deg,#788f70 62.8%,#af8e48 62.8% 77%,#ad6052 77%);position:relative}
+.wear-track i {position:absolute;top:-2px;height:10px;width:3px;background:#162c39}
+.desk-tray,.goal {margin-bottom:8px}.desk-list {padding:5px}.desk-card {flex:1 1 140px;text-align:left}.desk-card small {display:block}
+.week-strip {display:flex;overflow:auto;gap:4px}.week-strip button {min-width:58px;padding:6px;border:1px solid var(--rule)}.week-strip small,.goal label {display:block}
+.goal label {font:600 12px var(--type);margin:5px 0}.goal progress {display:block}
+.memo {font:500 12px/1.35 var(--type);max-height:100px;overflow:auto}.memo strong {margin-right:6px}
+.station .field-mark {flex-shrink:0}.station progress {display:block}
+.letter-well.desk {display:block;overflow:auto;padding:10px;align-content:start}
+.desk .letter {margin:10px auto}.desk-card[aria-pressed=true] {outline:2px solid var(--ink)}
+.report-table {border-collapse:collapse;width:100%;font-size:13px}.report-table td,.report-table th {text-align:left;padding:5px;border-bottom:1px solid var(--rule)}
+.stale {background:#f7df9b;padding:4px}.desk-tray h2 {margin-bottom:5px}
+.quiet-board .moving-lorry,.quiet-board .future small {display:none}
+.spark {width:75px;height:22px;vertical-align:middle;color:#436b61}
+.season-dial,.confidence {width:11px;height:11px;display:inline-block;flex-shrink:0;border-radius:100%;background:conic-gradient(#3b635d var(--fill),#d5c6a5 0);border:1px solid #655e47}
+.season-dial {background:conic-gradient(from var(--turn),#ae6438 0 16.66%,#eadfbf 0)}
+.road .short-end {stroke:#992f28;stroke-width:3px}.streak {letter-spacing:-1px;font-size:9px}
+.report-table small {display:block}.service-charts {display:flex;gap:12px;flex-wrap:wrap}
+.quiet-board .confidence {display:none}
+.map-surface {position:absolute;inset:0}.survey.zoomed {overflow:auto}.survey.zoomed .map-surface {position:relative;width:160%;height:160%;background:inherit}
+.map-zoom {min-width:32px;font-weight:800;border:1px solid var(--rule)}
+.assigned-tokens {fill:#273b43;pointer-events:none}.assigned-tokens path {stroke:none;fill:currentColor}
+.quiet-board .assigned-tokens {display:none}.arrival-tally {position:absolute;left:0;bottom:100%;background:#31584b;color:white;white-space:nowrap;padding:3px 5px;font-size:11px;animation:arrive 2.2s both}
+@keyframes arrive {0% {transform:translateY(5px);opacity:0} 20%,85% {opacity:1} 100% {transform:translateY(-4px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.arrival-tally {animation:none}}
+#notice.visible {pointer-events:auto;cursor:pointer}

@@ -1,7 +1,10 @@
+import { seasonDial } from './office.js';
+import { daysUntilTransfer } from '../rival.js';
 import { mark } from './marks.js';
-import { activeLanes, allNodes, CONDITIONS } from '../sim.js';
+import { activeLanes, allNodes, allLanes, DEPOT_LIMIT, DISRUPTIONS, CONDITIONS } from '../sim.js';
 import { icon } from '../icons.js';
-import { laneLabel } from './paper.js';
+import { laneTarget, docketLimit } from './docket.js';
+import { button, short as townName, laneLabel } from './paper.js';
 
 function marker(id, label, x, y, short, endpoint = '') {
   return `<button type="button" class="place ${endpoint} ${id === 'crossroads' ? 'hub' : ''}" data-act="town" data-key="${id}" style="left:${x}%;top:${y}%" aria-label="Open ${label}${short ? ', ' + short.quantity + ' ' + short.cargo + ' short tomorrow' : ''}"><i></i><b>${mark(id)}${id === 'crossroads' ? 'Crossroads' : label}</b>${short ? `<em>−${short.quantity} ${short.cargo}</em>` : ''}</button>`;
@@ -39,11 +42,9 @@ const bends = {
 function path(lane) {
   return 'M' + points[lane.from].join(' ') + ' ' + bends[lane.id];
 }
-function atlas(state, forecast, selected, next, alertSelected) {
+function atlas(state, forecast, selected, next, alertSelected, baseline) {
   const lanes = activeLanes(state).sort((a, b) => Number(a.id === selected) - Number(b.id === selected));
-  const chosen = lanes.find((l) => l.id === selected);
-  const troubled = chosen && (alertSelected || forecast.lanes[chosen.id].blocked === 'closed' || forecast.shortage.some((s) => s.nodeId === chosen.to && s.cargo === chosen.cargo));
-  const endpoint = troubled ? 'endpoint troubled' : 'endpoint';
+  const chosen = lanes.find(l=>l.id===selected);
   const roads = lanes
     .map((l) => {
       const active = l.id === selected;
@@ -51,7 +52,9 @@ function atlas(state, forecast, selected, next, alertSelected) {
       const kind = run.blocked === 'closed' ? 'closed' : run.dispatched ? 'running' : 'reserve';
       const short = forecast.shortage.some((s) => s.nodeId === l.to && s.cargo === l.cargo);
       const d = path(l);
-      return `<g class="road ${kind} ${active ? 'selected' : ''} ${short ? 'shortage' : ''}"><path class="casing" d="${d}"/><path class="trace" d="${d}"/></g>`;
+      const crew=state.lanes[l.id].ids.map(id=>state.fleet.find(t=>t.id===id));
+      const tokens=crew.map((t,j)=>`<g transform="translate(${j*1.5} 0) scale(.08)">${mark(t.type).replace('<svg ','<svg width="24" height="24" ')}</g>`).join('');
+      return `<g class="road ${l.cargo} ${kind} ${active ? 'selected' : ''} ${short ? 'shortage' : ''}"><path class="casing" d="${d}"/><path class="trace" style="--load:${1.5+2.5*Math.min(1,run.quantity/Math.max(1,laneTarget(l,run).target))}px" d="${d}"/>${short?`<path class="short-end" d="${d}" pathLength="100" stroke-dasharray="0 78 22 100"/>`:''}${l.cargo==='materials'?'<path class="ruled" d="'+d+'"/>':''}<g class="assigned-tokens"><animateMotion dur="1s" repeatCount="indefinite" keyPoints=".30;.30" keyTimes="0;1" calcMode="linear" path="${d}"/>${tokens}${state.priority===l.id?'<text font-size="3">⚑</text>':''}</g></g>`;
     })
     .join('');
   const keys = lanes
@@ -60,30 +63,52 @@ function atlas(state, forecast, selected, next, alertSelected) {
         `<path class="road-hit" d="${path(l)}" data-act="lane" data-key="${l.id}" tabindex="0" role="button" aria-pressed="${l.id === selected}" aria-label="Open ${laneLabel(l)}"/>`,
     )
     .join('');
-  const trucks = lanes
-    .filter((l) => forecast.lanes[l.id].dispatched)
-    .map(
-      (l, i) =>
-        `<g class="moving-lorry"><animateMotion dur="18s" begin="-${2 + i * 2.6}s" repeatCount="indefinite" rotate="auto" path="${path(l)}"/>
-          <g transform="scale(1.2)">
-            <rect x="-1.85" y="-.82" width="2.05" height="1.64" rx=".12"/>
-            <path d="M.34 -.75H1.2L1.4 -.54H1.72Q1.9 -.54 1.9 -.36V.36Q1.9 .54 1.72 .54H1.4L1.2 .75H.34Z"/>
-            <path class="windscreen" d="M.83 -.56L1.18 -.49V.49L.83 .56Z"/>
-          </g>
-        </g>`,
-    )
-    .join('');
-  const nodes = allNodes
-    .filter((n) => state.nodes[n.id])
-    .map((n) => {
-      const [x, y] = points[n.id];
-      const short = forecast.shortage.find((s) => s.nodeId === n.id);
-      return marker(n.id, n.name, x, y, short, (n.id === chosen?.from || n.id === chosen?.to) ? endpoint : '');
-    })
-    .join('');
-  const gaps = forecast.shortage;
-  return `<div class="atlas"><div class="survey"><svg class="roads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Freight routes"><g>${roads}</g>${trucks}${keys}</svg>${nodes}
-      ${gaps.length ? shortageAlert(gaps.length, allNodes.find((n) => n.id === next.nodeId).name + ' · ' + next.cargo) : ''}
-    </div><div class="map-key"><span><i></i> Hauling</span><span><i></i> Standby</span><span class="closed-key"><i></i> Closed</span><span>${icon(CONDITIONS[forecast.weather].icon)} ${CONDITIONS[forecast.weather].name}</span></div></div>`;
+  const trucks = lanes.flatMap((l, i) => forecast.lanes[l.id].trucks.filter(t => t.loaded).map((t, j) =>
+    `<g class="moving-lorry" opacity="${t.loaded < t.capacity ? .68 : 1}"><title>No. ${t.id} · ${t.type} · ${t.loaded}/${t.capacity}</title>
+      <animateMotion dur="18s" begin="-${2 + i * 1.7 + j * 1.8}s" repeatCount="indefinite" rotate="auto" path="${path(l)}"/>
+      <g transform="translate(-2 -1) scale(.18)">${mark(t.type).replace('<svg ', '<svg width="24" height="16" ')}</g></g>`)).join('');
+  const ghosts = allLanes.filter(l=>!state.nodes[l.to] || !state.nodes[l.from]).map(l=>`<path class="future-road" d="${path(l)}"/>`).join('');
+  const plaque = n => {
+    const node = state.nodes[n.id];
+    if (!node) {
+      const g=state.growth??{};
+      const ratio=n.id==='fairhaven'?Math.min(state.day/8,state.cash/4200):n.id==='quarry'?Math.min((g.mill??0)/230,(g.lakeService??0)/3):Math.min((g.regional??0)/620,state.nodes.lakeside.reputation/65);
+      return '<progress aria-label="Opening progress" max="1" value="'+Math.min(1,ratio)+'"></progress>';
+    }
+    if (n.id === 'crossroads') {
+      const outbound = lanes.filter(l=>l.from===n.id).reduce((v,l)=>v+forecast.lanes[l.id].quantity,0);
+      const limit = forecast.disruptions.map(d=>DISRUPTIONS[d.kind].limit).find(Boolean);
+      return Object.entries(DEPOT_LIMIT).map(([c,max])=>{
+        const inbound = lanes.filter(l=>l.to===n.id && l.cargo===c).reduce((v,l)=>v+forecast.lanes[l.id].quantity,0);
+        return `<small>${c} ${node.stock[c]}/${max} <i>+${inbound}</i></small><progress value="${node.stock[c]}" max="${max}"></progress>`;
+      }).join('')+`<small>Crew ${outbound}${limit?'/'+limit:' out'}${state.loadingDock?' · Dock +2':''}</small>`;
+    }
+    if (!forecast.demand[n.id]) return Object.entries(node.stock).filter(([,v])=>v).map(([c,v])=>`<small>${v} ${c} ready</small>`).join('');
+    return Object.entries(forecast.demand[n.id]).filter(([,v])=>v).map(([c,v])=>{
+      const load=forecast.marketDeliveries[n.id][c];
+      const route=lanes.filter(l=>l.to===n.id && l.cargo===c).sort((a,b)=>forecast.lanes[b.id].quantity-forecast.lanes[a.id].quantity)[0];
+      const why=route?docketLimit(route,forecast.lanes[route.id]):'stock';
+      const rival=node.tideway?.[c];
+      const account=forecast.rival?.routes.find(r=>r.market===n.id&&r.cargo===c);
+      const remaining=account&&daysUntilTransfer(state,account);
+      const streak=rival?.misses||rival?.full||0;
+      const required=rival?.misses?(remaining!=null?streak+remaining:0):(rival?.opening?3:5);
+      const pips=streak&&required?' <span class="streak" aria-label="'+streak+' of '+required+' days">'+'●'.repeat(Math.min(required,streak))+'○'.repeat(Math.max(0,required-streak))+'</span>':'';
+      return `<small>${c} ${load}/${v}${baseline && baseline.marketDeliveries[n.id]?.[c]!==load?' ↕':''}</small><progress value="${load}" max="${v}"></progress>`+
+        (load<v?`<strong>−${v-load} · ${why}</strong>`:'')+
+        (rival?.allotment || rival?.misses || rival?.bid?`<small>Tideway ${rival.allotment} · ${pips||streak+'d'}${rival.bid?' · Trial':''}</small>`:'');
+    }).join('')+(forecast.beams[n.id]?.ordered?`<small>⚑ ${forecast.beams[n.id].ordered} beam</small>`:'')+
+      state.contracts.filter(c=>c.nodeId===n.id && c.status==='active').map(c=>`<small>Due in ${c.dueDay-state.day}d</small>`).join('');
+  };
+  const nodes = allNodes.map(n=>{
+    const [x,y]=points[n.id], open=Boolean(state.nodes[n.id]);
+    const ring=forecast.demand[n.id]?`<span class="confidence" style="--fill:${state.nodes[n.id].reputation}%" aria-label="Confidence ${state.nodes[n.id].reputation}"></span>`:'';
+    return button(open?'town':'goals',`<b>${ring}${mark(n.id)}${townName[n.id]}</b>${plaque(n)}`,n.id,
+      'station '+(open?'':'future ')+(n.id==='crossroads'?'depot ':'')+(chosen?.to===n.id?'destination':''),
+      `style="left:${x}%;top:${y}%"`);
+  }).join('');
+  const gaps = forecast.shortage.map(g=>button('focus-gap',townName[g.nodeId]+' · −'+g.quantity+' '+g.cargo,g.nodeId+'/'+g.cargo,'alert-chip')).join('');
+  return `<div class="atlas"><div class="survey"><div class="map-surface"><svg class="roads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Freight routes">${ghosts}${roads}${trucks}${keys}</svg>${nodes}</div>
+    <div class="gap-strip">${gaps}</div></div><div class="map-key">${button('zoom','±','','map-zoom','aria-label="Toggle map zoom"')}<span>━ Food</span><span>═ Materials</span><span>╋ Beams</span><span>${state.day>=15?seasonDial(state.day):''} ${icon(CONDITIONS[forecast.weather].icon)} ${CONDITIONS[forecast.weather].name}</span></div></div>`;
 }
 export { atlas, marker, shortageAlert };

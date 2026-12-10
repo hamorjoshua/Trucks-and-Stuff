@@ -99,6 +99,8 @@ function weekSummary(current, proposed, signing) {
   const sum = (days, fn) => Math.round(days.reduce((total, day) => total + fn(day), 0));
   const table = `<div class="priority-outlook"><table><caption>Next 7 days</caption>
     <thead><tr><th>Estimated outcome</th><th>${signing ? 'Wait' : 'Current'}</th><th>${signing ? 'Sign' : 'Proposed'}</th></tr></thead><tbody>
+    ${row('Pallets delivered', days=>sum(days,d=>d.delivered))}
+    ${row('Operating profit', days=>dollars(sum(days,d=>d.operatingProfit)))}
     ${ids
       .map(
         (id) =>
@@ -151,24 +153,20 @@ function beamOutlook(day) {
 }
 
 function dailyForecast(days, title) {
-  return `<details class="week-detail"><summary>${title}</summary>
-    ${days
-      .map(
-        (
-          day,
-        ) => `<p><strong>Day ${day.day}</strong> · ${shopText(day.shop)}<br>${riskText(day.breakdownRisks) ? `Breakdown risk on day ${day.day} · ${riskText(day.breakdownRisks)}<br>` : ''}
-      ${day.disruptions.map((n) => DISRUPTIONS[n.kind].name + ' through day ' + n.end + '<br>').join('')}
-      ${beamOutlook(day)}
-      ${Object.entries(day.markets)
-        .map(
-          ([id, m]) =>
-            `${NODE_NAMES[id].name} · ${Math.round(m.delivered)} / ${Math.round(m.ordered)} pallets · ${Math.round(m.confidence)} confidence${m.withheld ? ' · ' + Math.round(m.withheld) + ' pallets outside your allocation' : ''}`,
-        )
-        .join('<br>')}</p>`,
-      )
-      .join('')}</details>`;
+  const rows = days.map(d => `<tr><th>${d.day}</th><td>${Math.round(d.delivered)}</td><td>${dollars(Math.round(d.operatingProfit))}</td><td>${CONDITIONS[d.weather]?.name ?? 'Variable'}<small>${[
+    ...d.disruptions.map(n=>DISRUPTIONS[n.kind].name),...d.deadlines.map(id=>NODE_NAMES[id].name+' deadline'),
+    d.shop.length?shopText(d.shop):'', riskText(d.breakdownRisks), beamOutlook(d)
+  ].filter(Boolean).join('<br>')}</small></td></tr>`).join('');
+  return `<details class="week-detail"><summary>${title}</summary><table class="report-table"><thead><tr><th>Day</th><th>Delivered</th><th>Profit</th><th>Conditions</th></tr></thead><tbody>${rows}</tbody></table></details>`;
 }
 
+export function sparkline(values,label) {
+  const vals=values.filter(Number.isFinite);
+  if(!vals.length)return '';
+  const low=Math.min(...vals), high=Math.max(...vals);
+  const points=vals.map((v,i)=>[3+i*84/Math.max(1,vals.length-1),21-18*(v-low)/Math.max(1,high-low)].join(',')).join(' ');
+  return `<svg class="spark" viewBox="0 0 90 24" role="img" aria-label="${label}: ${vals.join(', ')}"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
+}
 function marketHistory(state) {
   return Object.entries(state.marketHistory ?? {})
     .map(([id, days]) => {
@@ -200,7 +198,15 @@ function marketHistory(state) {
         Confidence ${d.before} → ${d.after} (service ${d.serviceChange >= 0 ? '+' : ''}${d.serviceChange}${contract ? ', bookings and rival bids ' + contract : ''}).${shortLanes.length ? '<br>' + shortLanes.join('<br>') : ''}</p>`;
         })
         .join('');
-      return `<p><strong>${NODE_NAMES[id].name}</strong> · Days ${days[0].day}–${days.at(-1).day}: ${plural(missed, 'ordinary pallet')} unfilled.${withheld ? ` Business outside your allocation · ${withheld} pallets.` : ''} Confidence ${days[0].before} → ${days.at(-1).after}.${cargos.some((c) => seasonalChange(state.day + 7, id, c) !== seasonalChange(state.day, id, c)) ? ` Seasonal change by day ${state.day + 7} · ${trend} pallets per day.` : ''}</p>
+      const charts=cargos.map(c=>{
+        const fills=days.filter(d=>d.demand?.[c]).map(d=>{
+          const runs=state.dispatchHistory?.find(r=>r.day===d.day)?.lanes??{};
+          const loaded=Object.entries(runs).reduce((v,[id2,l])=>v+(LANE_NAMES[id2]?.to===id && LANE_NAMES[id2].cargo===c?l.quantity:0),0);
+          return Math.min(100,Math.round(100*loaded/d.demand[c]));
+        });
+        return '<span>'+c+' '+sparkline(fills,'Percent served')+'</span>';
+      }).join(' ');
+      return `<div class="service-charts">${charts}</div><p><strong>${NODE_NAMES[id].name}</strong> · Days ${days[0].day}–${days.at(-1).day}: ${plural(missed, 'ordinary pallet')} unfilled.${withheld ? ` Business outside your allocation · ${withheld} pallets.` : ''} Confidence ${days[0].before} → ${days.at(-1).after}.${cargos.some((c) => seasonalChange(state.day + 7, id, c) !== seasonalChange(state.day, id, c)) ? ` Seasonal change by day ${state.day + 7} · ${trend} pallets per day.` : ''}</p>
       <details class="week-detail"><summary>${NODE_NAMES[id].name} order history</summary>${records || 'Detailed orders begin next day.'}</details>`;
     })
     .join('');

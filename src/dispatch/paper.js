@@ -40,14 +40,14 @@ function header(state, sound) {
   <div class="day" aria-label="Operating day ${state.day}"><span>Day</span><b>${state.day}</b></div></div>
   <div class="clockrow">${speeds(state.speed)}<div class="utilities">${button('rules', icon('notebook-pen') + ' Rules', '', 'rules')}${button('sound', (sound ? volume : mute).replace('<svg', '<svg aria-hidden="true"'), '', 'sound', `aria-label="Sound" aria-pressed="${sound}"`)}</div></div></header>`;
 }
-function nav(view) {
+function nav(view,state) {
   const tabs = [
     ['map', 'Atlas', 'map'],
     ['contract', 'Letters', 'contract'],
     ['fleet', 'Fleet', 'standard'],
     ['ledger', 'Ledger', 'ledger'],
   ];
-  return `<nav class="tabs" aria-label="Dispatch views">${tabs.map(([k, n, i]) => button('tab', mark(i) + n, k, 'tab', `aria-current="${k === view ? 'page' : 'false'}"`)).join('')}</nav>`;
+  return `<nav class="tabs" aria-label="Dispatch views">${tabs.map(([k, n, i]) => button('tab', mark(i) + n + (k==='contract' && state.offers.some(o=>!state.readLetters?.includes(o.id))?' • '+state.offers.filter(o=>!state.readLetters?.includes(o.id)).length:k==='fleet' && state.fleet.some(t=>t.shopDays||wearKm(t)>=5400)?' ●':k==='ledger' && state.awayUnread?' •':''), k, 'tab', `aria-current="${k === view ? 'page' : 'false'}"`)).join('')}</nav>`;
 }
 function truckArt(type, cls = '') {
   return engraving(type, 'truck-art ' + cls);
@@ -59,16 +59,17 @@ function wear(truck) {
   const label = { good: 'Sound', warning: 'Warning', risk: 'Risk' };
   return `<span class="wear ${cls}"><i></i>${label[cls]}</span>`;
 }
-function row(truck, state, action = 'truck') {
+function row(truck, state, action = 'truck', forecast) {
   const lane = allLanes.find((l) => l.id === truckLane(state, truck.id));
+  const load = lane && forecast?.lanes[lane.id]?.trucks.find(t=>t.id===truck.id);
   return button(
     action,
     `<span class="unit">${truckArt(truck.type)}<b>${no(truck.id)}</b></span>
-    <span class="assignment"><strong>${lane ? short[lane.from] + ' → ' + short[lane.to] : 'Idle reserve'}</strong><small>${TRUCK_TYPES[truck.type].label}${lane ? ' · ' + cargoName[lane.cargo] : ''}</small></span>
-    <span class="mileage"><b>${number(truck.odometer ?? wearKm(truck))}</b>${wear(truck)}</span>`,
+    <span class="assignment"><strong>${lane ? short[lane.from] + ' → ' + short[lane.to] : 'Idle reserve'}</strong><small>${TRUCK_TYPES[truck.type].label}${lane ? ' · ' + cargoName[lane.cargo] : ''}</small>${load?`<small>${load.loaded}/${load.capacity} loaded</small>`:''}</span>
+    <span class="mileage"><b>${number(wearKm(truck))}</b><span class="wear-track"><i style="left:${Math.min(100,wearKm(truck)/70)}%"></i></span>${truck.shopDays?'In shop':''}</span>`,
     truck.id,
     'roster-row',
-    `aria-label="Assign truck ${truck.id}, ${TRUCK_TYPES[truck.type].label}, ${lane ? laneLabel(lane) : 'idle'}, ${number(truck.odometer ?? wearKm(truck))} kilometres, ${condition(truck)}"`,
+    `aria-label="Assign truck ${truck.id}, ${TRUCK_TYPES[truck.type].label}, ${lane ? laneLabel(lane) : 'idle'}, ${number(wearKm(truck))} kilometres, ${condition(truck)}"`,
   );
 }
 function stamp(signed, day, disabled = false) {
