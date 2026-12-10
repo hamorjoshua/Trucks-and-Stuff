@@ -50,7 +50,7 @@ import {
   laneResult,
 } from './reports.js';
 import fleetPoster from '../art/print/fleet-poster.webp';
-import { atlas, stationDetails, marker, shortageAlert } from './map.js';
+import { atlas, stationDetails, stationNow, marker, shortageAlert } from './map.js';
 import { mail, correspondence, line } from './mail.js';
 import {
   number,
@@ -685,7 +685,7 @@ function panelContent(kind, key) {
       .join('');
     return [
       names[key],
-      `<div class="town-entry">${engraving(key)}${confidence}</div><section class="station-detail"><h3>Day ${forecast.day} dispatch forecast</h3>${stationDetails(state,forecast,key)}</section>${key==='crossroads'?depotOutlook():''}${shortfalls}${bids}${lanes.map((l) => pick('lane', l.id, short[l.from] + ' → ' + short[l.to], cargoName[l.cargo]+(key==='crossroads'?' · '+forecast.lanes[l.id].quantity+' due':''))).join('')}`,
+      `<div class="town-entry">${engraving(key)}${confidence}</div>${stationNow(state,forecast,key)}<section class="station-detail"><h3>Day ${forecast.day} dispatch forecast</h3>${stationDetails(state,forecast,key)}</section>${key==='crossroads'?depotOutlook():''}${shortfalls}${bids}${lanes.map((l) => pick('lane', l.id, short[l.from] + ' → ' + short[l.to], cargoName[l.cargo]+(key==='crossroads'?' · '+forecast.lanes[l.id].quantity+' due':''))).join('')}`,
     ];
   }
   if (kind === 'truck') {

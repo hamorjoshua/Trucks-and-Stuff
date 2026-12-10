@@ -1920,3 +1920,10 @@ dialog.planning[open] { z-index:12; }
 .station-detail .cargo-box > small { display:block; padding-bottom:4px; }
 .cargo-food { --cargo-tint:#f3e4bd; --cargo-edge:#8d6a24; --cargo-fill:#8d6a24; --cargo-fill-alt:#b08a3e; }
 .cargo-materials { --cargo-tint:#dfe5e4; --cargo-edge:#45606d; --cargo-fill:#45606d; --cargo-fill-alt:#6a8592; }
+
+/* Current stock sits above the forecast: today's figures, each cargo marked in its colour. */
+.station-now { display:grid; gap:4px; background:#f6edda; padding:10px 10px 0; border-top:1px solid var(--rule); font:600 14px var(--label); }
+.station-now h3 { margin:0; }
+.station-now + .station-detail { border-top:0; }
+.station-now .formline dt { display:flex; align-items:center; gap:6px; }
+.station-now .formline dt::before { content:''; width:10px; height:10px; background:var(--cargo-edge); }

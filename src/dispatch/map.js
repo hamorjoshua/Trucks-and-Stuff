@@ -137,6 +137,15 @@ function truckLoads(lanes, forecast, match, cargo) {
 }
 const total = loads => loads.reduce((sum, load) => sum + load.pallets, 0);
 
+// What is in storage right now, ahead of the forecast. Markets hold no stock.
+export function stationNow(state, forecast, id) {
+  const node = state.nodes[id];
+  const cargos = id === 'crossroads' ? Object.keys(DEPOT_LIMIT) : !forecast.demand[id] ? [id === 'cedar' ? 'food' : 'materials'] : [];
+  if (!cargos.length) return '';
+  return `<section class="station-now"><h3>Current stock</h3><dl class="terms">${cargos.map(c =>
+    `<div class="formline cargo-${c}"><dt>${c[0].toUpperCase() + c.slice(1)}</dt><dd>${pallets(node.stock[c])}</dd></div>`).join('')}</dl></section>`;
+}
+
 export function stationDetails(state,forecast,id) {
   const lanes = activeLanes(state);
   const node = state.nodes[id];
@@ -149,8 +158,7 @@ export function stationDetails(state,forecast,id) {
         .reduce((sum, l) => sum + forecast.lanes[l.id].quantity, 0);
       const loads = truckLoads(lanes, forecast, l => l.from === id, cargo);
       const left = ready(cargo) - total(loads);
-      return cargoBox(cargo, `<dl class="terms">${stockLine('Current', pallets(node.stock[cargo]))}${
-        stockLine('Expected', pallets(ready(cargo)))}</dl>${
+      return cargoBox(cargo, `<dl class="terms">${stockLine('Expected', pallets(ready(cargo)))}</dl>${
         carryBar(loads, ready(cargo), `Trucks carry ${total(loads)} · ${left} stay${inbound ? ` · ${inbound} unload after, ready for day ${forecast.day + 1}` : ''}`)}`);
     }).join('')+(forecast.shop.length?`<small>Shop · ${forecast.shop.map(t=>'No. '+t.id).join(', ')}</small>`:'')+
       `<small class="crew-count">Loading crew · ${outbound}${limit?' of '+limit:''} pallets${state.loadingDock?' · Dock +2':''}</small>`;
@@ -160,8 +168,7 @@ export function stationDetails(state,forecast,id) {
     const notice = forecast.disruptions.map(d => DISRUPTIONS[d.kind]).find(d => d.supplier === id);
     const cargo = id === 'cedar' ? 'food' : 'materials';
     const loads = truckLoads(lanes, forecast, l => l.from === id, cargo);
-    return cargoBox(cargo, `<dl class="terms">${stockLine('Current', pallets(node.stock[cargo]))}${
-      stockLine('Expected', pallets(ready(cargo)))}</dl>${
+    return cargoBox(cargo, `<dl class="terms">${stockLine('Expected', pallets(ready(cargo)))}</dl>${
       carryBar(loads, ready(cargo), `Trucks carry ${total(loads)} · ${ready(cargo) - total(loads)} stay at ${townName[id]}`)}`)+
       (notice ? '<strong>'+notice.name+'</strong>' : '');
   }
