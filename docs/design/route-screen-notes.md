@@ -1,0 +1,49 @@
+# Town sheets and the route screen: what moved, what was lost
+
+A running record for the town-sheet redesign (December 2026), so nothing disappears by accident.
+The town sheet is now: Current stock, a dispatch forecast, a receiving forecast, each cargo in
+its own box, a row per route, a Fulfillment bar on inbound boxes, and Expected On-hand sums.
+
+## Lost from the town sheet so far
+
+Information the old town sheet showed that no longer appears on it.
+
+| What | Where it was | Notes |
+| --- | --- | --- |
+| Depot capacity (food 67, materials 88) | Crossroads, "food 39/67" | Ordered now shows only free space; the bin's size appears nowhere. |
+| Depot bin meter | Crossroads: kept after dispatch, inbound hatched, empty space | Replaced by the Fulfillment bar and the Expected On-hand sum. How full the depot is, as a share of its size, is no longer drawn. |
+| Tideway's share of a market | Market meter's second segment | The Tideway text line (allotment, streak pips, Trial) remains; the picture of their share is gone. |
+| Why a market is short, at market level | "−2 · truck space" under the market meter | Only on the route row now. The Fulfillment bar says "2 short" without a reason. |
+| "Order covered" | Market note | A full Fulfillment bar now says it. |
+| Pallets left at a supplier after dispatch | "18 stay at Cedar" | Route rows show what each route leaves; the total left in storage is not stated. |
+| When depot arrivals can be used | "Unloads after loading · ready for day 3" | The receiving sum implies it (Storage + Received = Expected On-hand); the day is not stated. |
+| Cargo names on routes | Bottom route list, "Fresh food" | Route rows sit inside the cargo box instead. |
+| Crossroads "· N due" per route | Bottom route list | Route rows show it as "N taken by …". |
+| Beams line | "⚑ delivered/ordered beams" | A Beams box appears only when beams are ordered. |
+| Per-truck bar for a whole cargo | Overall dispatch and market bars | Removed as redundant; trucks show only per route. |
+
+## Only on the route docket
+
+If the docket is replaced by a new route screen, these need a home or a decision to drop them.
+
+| What | Notes |
+| --- | --- |
+| Assign | Puts an idle truck on the route, with what it adds ("+12 pallets") and a load note (ice, weather). |
+| Options | Truck moves between routes and their trade-offs. |
+| Priority / First dispatch | With a two-day comparison of the change. |
+| Dispatch limit text | One sentence on why the route carries what it does. |
+| Distance | "66 km". |
+| Fuel for the route | "$114". |
+| Empty truck space | The docket's load bar shows each truck's full body and "N unused". Town sheet bars show only what is loaded. |
+| Load and shortfall detail | Tapping the docket's load bar opens a further explanation. |
+| Shortage chain | Opened from a map alert: the chain of causes, and "Compare a two-move plan". |
+| Loading forecast block | Stock at loading, depot space or unfilled order at loading, fuel. Mostly repeats the town sheets now. |
+
+## Known inconsistency
+
+The docket's load bar heads a route into Crossroads with "Ready at Cedar Farms 36 plt". The 36 is
+Crossroads' free space; Cedar has 42 ready. The town sheet route row says "Order 36 pallets".
+
+## Open: what the route screen needs
+
+To be decided. A route screen should open from a route row on a town sheet and from a road on the map.
