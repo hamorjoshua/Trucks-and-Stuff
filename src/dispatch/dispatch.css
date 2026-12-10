@@ -1650,3 +1650,8 @@ dialog[open] { bottom: max(7px, env(safe-area-inset-bottom)); }
   .console {padding-top:calc(env(safe-area-inset-top) + 28px)}
   #game-update:not([hidden]) {border-top-width:calc(env(safe-area-inset-top) + 28px)}
 }
+
+/* Stretch the installed window to the screen's bottom edge even when iOS reports a viewport short by the status bar. */
+@media (display-mode: standalone) {
+  body {bottom:auto;height:max(100%, var(--screen-h, 0px))}
+}

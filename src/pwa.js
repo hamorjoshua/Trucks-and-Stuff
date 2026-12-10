@@ -37,3 +37,16 @@ async function registerGame() {
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   registerGame().catch(() => {});
 }
+
+/* iOS 26 can size an installed app's window short by the status bar's height, which leaves a band under the tab bar.
+   Publish the screen's height so the installed window can stretch to the real bottom edge. */
+function publishScreenHeight() {
+  const portrait = matchMedia('(orientation: portrait)').matches;
+  const long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height);
+  document.documentElement.style.setProperty('--screen-h', `${portrait ? long : short}px`);
+}
+// Phones only: an iPad window can be smaller than its screen.
+if (matchMedia('(display-mode: standalone)').matches && Math.min(screen.width, screen.height) <= 500) {
+  publishScreenHeight();
+  addEventListener('resize', publishScreenHeight);
+}
