@@ -10,7 +10,7 @@ Information the old town sheet showed that no longer appears on it.
 
 | What | Where it was | Notes |
 | --- | --- | --- |
-| Depot receiving limit (food 67, materials 88) | Crossroads, "food 39/67" | Ordered shows what it can still receive; the limit itself appears nowhere. |
+| Depot warehouse capacity (food 67, materials 88) | Crossroads, "food 39/67" | Ordered shows what it can still receive; the capacity itself appears nowhere. |
 | Depot bin meter | Crossroads: kept after dispatch, inbound hatched, empty space | Replaced by the Fulfillment bar and the Expected On-hand sum. How full the depot is, as a share of its size, is no longer drawn. |
 | Tideway's share of a market | Market meter's second segment | The Tideway text line (allotment, streak pips, Trial) remains; the picture of their share is gone. |
 | Why a market is short, at market level | "−2 · truck space" under the market meter | Only on the route row now. The Fulfillment bar says "2 short" without a reason. |
@@ -22,15 +22,15 @@ Information the old town sheet showed that no longer appears on it.
 | Beams line | "⚑ delivered/ordered beams" | A Beams box appears only when beams are ordered. |
 | Per-truck bar for a whole cargo | Overall dispatch and market bars | Removed as redundant; trucks show only per route. |
 
-## Storage limits (never shown)
+## Warehouse capacity (never shown)
 
-- **Crossroads** has a receiving limit that counts current storage: 67 food and 88 materials.
-  It receives at most the limit less what it holds before its own trucks leave, so pallets about
+- **Crossroads** has a warehouse capacity of 67 food and 88 materials.
+  It receives at most its capacity less what it holds before its own trucks leave, so pallets about
   to ship out still take up room (31 food on hand: it can receive 36, even though 23 leave the
   same day). That amount is the "Ordered" figure on its receiving boxes. The depot never ends a
-  day above the limit.
-- **Suppliers** also have storage limits: Cedar 72 food, Steelworks 66, Bayport 58 materials.
-  A full supplier makes only enough to fill its storage, and the rest of the day's production is lost.
+  day above capacity.
+- **Suppliers** also have warehouse capacity: Cedar 72 food, Steelworks 66, Bayport 58 materials.
+  A full supplier makes only enough to fill its warehouse, and the rest of the day's production is lost.
   The Produced line shows the smaller amount without saying why.
 
 ## Only on the route docket
