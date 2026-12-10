@@ -21,8 +21,8 @@
    47.5
   ],
   "northmarket": [
-   81.5,
-   50.83333333333333
+   79.0,
+   50.0
   ],
   "bayport": [
    9.5,
@@ -37,158 +37,157 @@
    90.41666666666667
   ]
  },
- "lanes": {
+ "roads": {
   "cedar-fairhaven": {
+   "lanes": [
+    "cedar-fairhaven"
+   ],
    "name": "County Road 2",
    "from": "cedar",
    "to": "fairhaven",
    "controls": [
     [
      25.0,
-     11.666666666666666
+     12.5
     ],
     [
-     36.0,
-     7.916666666666666
+     35.0,
+     8.333333333333332
     ]
    ]
   },
   "cedar-crossroads": {
+   "lanes": [
+    "cedar-crossroads"
+   ],
    "name": "State Route 14",
    "from": "cedar",
    "to": "crossroads",
    "controls": [
     [
-     28.000000000000004,
-     26.666666666666668
+     26.0,
+     27.500000000000004
     ],
     [
      38.0,
-     38.333333333333336
+     37.5
     ]
    ]
   },
   "steelworks-crossroads": {
+   "lanes": [
+    "steelworks-crossroads"
+   ],
    "name": "State Route 7",
    "from": "steelworks",
    "to": "crossroads",
    "controls": [
     [
-     68.0,
-     23.333333333333332
+     70.0,
+     24.166666666666668
     ],
     [
-     52.0,
-     35.0
+     56.99999999999999,
+     36.666666666666664
     ]
    ]
   },
   "steelworks-northmarket": {
+   "lanes": [
+    "steelworks-northmarket"
+   ],
    "name": "State Route 21",
    "from": "steelworks",
    "to": "northmarket",
    "controls": [
     [
-     80.0,
+     81.0,
      27.500000000000004
     ],
     [
-     82.0,
-     39.166666666666664
+     77.0,
+     38.333333333333336
     ]
    ]
   },
   "steelworks-lakeside": {
+   "lanes": [
+    "steelworks-lakeside"
+   ],
    "name": "County Road 40",
    "from": "steelworks",
    "to": "lakeside",
    "controls": [
     [
-     102.0,
-     18.333333333333332
+     96.0,
+     27.500000000000004
     ],
     [
-     101.0,
-     81.66666666666667
+     96.0,
+     73.33333333333333
     ]
    ]
   },
-  "crossroads-northmarket-food": {
+  "crossroads-northmarket": {
+   "lanes": [
+    "crossroads-northmarket-food",
+    "crossroads-northmarket-materials"
+   ],
    "name": "US 36",
    "from": "crossroads",
    "to": "northmarket",
    "controls": [
     [
-     62.0,
-     41.66666666666667
+     60.0,
+     44.166666666666664
     ],
     [
-     73.0,
-     36.666666666666664
+     69.0,
+     53.333333333333336
     ]
    ]
   },
-  "crossroads-northmarket-materials": {
-   "name": "State Route 9",
-   "from": "crossroads",
-   "to": "northmarket",
-   "controls": [
-    [
-     63.0,
-     55.00000000000001
-    ],
-    [
-     76.0,
-     64.16666666666667
-    ]
-   ]
-  },
-  "crossroads-lakeside-food": {
+  "crossroads-lakeside": {
+   "lanes": [
+    "crossroads-lakeside-food",
+    "crossroads-lakeside-materials"
+   ],
    "name": "US 59",
    "from": "crossroads",
    "to": "lakeside",
    "controls": [
     [
-     37.0,
-     60.0
+     46.0,
+     63.33333333333333
     ],
     [
-     34.0,
-     80.0
-    ]
-   ]
-  },
-  "crossroads-lakeside-materials": {
-   "name": "State Route 52",
-   "from": "crossroads",
-   "to": "lakeside",
-   "controls": [
-    [
-     60.0,
-     64.16666666666667
-    ],
-    [
-     67.0,
-     79.16666666666666
+     54.0,
+     75.0
     ]
    ]
   },
   "crossroads-westbank-materials": {
+   "lanes": [
+    "crossroads-westbank-materials"
+   ],
    "name": "US 24",
    "from": "crossroads",
    "to": "westbank",
    "controls": [
     [
-     36.0,
-     43.333333333333336
+     37.0,
+     46.666666666666664
     ],
     [
-     22.0,
-     37.5
+     23.0,
+     39.166666666666664
     ]
    ]
   },
   "bayport-crossroads": {
+   "lanes": [
+    "bayport-crossroads"
+   ],
    "name": "State Route 3",
    "from": "bayport",
    "to": "crossroads",
@@ -198,27 +197,33 @@
      66.66666666666666
     ],
     [
-     36.0,
-     55.00000000000001
+     38.0,
+     55.833333333333336
     ]
    ]
   },
   "cedar-lakeside": {
+   "lanes": [
+    "cedar-lakeside"
+   ],
    "name": "County Road 18",
    "from": "cedar",
    "to": "lakeside",
    "controls": [
     [
-     26.0,
-     58.333333333333336
+     23.0,
+     51.66666666666667
     ],
     [
-     23.0,
-     90.83333333333333
+     28.999999999999996,
+     84.16666666666667
     ]
    ]
   },
   "quarry-lakeside": {
+   "lanes": [
+    "quarry-lakeside"
+   ],
    "name": "County Road 11",
    "from": "quarry",
    "to": "lakeside",
