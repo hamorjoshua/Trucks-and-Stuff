@@ -1,6 +1,6 @@
-const MILL_TARGET = 230;
-const REGIONAL_TARGET = 620;
-const CONFIDENCE_TARGET = 65;
+export const MILL_TARGET = 230;
+export const REGIONAL_TARGET = 620;
+export const CONFIDENCE_TARGET = 65;
 
 export const SITES = {
   quarry: {
@@ -43,6 +43,6 @@ export function reviewGrowth(state) {
     if (!ready || growth.offers[id]) continue;
     growth.offers[id] = state.day;
     state.report.events.push({ day: state.day, type: 'contract', title: SITES[id].node.name + ' invites a carrier',
-      detail: growthProgress(state, id) + '. Review the opening cost and seven-day comparison in Contracts.' });
+      detail: growthProgress(state, id) + '. Review the opening cost and seven-day comparison in Letters.' });
   }
 }

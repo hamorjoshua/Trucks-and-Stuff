@@ -14,6 +14,8 @@ import {
 import { SITES } from '../growth.js';
 import { icon } from '../icons.js';
 import { button, cargoName, money, names, no, short } from './paper.js';
+import { commitments, dispatchLens } from './planning.js';
+import { lensFigures } from './table.js';
 const billboards = import.meta.glob('../art/billboards/*.webp', { eager: true, import: 'default' });
 const headlines = {
   fairhaven: 'Fresh from Cedar Farms',
@@ -138,6 +140,7 @@ function booking(state, order) {
       : 'Deliver the stated quantity by the due day to earn the completion bonus.';
   const plan = open ? acceptContract(state, order.id) : state;
   const due = contractPallets(forecastDay(plan), order);
+  const risk = commitments(plan).find(candidate => candidate.id === order.id)?.status;
   const lane = surplus ? 'cedar-lakeside' : 'crossroads-' + order.nodeId + '-' + order.cargo;
   const fields =
     line(rush ? 'One-day target' : 'Order', order.quantity + ' pallets') +
@@ -155,7 +158,7 @@ function booking(state, order) {
     'Freight booking',
     `<p>${term}</p>${open || order.status === 'active' ? `<p class="forecast-note">Tomorrow · ${due} ${surplus ? 'extra ' : ''}pallets forecast.</p>` : ''}`,
     fields,
-    foot,
+    (open ? lensFigures(dispatchLens(state), dispatchLens(plan)) : '') + (risk ? `<p>Deadline forecast · <b>${risk}</b></p>` : '') + foot,
     order.nodeId,
   );
 }
@@ -167,20 +170,23 @@ export function correspondence(state, file, donor, first) {
   else if (file?.id === 'relief') {
     const lot = reliefLot(state);
     const proposal = buyReliefFood(state);
-    const before = forecastDay(state);
-    const after = proposal === state ? null : forecastDay(proposal);
-    const estimate = after ? line('Food due tomorrow', before.delivered.food + ' → ' + after.delivered.food + ' pallets') +
-      line('Closing cash', money(state.cash + before.profit) + ' → ' + money(proposal.cash + after.profit)) : '';
+    const estimate = proposal === state ? '' : lensFigures(dispatchLens(state), dispatchLens(proposal));
 
     body = letter(
       'Wholesale offer',
       file.title,
       'Depot delivery',
       '<p>One food lot is available for immediate delivery to Crossroads during the harvest shortage.</p>',
-      line('Quantity', lot + ' pallets') + line('Price', money(lot * RELIEF_PRICE)) + estimate,
-      `<footer class="sign-actions">${button('relief', 'Buy food', '', 'stamp', proposal === state ? 'disabled' : '')}</footer>`,
+      line('Quantity', lot + ' pallets') + line('Price', money(lot * RELIEF_PRICE)),
+      estimate + `<footer class="sign-actions">${button('relief', 'Buy food', '', 'stamp', proposal === state ? 'disabled' : '')}</footer>`,
       file.id,
     );
   } else if (file) body = regional(state, file, donor, first);
-  return `<main class="contract-page"><div class="tray-head"><h1>Correspondence</h1>${button('tray', icon('clipboard-list') + ' Tray · ' + files.length, '', 'frame-button')}</div><div class="letter-well">${body}</div></main>`;
+  const index = files.findIndex(item => item.id === file?.id);
+  const previous = files[index - 1];
+  const next = files[index + 1];
+  return `<main data-row="opened-letter" class="contract-page"><div class="tray-head"><h1>Letters</h1>
+    <div class="letter-nav">${previous ? button('read', '‹', previous.id, 'frame-button', 'aria-label="Previous letter"') : ''}
+    ${button('letter-desk', 'Desk', '', 'frame-button')}${next ? button('read', '›', next.id, 'frame-button', 'aria-label="Next letter"') : ''}</div>
+    </div><div class="letter-well">${body}</div></main>`;
 }
