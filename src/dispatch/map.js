@@ -180,16 +180,16 @@ function expectedSum(id, storage, ready) {
 // The headline figure of a box, in the same type as Expected On-hand.
 const totalLine = (label, value) => `<dl class="sum"><div class="formline total"><dt>${label}</dt><dd>${value}</dd></div></dl>`;
 
-// What the depot keeps overnight, worked like a sum: what loading leaves, plus arrivals, less spoilage.
+// What the depot holds overnight, worked like a sum: what stays stored through loading, plus arrivals, less spoilage.
 function storedSum(forecast, id, cargo, received, shipped) {
   const stored = forecast.closingStock?.[id]?.[cargo];
   if (stored == null) return '';
   const left = (forecast.loadingStock?.[id]?.[cargo] ?? 0) - shipped;
   const spoiled = left + received - stored;
-  const parts = [['Left after loading', left], ['Received', received], ['Spoiled', -spoiled]].filter(([, n], i) => n || i === 0);
+  const parts = [['Stored', left], ['Received', received], ['Spoiled', -spoiled]].filter(([, n], i) => n || i === 0);
   return `<dl class="sum stored-sum">${parts.map(([label, n], i) =>
     `<div class="formline part"><dt>${label}</dt><dd>${i ? (n < 0 ? '−&nbsp;' : '+&nbsp;') : ''}${pallets(Math.abs(n))}</dd></div>`).join('')}${
-    `<div class="formline total stored-box"><dt>Stored</dt><dd>${pallets(stored)}</dd></div>`}</dl>`;
+    `<div class="formline total stored-box"><dt>Expected On-hand</dt><dd>${pallets(stored)}</dd></div>`}</dl>`;
 }
 
 const forecastSection = (title, boxes) => boxes ? `<section class="station-detail"><h3>${title}</h3>${boxes}</section>` : '';
