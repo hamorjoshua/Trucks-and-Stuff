@@ -95,7 +95,7 @@ function row(truck, state, action = 'truck', forecast, suggestion) {
   const km = wearKm(truck);
   const risk = km >= 7000 ? 'wear-high' : km >= WEAR_RISK ? 'wear-risk' : '';
   const slot = truck.shopDays ? `<em class="tag shop">${icon('wrench')}In shop</em>` :
-    (load ? `<small>${load.loaded}/${load.capacity} loaded</small><progress aria-label="Truck load" max="${load.capacity||1}" value="${load.loaded}"></progress>` : '') +
+    (load ? `<em class="load-chip${load.loaded < load.capacity ? ' partial' : ''}">${load.loaded}/${load.capacity} ${lane.cargo==='beams'?'bm':'plt'}</em>` : '') +
     (suggestion ? `<em class="tag hint">${suggestion}</em>` : '') || (!lane ? '<small>Idle reserve</small>' : '');
   return button(
     action,

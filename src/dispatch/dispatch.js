@@ -104,7 +104,7 @@ const escapeText = (text) =>
 const title = (kicker, heading) =>
   `<div class="paper-title"><div class="eyebrow">${kicker}</div><h1>${heading}</h1></div>`;
 // Every truck as a small chip: body silhouette, number, and what it would carry on this route.
-// One shelf per route, labelled road · commodity; idle trucks sit on the Reserve shelf at the top.
+// Group each physical road once, with a separate tray for each commodity.
 // Each chip carries a stripe in the colour of the cargo it is on now, so a lifted chip still says
 // what it leaves behind. Trucks that cannot work this route stay visible but faded.
 function truckChips(lane) {
@@ -115,7 +115,7 @@ function truckChips(lane) {
     const payload = truckPayload(t.type, lane, forecast.weather, state.loadingDock);
     const blocked = t.shopDays ? 'in the workshop' : !payload ? 'cannot carry ' + cargoName[lane.cargo].toLowerCase() : '';
     const where = here ? 'on this route' : home === 'idle' ? 'free' : 'on ' + roadName(laneById(home));
-    return `<button type="button" class="truck-chip${here ? ' here' : ''}${blocked ? ' blocked' : ''}" data-truck="${t.id}" ${blocked || here ? 'aria-disabled="true"' : ''}
+    return `<button type="button" class="truck-chip cargo-${laneById(home)?.cargo ?? 'idle'}${here ? ' here' : ''}${blocked ? ' blocked' : ''}" data-truck="${t.id}" ${blocked || here ? 'aria-disabled="true"' : ''}
       aria-label="No. ${no(t.id)}, ${TRUCK_TYPES[t.type].label}, ${payload} ${unit} here, ${blocked || where}. Tap to assign it here.">
       ${mark(t.type)}<b>${no(t.id)}</b><small>${payload} ${unit}</small></button>`;
   };
@@ -126,19 +126,24 @@ function truckChips(lane) {
     byLane.get(home).push(t);
   }
   const tray = list => `<div class="chip-tray">${list.map(chip).join('')}</div>`;
-  const shelf = (cls, label, list) => `<div class="chip-shelf ${cls}"><h4>${label}</h4>${tray(list)}</div>`;
-  const reserve = byLane.has('idle') ? shelf('reserve', '<i class="dot"></i><span class="shelf-road">Reserve</span> · <span class="shelf-cargo">Idle</span>', byLane.get('idle')) : '';
-  // This route's road first, so its other cargo sits right beside it; shared roads stay adjacent.
-  const sameRoad = l => l.from === lane.from && l.to === lane.to;
-  const ordered = [...activeLanes(state)].sort((a, b) => sameRoad(b) - sameRoad(a) || (b.id === lane.id) - (a.id === lane.id) ||
-    roadName(a).localeCompare(roadName(b)) || (a.from + a.to).localeCompare(b.from + b.to));
-  const shelves = ordered.filter(l => byLane.has(l.id)).map(l => {
-    const shared = activeLanes(state).some(r => r.id !== l.id && r.from === l.from && r.to === l.to);
-    return shelf('cargo-' + l.cargo + (l.id === lane.id ? ' this-route' : ''),
-      `<i class="dot"></i>${button(shared ? 'bundle' : 'route', roadName(l), l.id, 'road-link shelf-road')} · <button type="button" class="cargo-peek shelf-cargo" data-lane="${l.id}" aria-haspopup="dialog">${cargoName[l.cargo]}</button>`,
-      byLane.get(l.id));
-  }).join('');
-  return `<section class="truck-chips"><div class="chips-head"><span class="kicker">Fleet assignment</span><small>Drag chip to move</small></div>${reserve}${shelves || (reserve ? '' : '<p class="chip-none">Every truck is on this route.</p>')}</section>`;
+  const reserve = byLane.get('idle');
+  const reserveClump = reserve ? `<div class="chip-road reserve"><div class="chip-road-head"><span class="shelf-road">Reserve</span></div><div class="chip-road-cargos"><div class="chip-cargo cargo-idle"><span class="cargo-tag">Idle</span>${tray(reserve)}</div></div></div>` : '';
+  const roads = new Map();
+  const roadKey = l => l.from + '-' + l.to;
+  for (const l of activeLanes(state)) {
+    const key = roadKey(l);
+    if (!roads.has(key)) roads.set(key, []);
+    roads.get(key).push(l);
+  }
+  const ordered = [...roads.values()].filter(group => group.some(l => byLane.has(l.id)))
+    .sort(([a],[b]) => Number(roadKey(b) === roadKey(lane)) - Number(roadKey(a) === roadKey(lane)) || roadName(a).localeCompare(roadName(b)));
+  const clumps = ordered.map(group => {
+    const lanes = group.sort((a,b)=>Number(b.id===lane.id)-Number(a.id===lane.id));
+    const first = lanes[0];
+    const blocks = lanes.map(l => `<div class="chip-cargo cargo-${l.cargo}${l.id===lane.id?' this-route':''}"><button type="button" class="cargo-peek" data-lane="${l.id}" aria-haspopup="dialog"><i class="dot"></i>${{food:'Food',materials:'Materials',beams:'Beams'}[l.cargo]}</button>${tray(byLane.get(l.id) ?? [])}</div>`).join('');
+    return `<div class="chip-road"><div class="chip-road-head">${button(group.length>1?'bundle':'route',roadName(first),first.id,'road-link shelf-road')}</div><div class="chip-road-cargos">${blocks}</div></div>`;
+  });
+  return `<section class="truck-chips"><div class="chips-head"><span class="kicker">Fleet assignment</span><small>Drag chip to move · tap cargo to inspect</small></div><div class="chip-grid">${reserveClump}${clumps.join('')}</div></section>`;
 }
 // The trucks on this route, as rows like the fleet roster's; each leads to its row there.
 function routeRoster(lane) {
@@ -209,11 +214,8 @@ function routeMoney(lane, run) {
   const payWork = depot ? 'Paid at the market, not the depot · earns when it goes on to a market' :
     premium === 1 ? `${run.quantity} ${unit} × $${CARGOS[lane.cargo].rate}` :
     `${run.quantity} ${unit} × $${(CARGOS[lane.cargo].rate * premium).toFixed(2)} · $${CARGOS[lane.cargo].rate} at ${short[lane.to]}’s confidence of ${state.nodes[lane.to].reputation}`;
-  const item = (label, value, work, cls = '') => `<div class="formline ${cls}"><dt>${label}${work ? `<small>${work}</small>` : ''}</dt><dd>${value}</dd></div>`;
   const net = revenue - run.fuel;
-  return `<section class="fuel-sum route-money">${item('Revenue', money(revenue), payWork)}${
-    item('Fuel', money(-run.fuel), fuelWork + (forecast.weather === 'fuel-spike' ? ' · fuel spike' : ''))}${
-    item('Net', money(net), '', 'total' + (net < 0 ? ' negative' : ''))}</section>`;
+  return `<section class="route-money money-eq"><div class="eq-row"><div><small>Revenue</small><b>${money(revenue)}</b></div><span>−</span><div><small>Fuel</small><b>${money(run.fuel)}</b></div><span>=</span><div class="eq-net${net<0?' negative':''}"><small>Net</small><b>${money(net)}</b></div></div><details class="eq-work"><summary>Rate &amp; fuel math</summary><p>${payWork}</p><p>${fuelWork}${forecast.weather==='fuel-spike'?' · fuel spike':''}</p></details></section>`;
 }
 function mapScreen() {
   const notices = networkNotices(state).length;
@@ -231,6 +233,7 @@ function fleetScreen() {
   const idle = roster(state, 'idle').length;
   const mismatches = fleetMismatches(state,forecast);
   const recommendations = new Map();
+  const slugs = {'Needs attention':'attention','Spare capacity':'spare',Mismatched:'mismatched',Working:'working',Reserve:'reserve'};
   const groups=new Map(['Needs attention','Spare capacity','Mismatched','Working','Reserve'].map(k=>[k,[]]));
   for(const t of state.fleet) {
     const lane=laneById(truckLane(state,t.id));
@@ -252,7 +255,7 @@ function fleetScreen() {
   return `<main class="fleet-page"><header class="fleet-mast"><div class="paper-title"><h1>Fleet roster</h1></div><div class="fleet-totals">${state.trucks} units <i>/</i> ${idle} idle</div><div class="fleet-plate"><img src="${fleetPoster}" width="1280" height="264" alt="A freight poster showing a mustard box truck, red flatbed and cream refrigerated truck"></div></header>
   <div class="tools">${button('workshop', icon('wrench') + 'Workshop', '', 'control')}${button('buy', icon('plus') + 'Purchases', '', 'control')}${ctl('policy', 'Policy', 'route', '')}</div>
   <div class="roster-labels"><span>Unit</span><span>Route &amp; load</span><span>Wear</span></div>
-  <div class="roster">${[...groups].filter(([,ts])=>ts.length).map(([name,ts])=>'<h3 class="group-head"><span>'+name+'</span><b>'+ts.length+'</b></h3>'+ts.sort((a,b)=>truckLane(state,a.id).localeCompare(truckLane(state,b.id))).map(t=>{const r=row(t,state,'truck',forecast,recommendations.get(t.id));return t.id===fleetFrom?r.replace('class="roster-row"','class="roster-row came-from"'):r;}).join('')).join('')}</div></main>`;
+  <div class="roster">${[...groups].filter(([,ts])=>ts.length).map(([name,ts])=>'<h3 class="group-head group-'+slugs[name]+'"><span>'+name+'</span><b>'+ts.length+'</b></h3>'+ts.sort((a,b)=>truckLane(state,a.id).localeCompare(truckLane(state,b.id))).map(t=>{const r=row(t,state,'truck',forecast,recommendations.get(t.id));return t.id===fleetFrom?r.replace('class="roster-row"','class="roster-row came-from"'):r;}).join('')).join('')}</div></main>`;
 }
 function ledger() {
   const report = state.report;
@@ -517,10 +520,19 @@ function panelContent(kind, key) {
         .join('') || '<p>No active road notices.</p>',
     ];
   if (kind === 'dispatch-order') return ['Dispatch priority', '<b>Next two days</b>'+lensRow(decisionLens(state),decisionLens(setPriority(state,currentLane().id)))+priorityReport(state, currentLane(), forecast)];
-  if(kind==='lane-results') {
-    const days=state.dispatchHistory??[];
-    const cols=`style="--days:${Math.max(1,days.length)}"`;
-    return ['Lane results', `<div class="lane-results" ${cols}><div class="lr-head" aria-hidden="true">${days.map(d=>'<span>'+d.day+'</span>').join('')}</div>`+activeLanes(state).map(l=>`<div class="lr-row cargo-${l.cargo}"><div class="lr-name"><i class="dot"></i><b>${short[l.from]} → ${short[l.to]} · ${cargoName[l.cargo]}</b>${sparkline(days.map(d=>d.lanes[l.id]?.quantity),'Daily loads')}</div><div class="lr-days">${days.map(d=>`<span aria-label="Day ${d.day}">${d.lanes[l.id]?.quantity??'—'}</span>`).join('')}</div></div>`).join('')+'</div>'];
+  if (kind === 'lane-results') {
+    const days = state.dispatchHistory ?? [];
+    const headers = days.map(d => '<span>'+d.day+'</span>').join('');
+    const rows = activeLanes(state).map(l => {
+      const quantities = days.map(d => d.lanes[l.id]?.quantity);
+      const maxQ = Math.max(0, ...quantities.filter(Number.isFinite));
+      const cells = quantities.map((q,i) => {
+        const cue = q === 0 ? 'zero' : q === maxQ ? 'peak' : '';
+        return `<span class="${cue}" aria-label="Day ${days[i].day}: ${q ?? 'no record'}">${q ?? '—'}</span>`;
+      });
+      return `<div class="lr-row cargo-${l.cargo}"><div class="lr-name"><i class="dot"></i><b>${short[l.from]} → ${short[l.to]} · ${cargoName[l.cargo]}</b>${sparkline(quantities,'Daily loads')}</div><div class="lr-days">${cells.join('')}</div></div>`;
+    });
+    return ['Lane results', `<div class="lane-results" style="--days:${Math.max(1,days.length)}"><div class="lr-head" aria-hidden="true">${headers}</div>${rows.join('')}</div>`];
   }
   if (kind === 'history')
     return [
@@ -651,10 +663,10 @@ function panelContent(kind, key) {
     const noticeFoot=notice?'<p class="alert-foot notice"><span>'+icon('circle-alert')+notice.name+'</span></p>':'';
     // Markets: confidence as the headline, with the levels it unlocks in a strip beneath.
     const rep=n.reputation;
-    const mile=(level,label,at=level)=>`<div class="${rep>=at?'cleared':''}"><b>${rep>=at?'✓ ':''}${level}</b><small>${label}</small></div>`;
+    const milestones = [[40,'Beams'],[65,'Westbank'],[70,'Full beams'],[80,'Site orders'],[82,'Expansion']];
+    const ruler = `<div class="conf-scale" aria-label="Confidence milestones"><div class="conf-track"><i style="width:${rep}%"></i><b style="left:${rep}%"></b>${milestones.map(([at,label],i)=>`<span class="conf-tick tier-${i}${rep>=at?' cleared':''}" style="left:${at}%"><small>${rep>=at?'✓ ':''}${at} ${label}</small></span>`).join('')}</div></div>`;
     const hero = isMarket
-      ? `<div class="town-hero">${engraving(key)}<div class="conf-block"><span class="kicker">Confidence</span><b>${rep} <small>/ 100</small></b><span class="conf-bar"><i style="width:${rep}%"></i></span></div></div>`+
-        `<div class="thresholds" aria-label="Thresholds">${mile('40/70','Beams',70)}${mile(65,'Westbank')}${mile(80,'Site orders')}${mile(82,'Expansion')}</div>`
+      ? `<div class="town-hero">${engraving(key)}<div class="conf-block"><span class="kicker">Confidence</span><b>${rep} <small>/ 100</small></b></div></div>`+ruler
       : `<div class="town-hero">${engraving(key)}${stationNow(state,forecast,key)}</div>`;
     return [
       names[key],
@@ -681,55 +693,67 @@ function panelContent(kind, key) {
         })
         .join(''),
     ];
-  if (kind === 'workshop')
-    return [
-      'Workshop',
-      `<p class="shop-note">Overhaul · one operating day in shop.</p>` +
-        state.fleet
-          .map((t) => {
-            const planned = overhaulTruck(state, t.id);
-            const risk = Math.round(100 * (forecast.breakdownRisks[t.id] ?? 0));
-            const km = wearKm(t);
-            const accent = t.shopDays ? 'booked' : km >= 7000 ? 'wear-high' : km >= 5400 || risk >= 15 ? 'wear-risk' : '';
-            const coverage =
-              planned === state
-                ? ''
-                : `<small class="shop-line"><em>${risk}% breakdown risk</em>${lensRow(decisionLens(state),decisionLens(planned))}</small>`;
-            return pick(
-              'repair',
-              t.id,
-              `<strong>No. ${no(t.id)} · ${number(km)} km wear</strong>${coverage}`,
-              t.shopDays ? '<i class="status-pill">Booked</i>' : money(OVERHAUL_COST),
-              planned === state,
-              'shop-row ' + accent,
-            );
-          })
-          .join(''),
-    ];
+  if (kind === 'workshop') {
+    const atRisk = [], booked = [], sound = [];
+    for (const t of [...state.fleet].sort((a,b)=>wearKm(b)-wearKm(a))) {
+      const risk = forecast.breakdownRisks[t.id] ?? 0;
+      const group = t.shopDays ? booked : wearKm(t)>=5400 || risk>=.15 ? atRisk : sound;
+      group.push(t);
+    }
+    const rows = trucks => trucks.map(t => {
+      const planned = overhaulTruck(state, t.id);
+      const risk = Math.round(100 * (forecast.breakdownRisks[t.id] ?? 0));
+      const km = wearKm(t);
+      const accent = t.shopDays ? 'booked' : km >= 7000 ? 'wear-high' : km >= 5400 || risk >= 15 ? 'wear-risk' : '';
+      const coverage =
+        planned === state
+          ? ''
+          : `<small class="shop-line"><em>${risk}% breakdown risk</em>${lensRow(decisionLens(state),decisionLens(planned))}</small>`;
+      return pick(
+        'repair',
+        t.id,
+        `<strong>No. ${no(t.id)} · ${number(km)} km wear</strong>${coverage}`,
+        t.shopDays ? '<i class="status-pill">Booked</i>' : money(OVERHAUL_COST),
+        planned === state,
+        'shop-row ' + accent,
+      );
+    }).join('');
+    return ['Workshop','<p class="shop-note">Overhaul · one operating day in shop.</p>'+
+      (atRisk.length ? '<h3 class="group-head group-attention">At risk</h3>'+rows(atRisk) : '')+
+      (booked.length ? '<h3 class="group-head">Booked</h3>'+rows(booked) : '')+
+      (sound.length ? `<details class="shop-sound"${atRisk.length?'':' open'}><summary>Sound trucks (${sound.length})</summary>${rows(sound)}</details>` : '')];
+  }
   if (kind === 'buy') {
     const dock = buyLoadingDock(state);
     const baseline=decisionLens(state);
     const currentWeek=forecastWeek(state);
-    const investment=(proposed)=>{
-      const week=forecastWeek(proposed);
-      return '<small>Seven days · '+delta(Math.round(week.reduce((n,d,i)=>n+d.delivered-currentWeek[i].delivered,0)))+' pallets · '+money(Math.round(week.reduce((n,d,i)=>n+d.operatingProfit-currentWeek[i].operatingProfit,0)))+' profit</small>';
+    const investment = proposed => {
+      const week = forecastWeek(proposed);
+      const sumChange = key => Math.round(week.reduce((n,d,i)=>n+d[key]-currentWeek[i][key],0));
+      const profit = sumChange('operatingProfit');
+      return delta(sumChange('delivered'))+' plt · '+(profit>0?'+':'')+money(profit);
     };
-    const catalogue=Object.entries(TRUCK_TYPES).map(([type,body])=>{
-      const bought=buyTruck(state,type);
-      let outlook='';
-      if(bought!==state){
-        const id=bought.fleet.at(-1).id;
-        const options=activeLanes(bought).filter(l=>truckPayload(type,l,forecast.weather,bought.loadingDock)).map(l=>{
-          const proposed=moveTruck(bought,id,l.id);
-          return {l,proposed,lens:decisionLens(proposed)};
-        }).sort((a,b)=>b.lens.pallets-a.lens.pallets||b.lens.profit-a.lens.profit);
-        const best=options[0];
-        outlook='<small>Best lane · '+short[best.l.from]+' → '+short[best.l.to]+' · '+best.l.cargo+'</small>'+lensRow(baseline,best.lens)+investment(best.proposed);
-      }
-      return `<article class="buy-card"><header>${mark(type)}<h3>${body.label}</h3>${button('order', money(truckPrice(state,type)) + ' ›', type, 'price-pill', bought===state ? 'disabled' : '')}</header>${specSheet(type)}${outlook ? '<footer>' + outlook + '</footer>' : ''}</article>`;
+    const types = ['standard','flatbed','refrigerated'];
+    const columns = types.map(type => {
+      const price = truckPrice(state, type);
+      // Preview the body even when the purchase button is disabled.
+      const bought = buyTruck({ ...state, cash: Math.max(state.cash, price) }, type);
+      const header = mark(type) + TRUCK_TYPES[type].label +
+        button('order', money(price) + ' ›', type, 'price-pill', state.cash < price ? 'disabled' : '');
+      const id = bought.fleet.at(-1).id;
+      const best = activeLanes(bought).filter(l=>truckPayload(type,l,forecast.weather,bought.loadingDock)).map(l=>{
+        const proposed=moveTruck(bought,id,l.id);
+        return {l,proposed,lens:decisionLens(proposed)};
+      }).sort((a,b)=>b.lens.pallets-a.lens.pallets||b.lens.profit-a.lens.profit)[0];
+      return {header,lane:short[best.l.from]+' → '+short[best.l.to]+'<small>'+cargoName[best.l.cargo]+'</small>',week:investment(best.proposed),lens:lensRow(baseline,best.lens)};
     });
-    const dockCard = `<article class="buy-card dock-card"><header>${icon('warehouse')}<h3>Loading dock</h3>${button('dock', state.loadingDock ? 'Built' : money(LOADING_DOCK_COST) + ' ›', '', 'price-pill', dock===state ? 'disabled' : '')}</header>${dock===state ? '' : '<footer>' + lensRow(baseline,decisionLens(dock)) + investment(dock) + '</footer>'}</article>`;
-    return ['Purchases',catalogue.join('')+dockCard];
+    const matrixRow = (label,cells) => `<tr><th scope="row">${label}</th>${cells.map(c=>'<td>'+c+'</td>').join('')}</tr>`;
+    const matrix = `<table class="buy-matrix"><thead><tr><th scope="col">Body</th>${columns.map(c=>'<th scope="col">'+c.header+'</th>').join('')}</tr></thead><tbody>${
+      ['food','materials','beams'].map(c=>matrixRow(cargoName[c],types.map(t=>TRUCK_TYPES[t][c]||'—'))).join('')}${
+      matrixRow('Special',['Standard','Heavy &amp; beams','No ice loss'])}${matrixRow('Best lane',columns.map(c=>c.lane))}${matrixRow('2-day Δ',columns.map(c=>c.lens))}${matrixRow('7-day Δ',columns.map(c=>c.week))}</tbody></table>`;
+    const dockOutlook = dock===state ? '' : lensRow(baseline,decisionLens(dock))+'<small>Seven days · '+investment(dock)+'</small>';
+    const dockCard = `<article class="buy-card dock-card"><header>${icon('warehouse')}<div><h3>Loading dock</h3>${dockOutlook}</div>${button('dock', state.loadingDock ? 'Built' : money(LOADING_DOCK_COST) + ' ›', '', 'price-pill', dock===state ? 'disabled' : '')}</header></article>`;
+    return ['Purchases',matrix+dockCard];
   }
   if (kind === 'rules')
     return [

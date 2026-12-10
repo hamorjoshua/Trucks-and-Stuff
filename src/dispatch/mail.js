@@ -142,9 +142,10 @@ function booking(state, order) {
   const lane = surplus ? 'cedar-lakeside' : 'crossroads-' + order.nodeId + '-' + order.cargo;
   const base=decisionLens(state), candidate=decisionLens(plan);
   // Wait against accept, two days out, as a small table: the accept column is the one in bold.
-  const compare = open ? `<table class="compare"><thead><tr><th>Two-day projection</th><th>Wait</th><th>Accept</th></tr></thead><tbody>
-    <tr><td>Pallets delivered</td><td>${base.pallets}</td><td><b>${candidate.pallets}</b></td></tr>
-    <tr><td>Operating profit</td><td>${money(base.profit)}</td><td><b>${money(candidate.profit)}</b></td></tr></tbody></table>` : '';
+  const dp=candidate.pallets-base.pallets, dprof=candidate.profit-base.profit;
+  const compare = open ? `<table class="compare"><thead><tr><th>Two-day projection</th><th>Wait</th><th>Accept</th><th>Δ</th></tr></thead><tbody>
+    <tr><td>Pallets delivered</td><td>${base.pallets}</td><td><b>${candidate.pallets}</b></td><td class="${dp>=0?'pos':'neg'}">${dp>0?'+':''}${dp}</td></tr>
+    <tr><td>Operating profit</td><td>${money(base.profit)}</td><td><b>${money(candidate.profit)}</b></td><td class="${dprof>=0?'pos':'neg'}">${dprof>0?'+':''}${money(dprof)}</td></tr></tbody></table>` : '';
   const fields =
     line(rush ? 'One-day target' : 'Order', order.quantity + ' pallets') +
     line('Due by', 'Day ' + order.dueDay) +

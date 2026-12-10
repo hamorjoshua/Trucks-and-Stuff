@@ -228,19 +228,23 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .route-sheet .route-money .negative dd { color: var(--status-red); }
 .route-roster { margin-top: 12px; border: 0; background: none; }
 
-/* ---------- Truck chips: one shelf per route ---------- */
+/* ---------- Truck chips grouped by road and commodity ---------- */
 .truck-chips { display: block; margin-top: 20px; }
 .chips-head { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 6px; border-bottom: 1px solid var(--rule-hard); }
 .chips-head small { font: 400 11px var(--sans); color: var(--ink-600); }
-.chip-shelf { padding: 8px 0 10px; border-bottom: 1px solid var(--rule-soft); }
-.chip-shelf h4 { display: flex; align-items: center; gap: 5px; min-height: 18px; margin: 0; font: 400 11px/18px var(--sans); color: var(--ink-600); }
-.chip-shelf .shelf-road { min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; font: 700 11.5px/18px var(--sans); color: var(--ink-900); text-decoration: none; }
-.chip-shelf .shelf-road::before, .chip-shelf .shelf-road::after { content: none !important; }
-.chip-shelf .shelf-cargo { min-height: 0; padding: 0; border: 0; background: none; font: 600 11px/18px var(--sans); color: var(--cargo-edge, var(--ink-600)); text-decoration: underline dotted; text-underline-offset: 2px; }
-.chip-shelf.reserve { --chip-stripe: #8b8a83; }
-.chip-shelf.reserve .shelf-cargo { text-decoration: none; color: var(--ink-600); }
-.chip-shelf.this-route h4::after { content: 'This route'; margin-left: auto; font: 700 9.5px var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-600); }
-.chip-shelf .chip-tray { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip-grid { display:flex; flex-wrap:wrap; gap:6px; align-items:stretch; margin-top:6px; }
+.truck-chips .chip-road { flex:0 1 auto; display:flex; flex-direction:column; max-width:100%; padding:0; border:1px solid var(--rule-hard); border-radius:4px; background:var(--paper-050); overflow:hidden; }
+.chip-road-head { padding:3px 7px; background:var(--paper-200); border-bottom:1px solid var(--rule-soft); font:700 11px/16px var(--sans); }
+.chip-road-cargos { display:flex; flex-wrap:wrap; }
+.truck-chips .chip-cargo { min-width:0; max-width:100%; padding:4px 6px 6px; display:flex; flex-direction:column; align-items:flex-start; gap:4px; border:0; border-top:2px solid transparent; background:none; }
+.chip-road-cargos .chip-cargo + .chip-cargo { border-left:1px solid var(--rule-soft); }
+.truck-chips .chip-cargo.this-route { background:var(--cargo-tint); border-top-color:var(--cargo-edge); }
+.chip-cargo .cargo-peek,.chip-cargo .cargo-tag { display:inline-flex; align-items:center; gap:4px; padding:1px 4px; border-radius:3px; font:600 10.5px/15px var(--sans); }
+.chip-cargo .cargo-peek { text-decoration:underline dotted; text-underline-offset:2px; }
+.chip-cargo .dot { width:7px; height:7px; background:var(--cargo-edge); border-radius:50%; }
+.chip-cargo .chip-tray { display:flex; flex-wrap:wrap; gap:4px; }
+.truck-chip.chip-ghost { border-top:3px solid var(--cargo-edge,var(--ink-600)); background:var(--paper-050); }
+.truck-chip.cargo-idle,.truck-chips .truck-chip.cargo-idle { border-top:3px dashed var(--ink-600); }
 .truck-chips .truck-chip { display: grid; place-items: center; align-content: center; gap: 1px; width: 62px; height: 50px; padding: 3px 2px 2px;
   border: 1px solid var(--rule-hard); border-top: 3px solid var(--cargo-edge, var(--chip-stripe, #8b8a83)); border-radius: 3px; background: var(--paper-050); color: var(--ink-900); }
 .truck-chips .truck-chip .field-mark { width: 24px; height: 12px; --mark-cut: var(--paper-050); }
@@ -646,3 +650,77 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .control.apply-wide::before, .control.apply-wide::after { content: none !important; }
 .control.apply-wide:disabled { background: var(--paper-200) !important; color: var(--ink-600) !important; }
 .tideway-table tbody th { font-size: 12.5px; }
+
+/* Each measure has a separate shape on the dispatch sheets. */
+.silo-row { display:flex; gap:12px; align-items:flex-end; }
+.silo { display:grid; justify-items:center; gap:2px; font:600 12px/15px var(--sans); }
+.silo-tank { display:flex; align-items:flex-end; width:28px; height:48px; border:1px solid var(--rule-hard); border-radius:3px; background:var(--paper-200); overflow:hidden; }
+.silo-fill { width:100%; background:var(--cargo-edge); }
+.haul-manifest { display:grid; gap:4px; padding-block:4px; }
+.haul-head,.fulfill-stamp.multi,.share-split > div { display:flex; justify-content:space-between; align-items:baseline; gap:6px; }
+.haul-head,.fulfill-stamp,.share-split,.share-pips { font:500 12px/16px var(--sans); }
+.haul-head .tag { padding:0 5px; border-radius:3px; }
+.haul-head .stop,.fulfill-stamp.short strong,.share-pips.loss,.compare .neg,.flow-net.neg { color:var(--status-red); }
+.haul-head .warn,.load-chip.partial { color:#754d0f; background:var(--status-amber-tint); }
+.haul-head .ok,.fulfill-stamp.ok strong,.share-pips.gain,.compare .pos,.flow-net.pos { color:var(--status-green); }
+.haul-slots { display:flex; flex-wrap:wrap; gap:3px; }
+.haul-slot,.haul-gap,.haul-empty { position:relative; min-width:4.2em; padding:3px; text-align:center; border:1px solid var(--cargo-edge); border-radius:3px; font:600 11px/15px var(--sans); }
+.haul-slot { flex-basis:0; background:var(--paper-050); overflow:hidden; }
+.haul-fill { position:absolute; inset:0 auto 0 0; background:color-mix(in srgb,var(--cargo-edge) 30%,transparent); }
+.haul-slot em { position:relative; font-style:normal; white-space:nowrap; }
+.haul-slot.empty { border-style:dotted; }
+.haul-gap,.haul-empty { border:1px dashed var(--rule-hard); color:var(--ink-600); }
+.haul-empty { flex:1; }
+.fulfill-stamp { padding:5px 0; border-bottom:1px solid var(--rule-soft); }
+.share-split { padding-top:8px; }
+.share-track { display:flex; height:9px; margin:3px 0; background:var(--paper-200); }
+.share-track i:first-child { background:var(--cargo-edge); }
+.share-track i:last-child { background:repeating-linear-gradient(135deg,#5c6870 0 4px,#89959c 4px 6px); box-shadow:inset 2px 0 var(--paper-050); }
+.share-pips { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }.share-pips > span { letter-spacing:1px; }
+.station-detail .route-row.idle { display:flex; align-items:center; gap:6px; min-height:32px; padding:3px 0; font:500 12px var(--sans); }
+.station-detail .route-row.idle small { margin-left:auto; padding:0; }
+.hub-flow,.eq-row { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+.hub-flow { margin:8px 0; }
+.hub-flow div,.eq-row div { display:grid; gap:2px; }
+.hub-flow small,.eq-row small { font:600 11px/13px var(--sans); color:var(--ink-600); }
+.hub-flow b,.eq-row b { font:700 15px/18px var(--sans); }
+.hub-flow i { color:var(--ink-600); font-style:normal; }
+.flow-net { font:700 11px var(--sans); white-space:nowrap; }
+.station-detail .cargo-box h4.flow-sub { background:none; color:var(--ink-900); border:0; margin:8px 0 0; padding:0; font:700 12px var(--sans); }
+.eq-row { padding:4px 0; }
+.eq-net.negative { color:var(--status-red); }
+.eq-work { font:500 12px/16px var(--sans); }
+.eq-work summary { cursor:pointer; }
+.conf-scale { padding:4px 8px 0; margin-block:8px; height:66px; }
+.conf-track { position:relative; height:6px; background:var(--paper-200); }
+.conf-track > i { display:block; height:100%; background:var(--status-green); }
+.conf-track > b { position:absolute; top:-4px; width:3px; height:13px; background:var(--ink-900); transform:translateX(-50%); }
+.conf-tick { position:absolute; top:5px; height:var(--stem,5px); border-left:1px solid var(--rule-hard); color:var(--ink-600); }
+.conf-tick small { position:absolute; top:100%; left:0; transform:translateX(-50%); white-space:nowrap; font:500 11px/15px var(--sans); background:var(--paper-100); }
+.conf-tick.cleared small { font-weight:700; color:var(--ink-900); }
+.conf-tick.tier-1 { --stem:22px; }.conf-tick.tier-3 { --stem:38px; }.conf-tick.tier-4 { --stem:22px; }
+.conf-tick.tier-1 small { transform:translateX(-100%); }
+.conf-tick.tier-4 small { transform:translateX(-25%); }
+.fleet-page .roster :is(.group-attention,.group-mismatched,.group-spare),.panel-body .group-attention { padding-left:7px; border-left:3px solid var(--status-amber); }
+.fleet-page .roster .group-attention,.panel-body .group-attention { border-left-color:var(--status-red); }
+.group-attention b,.group-mismatched b,.group-spare b { padding:1px 6px; border-radius:8px; background:var(--status-amber-tint); }
+.group-attention b { background:var(--status-red-tint); }
+.load-chip { padding:1px 5px; border:1px solid var(--rule-soft); border-radius:3px; font:600 11px/15px var(--sans); }
+.shop-sound summary { padding:8px 0; font-weight:600; cursor:pointer; }
+.panel-body table.buy-matrix { table-layout:fixed; width:100%; border-collapse:collapse; margin-bottom:12px; font:500 12px/16px var(--sans); }
+.buy-matrix :is(th,td) { padding:5px 3px; border-bottom:1px solid var(--rule-soft); text-align:center; overflow-wrap:anywhere; }
+.buy-matrix tr > :first-child { width:21%; text-align:left; color:var(--ink-600); }
+.buy-matrix thead { background:var(--paper-200); }
+.buy-matrix thead svg { display:block; width:30px; height:18px; margin:auto; }
+.buy-matrix .price-pill { display:block; margin:5px auto 0; padding:0 6px; max-width:100%; font-size:12px; }
+.buy-matrix small { display:block; font:inherit; }
+.buy-matrix thead th { vertical-align:bottom; }
+.lr-days .zero { background:var(--status-red-tint); color:var(--status-red); }
+.lr-days .peak { font-weight:700; color:var(--ink-900); }
+.history-day { display:grid; grid-template-columns:1fr; gap:3px; }
+.hd-top { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 8px; }
+.hd-confidence { margin-left:auto; font:600 11px var(--sans); }
+.hd-top .tag { font-style:normal; }.hd-top .stop { color:var(--status-red); }.hd-top .ok { color:var(--status-green); }
+.compare th + th,.compare td + td { width:19%; }
+.dock-card header > div { flex:1; min-width:0; }
+.dock-card header small { display:block; font:400 11.5px/16px var(--sans); color:var(--ink-600); }
