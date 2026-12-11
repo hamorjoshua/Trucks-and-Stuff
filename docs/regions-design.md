@@ -1,6 +1,15 @@
 # Regions design: the North and the Front
 
-Handoff brief for the next agent. It covers what exists, what is decided and what remains to build.
+## Implementation status
+
+Both regions are playable through Letters. The original design brief is preserved below as a record of the decisions and alternatives.
+
+- The North adds heating fuel, a tanker body, individual snow chains, and a Spring Pass shortcut available from day 64. Deep freeze raises each northern town’s fuel order by eight pallets.
+- The Front adds medical supplies, flatbed ammunition runs, Fort Ash convoy requisitions, West Dump relocations and a Ridge Dump expansion after 90 food pallets reach the original forward dumps. A delivery day earns a $150 allowance plus 85% of the base pallet rates. Missing the hospital’s medicine order costs three extra confidence points.
+- Each open region draws its own conditions. Both atlases have painted maps, traced roads, location and route banners, plates, and letterheads.
+- In four managed-fleet simulations, the North opened on days 35–40. Three reached the Front on days 90–94. One still had $28,174 on day 130. The simulations used Fairhaven, the quarry, truck purchases and route reviews every third day. These are examples of the sensitivity to fleet decisions.
+
+## Original design brief
 
 ## The arc of every game
 

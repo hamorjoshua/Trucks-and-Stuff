@@ -2,11 +2,10 @@
 
 Each map is one region of the same game: one company, one cash balance, one day and one fleet.
 The atlas shows one region at a time; the arrows on its edges flip between the regions the
-company has opened. `valley.js` is the home region; `north.js` is a placeholder second region.
+company has opened. `valley.js` is the home region; `north.js` adds the snowbound second region and `front.js` the third.
 
 The order regions sit in is `WORLD` in `index.js`. A region joins a game through
-`openRegion(state, id)` in `sim.js`. Nothing opens one in normal play yet; add `?regions=all`
-to the address to preview every region.
+`openRegion(state, id)` in `sim.js`. In normal play the closing balance triggers a persistent invitation in Letters. Accepting it charges the opening cost. Add `?regions=all` to preview every region.
 
 ## Adding a map
 

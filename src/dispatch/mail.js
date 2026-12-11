@@ -1,5 +1,6 @@
 import { decisionLens } from './planning.js';
 import {
+  REGIONS,
   FAIRHAVEN_COST,
   FAIRHAVEN_DAY,
   TRUCK_TYPES,
@@ -17,6 +18,11 @@ import { icon } from '../icons.js';
 import { button, cargoName, money, names, no, short } from './paper.js';
 const billboards = import.meta.glob('../art/billboards/*.webp', { eager: true, import: 'default' });
 const headlines = {
+  'region-north': 'Northern Freight Commission',
+  'region-front': 'Office of Transport',
+  garrison: 'Fort Ash Quartermaster',
+  'spring-pass': 'Spring Pass Authority',
+  'ridge-dump': 'Forward Supply Command',
   fairhaven: 'Fresh from Cedar Farms',
   northmarket: 'Market day, every day',
   lakeside: 'Trade by the water',
@@ -28,7 +34,7 @@ const headlines = {
 export const line = (label, value) => `<div class="formline"><dt>${label}</dt><dd>${value}</dd></div>`;
 const status = { active: 'In force', completed: 'Fulfilled', failed: 'Missed deadline' };
 const orderTitle = (order) =>
-  order.kind === 'rush'
+  order.nodeId === 'garrison' ? 'Convoy requisition' : order.kind === 'rush'
     ? 'Bridge crew booking'
     : order.kind === 'surplus'
       ? 'Lakeside fair'
@@ -41,7 +47,8 @@ export function mail(state) {
     note: status[order.status] ?? orderTitle(order),
     order,
   }));
-  const files = [];
+  const files = REGIONS.filter(r => state.regionOffers?.[r.id] && !state.nodes[r.nodes[0].id])
+    .map(region => ({ id: 'region-' + region.id, title: region.name, note: 'Territory invitation', region }));
   if (state.day >= FAIRHAVEN_DAY || state.nodes.fairhaven)
     files.push({
       id: 'fairhaven',
@@ -133,13 +140,13 @@ function booking(state, order) {
   const rush = order.kind === 'rush',
     surplus = order.kind === 'surplus';
   const term = rush
-    ? 'Carry the materials on any one operating day by the deadline.'
+    ? 'Carry the full consignment on any one operating day by the deadline.'
     : surplus
       ? 'Fill Lakeside’s regular food order first. Only the extra fair deliveries count toward this booking.'
       : 'Deliver the stated quantity by the due day to earn the completion bonus.';
   const plan = open ? acceptContract(state, order.id) : state;
   const due = contractPallets(forecastDay(plan), order);
-  const lane = surplus ? 'cedar-lakeside' : 'crossroads-' + order.nodeId + '-' + order.cargo;
+  const lane = order.nodeId === 'garrison' ? 'dump-east-garrison-ammunition' : surplus ? 'cedar-lakeside' : 'crossroads-' + order.nodeId + '-' + order.cargo;
   const base=decisionLens(state), candidate=decisionLens(plan);
   // Wait against accept, two days out, as a small table: the accept column is the one in bold.
   const dp=candidate.pallets-base.pallets, dprof=candidate.profit-base.profit;
@@ -171,6 +178,16 @@ export function correspondence(state, file, donor, first) {
   let body =
     '<div class="empty-mail"><h2>Tray empty</h2><p>New customer offers arrive as operating days pass.</p></div>';
   if (file?.order) body = booking(state, file.order);
+  else if (file?.region) {
+    const { id, unlock, name } = file.region;
+    const front = id === 'front';
+    body = letter(front ? 'Government requisition' : 'Territory invitation', name,
+      front ? 'Office of Transport' : 'Summit Depot',
+      front ? '<p>Your company is requisitioned to move supplies from the rear railhead. Keep the forward dumps stocked for Fort Ash, the field hospital and Millbrook civilians. The Office pays a $150 allowance on delivery days plus 85% of the listed freight rate.</p>'
+        : '<p>Winter freight is piling up at Summit and Hollow. We invite your company to operate both depots and keep the northern towns supplied through the pass.</p>',
+      line('Issued', 'Day ' + state.regionOffers[id]) + line('Opening cost', money(unlock.cost)),
+      '<footer class="sign-actions">' + button('open-region', 'Open ' + name + ' · ' + money(unlock.cost), id, 'stamp', state.cash < unlock.cost ? 'disabled' : '') + '</footer>', file.id);
+  }
   else if (file?.id === 'relief') {
     const lot = reliefLot(state);
     const proposal = buyReliefFood(state);

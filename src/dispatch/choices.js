@@ -1,4 +1,4 @@
-import { advanceDay, allLanes, allNodes, isDepot, MAP, TRUCK_TYPES, moveTruck, truckLane, truckPayload } from '../sim.js';
+import { advanceDay, allLanes, allNodes, isDepot, MAP, TRUCK_TYPES, moveTruck, truckLane, weatherOf, truckPayload } from '../sim.js';
 
 const unmet = (report) => report.shortage.reduce((sum, gap) => sum + gap.quantity, 0);
 
@@ -33,7 +33,7 @@ export function moveOutlook(state, forecast, truck, lane) {
 export function* assignmentTrials(state, forecast, lane) {
   if (forecast.lanes[lane.id].blocked === 'closed') return;
   for (const truck of state.fleet) {
-    if (truckLane(state, truck.id) === lane.id || truck.shopDays || !truckPayload(truck.type, lane, forecast.weather, state.loadingDock)) continue;
+    if (truckLane(state, truck.id) === lane.id || truck.shopDays || !truckPayload(truck.type, lane, weatherOf(forecast, lane.from), state.loadingDock, truck.chains)) continue;
     yield moveOutlook(state, forecast, truck, lane);
   }
 }
@@ -51,7 +51,7 @@ export function transferText(from, losses) {
 
 export function bodyCapacities(lane, forecast, dock) {
   return Object.entries(TRUCK_TYPES).map(([type, body]) => ({
-    label: body.label, capacity: truckPayload(type, lane, forecast.weather, dock),
+    label: body.label, capacity: truckPayload(type, lane, weatherOf(forecast, lane.from), dock),
   })).filter(body => body.capacity > 0).sort((a,b) => b.capacity - a.capacity);
 }
 

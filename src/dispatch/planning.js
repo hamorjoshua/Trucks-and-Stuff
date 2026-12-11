@@ -1,5 +1,5 @@
 import { docketLimit, laneTarget } from './docket.js';
-import { activeLanes, advanceDay, forecastDay, moveTruck, setPriority, truckLane, truckPayload, STEEL_PER_BEAM, sumCargos } from '../sim.js';
+import { activeLanes, advanceDay, forecastDay, moveTruck, setPriority, truckLane, weatherOf, truckPayload, STEEL_PER_BEAM, sumCargos } from '../sim.js';
 import { REPAIR_COST } from '../upkeep.js';
 
 const cache = new WeakMap();
@@ -63,7 +63,7 @@ export function pairedPlan(state, forecast, gap) {
     for (const truck of state.fleet) {
       const home = truckLane(state, truck.id);
       if (truck.shopDays || home === lane.id || (home !== 'idle' && !donors.has(truck.id)) ||
-          !truckPayload(truck.type,lane,forecast.weather,state.loadingDock) || state.priority === lane.id) continue;
+          !truckPayload(truck.type,lane,weatherOf(forecast, lane.from),state.loadingDock, truck.chains) || state.priority === lane.id) continue;
       const moved = moveTruck(state,truck.id,lane.id);
       const proposed = setPriority(moved,lane.id);
       const next = forecastDay(proposed);
@@ -96,8 +96,8 @@ export function fleetMismatches(state, forecast) {
     for (const partner of crew) {
       const other = partner.home;
       if (other === home || (other && !partner.manifest)) continue;
-      if (truckPayload(partner.truck.type, home, forecast.weather, state.loadingDock) <= manifest.capacity) continue;
-      if (other && !truckPayload(truck.type, other, forecast.weather, state.loadingDock)) continue;
+      if (truckPayload(partner.truck.type, home, weatherOf(forecast, home.from), state.loadingDock, partner.truck.chains) <= manifest.capacity) continue;
+      if (other && !truckPayload(truck.type, other, weatherOf(forecast, other.from), state.loadingDock, truck.chains)) continue;
       const replacement = moveTruck(state, truck.id, other?.id ?? 'idle');
       const swapped = moveTruck(replacement, partner.truck.id, home.id);
       const next = forecastDay(swapped);
@@ -120,7 +120,7 @@ export function rankedMoves(state, forecast, truck) {
   if (byTruck.has(truck.id)) return byTruck.get(truck.id);
   const from = truckLane(state, truck.id);
   const destinations = activeLanes(state).filter(lane =>
-    lane.id !== from && truckPayload(truck.type, lane, forecast.weather, state.loadingDock) > 0);
+    lane.id !== from && truckPayload(truck.type, lane, weatherOf(forecast, lane.from), state.loadingDock, truck.chains) > 0);
   if (from !== 'idle') destinations.push({ id: 'idle' });
   const options = destinations.map(lane => {
     const proposed = moveTruck(state, truck.id, lane.id);

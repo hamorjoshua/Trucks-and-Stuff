@@ -1,19 +1,22 @@
-// Region 3 (placeholder skeleton): an invaded territory. The company is asked to run wartime
-// logistics: supply arrives at a rear railhead and moves up to small forward dumps, which serve
-// garrisons, a field hospital and civilian relief. Numbers are a first pass; nothing here is
-// balanced, and `conditions` and `unlock` are data only until the sim reads them.
-// See docs/regions-design.md.
+import { carried } from './offers.js';
 
 export default {
   id: 'front',
   name: 'The Front',
   story: false,
+  tariff: { daily: 150, multiplier: 0.85 },
   theme: 'war',
 
   // Offered by letter once cash first reaches `cash` (after the North is open); opening costs `cost`.
   unlock: { after: 'north', cash: 45000, cost: 30000 },
 
+  cargos: {
+    ammunition: { name: 'Ammunition', short: 'Ammo', noun: 'ammunition', icon: 'boxes', color: '#646741', capacity: 0, rate: 66, stocked: true, trucks: { flatbed: 12 } },
+    medicine: { name: 'Medical supplies', short: 'Medicine', noun: 'medical supplies', icon: 'package', color: '#9c4a41', capacity: 6, rate: 79, stocked: true, chilled: true, trucks: { refrigerated: 14 } },
+  },
   nodes: [
+    { id: 'dispensary', name: 'Dispensary', kind: 'mill', x: 12, y: 42, icon: 'package' },
+    { id: 'stores', name: 'Ordnance Stores', kind: 'mill', x: 76, y: 19, icon: 'boxes' },
     { id: 'convoy-yard', name: 'Convoy Yard', kind: 'farm', x: 14, y: 20, icon: 'package' },
     { id: 'harlow-rail', name: 'Harlow Rail', kind: 'mill', x: 50, y: 12, icon: 'train-front' },
     { id: 'railhead', name: 'Railhead Depot', kind: 'depot', x: 34, y: 34, icon: 'warehouse' },
@@ -35,39 +38,55 @@ export default {
     { id: 'east-hospital-food', from: 'dump-east', to: 'field-hospital', cargo: 'food', km: 28 },
     { id: 'west-hospital-materials', from: 'dump-west', to: 'field-hospital', cargo: 'materials', km: 32 },
     { id: 'west-millbrook-food', from: 'dump-west', to: 'millbrook', cargo: 'food', km: 26 },
+    { id: 'stores-railhead-ammunition', from: 'stores', to: 'railhead', cargo: 'ammunition', km: 34 },
+    { id: 'railhead-dump-east-ammunition', from: 'railhead', to: 'dump-east', cargo: 'ammunition', km: 34 },
+    { id: 'dump-east-garrison-ammunition', from: 'dump-east', to: 'garrison', cargo: 'ammunition', km: 34 },
+    { id: 'dispensary-railhead-medicine', from: 'dispensary', to: 'railhead', cargo: 'medicine', km: 34 },
+    { id: 'railhead-dump-west-medicine', from: 'railhead', to: 'dump-west', cargo: 'medicine', km: 34 },
+    { id: 'dump-west-field-hospital-medicine', from: 'dump-west', to: 'field-hospital', cargo: 'medicine', km: 34 },
   ],
   startingAssignments: [],
   serviceLane: 'convoy-railhead',
 
   producers: {
+    'dispensary': { cargo: 'medicine', amount: 14, storage: 42 },
+    'stores': { cargo: 'ammunition', amount: 14, storage: 42 },
     'convoy-yard': { cargo: 'food', amount: 30, storage: 80 },
     'harlow-rail': { cargo: 'materials', amount: 28, storage: 80 },
   },
   markets: ['garrison', 'field-hospital', 'millbrook'],
   orders: {
-    garrison: { food: 10, materials: 12 },
-    'field-hospital': { food: 8, materials: 6 },
+    garrison: { ammunition: 8, food: 10, materials: 12 },
+    'field-hospital': { medicine: 7, food: 8, materials: 6 },
     millbrook: { food: 12 },
   },
   // A large rear depot and two small forward dumps.
   depots: {
-    railhead: { limit: { food: 80, materials: 80 }, opening: { food: 30, materials: 30 } },
-    'dump-east': { limit: { food: 30, materials: 30 }, opening: { food: 8, materials: 8 } },
-    'dump-west': { limit: { food: 26, materials: 20 }, opening: { food: 8, materials: 4 } },
+    railhead: { limit: { medicine: 50, ammunition: 50, food: 80, materials: 80 }, opening: { food: 30, materials: 30 } },
+    'dump-east': { dailyLoading: 36, limit: { ammunition: 24, food: 30, materials: 30 }, opening: { food: 8, materials: 8 } },
+    'dump-west': { dailyLoading: 32, limit: { medicine: 24, food: 26, materials: 20 }, opening: { food: 8, materials: 4 } },
   },
 
   weather: [[0.55, 'clear'], [0.75, 'mud'], [0.87, 'rationing'], [0.95, 'air-raid'], [1, 'shelling']],
-  // Data only for now: the effects a regional condition would have (see the design doc).
   conditions: {
     mud: { name: 'Mud', detail: 'Trucks carry 3 fewer pallets.', icon: 'cloud-rain', payloadLoss: 3 },
     rationing: { name: 'Fuel rationing', detail: 'Fuel costs 50% more.', icon: 'fuel', fuel: 1.5 },
     'air-raid': { name: 'Air raid', detail: 'Forward dumps load half their usual pallets.', icon: 'circle-alert', loadingRoom: 0.5 },
-    shelling: { name: 'Shelling', detail: 'The East Dump road to Fort Ash is closed.', icon: 'circle-alert', closes: ['east-garrison-food', 'east-garrison-materials'] },
+    shelling: { name: 'Shelling', detail: 'The East Dump road to Fort Ash is closed.', icon: 'circle-alert', closes: ['east-garrison-food', 'east-garrison-materials', 'dump-east-garrison-ammunition'] },
   },
 
-  // Places and roads that join this region later, by letter, once a condition is met. How many and
-  // what kind are still open: see src/maps/README.md (Expansions) and src/maps/offers.js.
-  expansions: {},
+  expansions: {
+    'ridge-dump': {
+      node: { id: 'ridge-dump', name: 'Ridge Dump', kind: 'depot', x: 79, y: 36, icon: 'warehouse' },
+      depot: { dailyLoading: 18, limit: { food: 24 }, opening: { food: 8 } },
+      cost: 3200, offer: carried(['railhead-east-food', 'railhead-west-food'], 90, 'forward food pallets'),
+      terms: 'The line has moved. Establish a forward dump on the ridge to supply Fort Ash by a second road.',
+      lanes: [
+        { id: 'railhead-ridge', from: 'railhead', to: 'ridge-dump', cargo: 'food', km: 45 },
+        { id: 'ridge-garrison', from: 'ridge-dump', to: 'garrison', cargo: 'food', km: 23 },
+      ],
+    },
+  },
 
   short: {
     'convoy-yard': 'Convoy Yard', 'harlow-rail': 'Harlow Rail', railhead: 'Railhead', 'dump-east': 'East Dump',
@@ -75,5 +94,54 @@ export default {
   },
   roadNames: {},
 
-  atlas: { image: null, points: {}, hubs: {}, tracks: {} },
+  atlas: {
+    image: 'front.webp',
+    points: {
+      'stores': [80, 24],
+      'dispensary': [9, 43],
+      'convoy-yard': [14, 22],
+      'harlow-rail': [48, 17],
+      'railhead': [34, 34],
+      'dump-east': [71, 52],
+      'dump-west': [23, 63],
+      'garrison': [85, 77],
+      'field-hospital': [50, 87],
+      'millbrook': [13, 88],
+      'ridge-dump': [81, 42],
+    },
+    hubs: {
+      'stores': [80, 21],
+      'dispensary': [9, 40],
+      'convoy-yard': [14, 19],
+      'harlow-rail': [48, 14],
+      'railhead': [34, 31],
+      'dump-east': [71, 49],
+      'dump-west': [23, 60],
+      'garrison': [85, 74],
+      'field-hospital': [50, 84],
+      'millbrook': [13, 85],
+      'ridge-dump': [81, 39],
+    },
+    tracks: {
+      'convoy-railhead': [[14, 19], [22, 22], [23, 26], [34, 31]],
+      'harlow-railhead': [[48, 14], [45, 20], [41, 24], [34, 31]],
+      'railhead-east-food': [[34, 31], [46, 35], [55, 42], [71, 49]],
+      'railhead-east-materials': [[34, 31], [46, 35], [55, 42], [71, 49]],
+      'railhead-west-food': [[34, 31], [36, 41], [27, 51], [23, 60]],
+      'railhead-west-materials': [[34, 31], [36, 41], [27, 51], [23, 60]],
+      'east-garrison-food': [[71, 49], [76, 55], [72, 62], [80, 69], [85, 74]],
+      'east-garrison-materials': [[71, 49], [76, 55], [72, 62], [80, 69], [85, 74]],
+      'east-hospital-food': [[71, 49], [59, 56], [55, 66], [57, 73], [50, 84]],
+      'west-hospital-materials': [[23, 60], [28, 67], [39, 73], [50, 84]],
+      'west-millbrook-food': [[23, 60], [17, 68], [20, 75], [13, 85]],
+      'stores-railhead-ammunition': [[80, 21], [61, 21], [50, 27], [34, 31]],
+      'railhead-dump-east-ammunition': [[34, 31], [46, 35], [55, 42], [71, 49]],
+      'dump-east-garrison-ammunition': [[71, 49], [76, 55], [72, 62], [80, 69], [85, 74]],
+      'dispensary-railhead-medicine': [[9, 40], [19, 37], [24, 32], [34, 31]],
+      'railhead-dump-west-medicine': [[34, 31], [36, 41], [27, 51], [23, 60]],
+      'dump-west-field-hospital-medicine': [[23, 60], [28, 67], [39, 73], [50, 84]],
+      'railhead-ridge': [[34, 31], [48, 32], [68, 34], [81, 39]],
+      'ridge-garrison': [[81, 39], [89, 46], [87, 59], [85, 74]],
+    },
+  },
 };
