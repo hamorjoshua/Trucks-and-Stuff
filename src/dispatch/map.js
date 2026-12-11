@@ -1,59 +1,32 @@
 import { laneTarget } from './docket.js';
 import { daysUntilTransfer } from '../rival.js';
 import { mark } from './marks.js';
-import { activeLanes, allNodes, DEPOT_LIMIT, forecastWeek, warehouseCapacity } from '../sim.js';
+import { activeLanes, allLanes, allNodes, forecastWeek, warehouseCapacity, MAP, isDepot } from '../sim.js';
 import { icon } from '../icons.js';
 import { button, short as townName, roadName, no } from './paper.js';
 
 function marker(id, label, x, y, short, endpoint = '') {
-  return `<button type="button" class="place ${endpoint} ${id === 'crossroads' ? 'hub' : ''}" data-act="town" data-key="${id}" style="left:${x}%;top:${y}%" aria-label="Open ${label}${short ? ', ' + short.quantity + ' ' + short.cargo + ' short tomorrow' : ''}"><i></i><b>${mark(id)}${id === 'crossroads' ? 'Crossroads' : label}</b>${short ? `<em>${short.quantity} ${short.cargo}</em>` : ''}</button>`;
+  return `<button type="button" class="place ${endpoint} ${isDepot(id) ? 'hub' : ''}" data-act="town" data-key="${id}" style="left:${x}%;top:${y}%" aria-label="Open ${label}${short ? ', ' + short.quantity + ' ' + short.cargo + ' short tomorrow' : ''}"><i></i><b>${mark(id)}${isDepot(id) ? townName[id] ?? label : label}</b>${short ? `<em>${short.quantity} ${short.cargo}</em>` : ''}</button>`;
 }
 function shortageAlert(total, name) {
   return `<button class="map-alert" data-act="alerts" aria-label="Open shortage at ${name}">${icon('circle-alert')}<b>${total}</b></button>`;
 }
-// Positions are percentages of the painted atlas (src/art/print/atlas.webp, 1530 × 2720, 9:16).
-// Town tags sit beside the painted town so the drawing still shows; roads end in the town itself.
-const points = {
-  cedar: [25, 28.5],
-  steelworks: [61, 27.8],
-  crossroads: [37, 45.2],
-  northmarket: [80, 57.7],
-  bayport: [19, 71.6],
-  lakeside: [62, 81.3],
-  quarry: [83, 81.3],
-  fairhaven: [45, 31.3],
-  westbank: [17, 45.2],
-};
-// Each road follows the road painted in the 9:16 art, traced point by point.
-const US36 = [[45.7,50.0],[49.5,49.4],[52.8,50.0],[55.5,51.1],[58.0,52.1],[61.0,52.4],[64.0,51.6],[67.5,51.0],[71.0,51.3],[74.5,52.1],[77.2,51.8]];
-const US59 = [[45.7,50.0],[47.2,52.5],[49.2,54.5],[50.3,56.5],[49.3,58.6],[47.2,60.4],[44.5,62.1],[41.8,64.0],[40.2,66.2],[39.6,68.5],[40.6,70.6],[43.5,72.1],[46.8,73.4],[49.8,74.8],[50.5,76.2],[49.0,77.5]];
-const tracks = {
-  'cedar-crossroads': [[14.5,30.0],[18.5,30.8],[22.5,32.5],[25.0,34.5],[26.8,37.0],[28.5,39.5],[30.8,41.8],[34.5,43.3],[38.5,44.7],[41.8,46.5],[44.0,48.3],[45.7,50.0]],
-  'steelworks-crossroads': [[78.0,28.0],[75.0,29.2],[72.2,30.8],[70.3,33.2],[69.0,35.5],[66.8,37.6],[63.5,39.5],[59.5,40.9],[55.8,42.3],[52.8,44.0],[50.6,46.2],[48.4,48.2],[45.7,50.0]],
-  'bayport-crossroads': [[16.0,63.8],[19.8,63.4],[22.8,62.5],[25.0,61.0],[26.4,59.0],[27.5,57.2],[30.0,56.0],[33.5,55.2],[37.2,54.4],[40.3,53.3],[43.0,51.8],[45.7,50.0]],
-  'crossroads-northmarket-food': US36,
-  'crossroads-northmarket-materials': US36,
-  'crossroads-lakeside-food': US59,
-  'crossroads-lakeside-materials': US59,
-  'cedar-lakeside': [[14.5,30.0],[12.5,31.8],[9.2,33.0],[6.5,34.4],[6.2,36.2],[9.5,37.8],[14.0,39.2],[17.2,40.7],[17.2,42.8],[15.8,45.0],[14.9,47.2],[16.3,49.0],[18.2,50.8],[17.2,53.0],[18.0,55.0],[20.0,56.8],[21.2,58.8],[20.0,61.5],[19.8,64.5],[20.0,67.2],[22.0,69.8],[25.0,72.0],[28.2,74.0],[32.0,75.8],[36.0,77.0],[40.5,77.8],[45.0,78.2],[49.0,77.5]],
-  'steelworks-northmarket': [[78.8,28.5],[80.5,30.5],[82.3,32.5],[82.5,34.0],[79.5,35.1],[77.0,36.2],[77.5,37.1],[81.8,37.4],[84.8,38.2],[83.8,39.0],[79.5,39.6],[75.5,40.4],[75.5,41.4],[78.5,42.3],[81.5,43.3],[82.5,44.8],[81.3,46.5],[79.8,48.2],[78.8,50.0],[77.2,51.8]],
-  'steelworks-lakeside': [[83.0,28.5],[88.5,29.8],[94.0,31.2],[96.5,33.8],[97.2,37.5],[97.0,42.0],[96.2,46.5],[95.5,51.5],[95.5,56.0],[96.0,60.0],[94.5,63.2],[90.8,65.8],[85.0,67.8],[80.0,68.7],[75.5,69.6],[71.8,70.9],[69.0,72.7],[66.2,74.5],[62.5,76.2],[58.0,77.2],[53.5,77.8],[49.0,77.5]],
-  // Expansions are not in this painting yet; their roads run over the land until the repaint.
-  'cedar-fairhaven': [[14.5,30.0],[22,29.6],[29,31.0],[36,29.6],[41,27.5],[45,26.8]],
-  'quarry-lakeside': [[86,77.2],[80,75.8],[73,77.5],[66,78.9],[58,78.6],[49.0,77.5]],
-  'crossroads-westbank-materials': [[45.7,50.0],[41,49.7],[36,50.4],[30,49.4],[24,48.0],[18,47.6],[12,47.3],[7,47.6]],
-};
-// Every road into a town ends at that town's one junction point, so the lines meet exactly.
-const hubs = {
-  cedar: [14.5, 30.0], steelworks: [80.0, 28.2], crossroads: [45.7, 50.0], northmarket: [77.2, 51.8],
-  bayport: [16.0, 63.8], lakeside: [49.0, 77.5], quarry: [86, 77.2], fairhaven: [45, 26.8], westbank: [7, 47.6],
-};
-for (const [id, p] of Object.entries(tracks)) {
-  const [from, to] = id.split('-');
-  p[0] = hubs[from];
-  p[p.length - 1] = hubs[to];
+// The map's painted atlas: town tag positions, the road traced over the art, and each town's one
+// junction point (percentages of the 9:16 painting; see src/maps).
+const { points, tracks, hubs } = MAP.atlas;
+// Every road into a town ends at that town's junction, so the lines meet exactly.
+for (const { id, from, to } of allLanes) {
+  const p = tracks[id];
+  if (!p) continue;
+  p[0] = hubs[from] ?? p[0];
+  p[p.length - 1] = hubs[to] ?? p[p.length - 1];
 }
-const track = id => tracks[id];
+// A map whose art is not traced yet still draws: places sit at their map coordinates and a
+// road without a tracing runs straight between its two towns.
+const place = id => { const n = allNodes.find(n => n.id === id); return [n.x, n.y]; };
+const junction = id => hubs[id] ?? place(id);
+const laneOf = Object.fromEntries(allLanes.map(l => [l.id, l]));
+const track = id => tracks[id] ?? [junction(laneOf[id].from), junction(laneOf[id].to)];
 const round = n => Math.round(n * 100) / 100;
 // A smooth curve through every traced point (Catmull-Rom as cubic Béziers).
 function path(lane, sx = 1, sy = 1) {
@@ -124,12 +97,12 @@ function atlas(state, forecast, selected) {
         <animateTransform attributeName="transform" type="rotate" values="0;180" keyTimes="0;.53" calcMode="discrete" dur="18s" begin="-${2 + i * 1.7 + j * 1.8}s" repeatCount="indefinite"/>
         ${lorry}</g></g></g>`)).join('');
   const nodes = allNodes.filter(n=>state.nodes[n.id]).map(n => {
-    const [x,y] = points[n.id];
+    const [x,y] = points[n.id] ?? place(n.id);
     const gaps = forecast.shortage.filter(g => g.nodeId === n.id);
     // One line per short cargo, so a town short of food and materials says both. It is demand
     // still outstanding, so it reads as a plain amount in red, not a minus.
     const pressure = gaps.map(g => `<strong>${g.quantity} ${g.cargo}<span class="sr-only"> short</span></strong>`).join('');
-    const cls = ['station', n.id === 'crossroads' ? 'depot' : '',chosen?.to===n.id?'destination':''].join(' ');
+    const cls = ['station', isDepot(n.id) ? 'depot' : '',chosen?.to===n.id?'destination':''].join(' ');
     return button('town',`<b>${mark(n.id)}${townName[n.id]}</b>${pressure}`,n.id,cls,
       `style="left:${x}%;top:${y}%"`);
   }).join('');
@@ -187,7 +160,7 @@ function tidewayShare(state, forecast, id, cargo, ordered) {
 }
 
 export function stationNow(state, forecast, id) {
-  const cargos = id === 'crossroads' ? Object.keys(DEPOT_LIMIT) : !forecast.demand[id] ? [id === 'cedar' ? 'food' : 'materials'] : [];
+  const cargos = isDepot(id) ? Object.keys(MAP.depots[id].limit) : !forecast.demand[id] && MAP.producers[id] ? [MAP.producers[id].cargo] : [];
   if (!cargos.length) return '';
   return `<section class="station-now"><h3 class="sr-only">Current stock</h3><div class="silo-row" aria-label="Warehouse stock">${cargos.map(c => {
     const stock = state.nodes[id].stock[c], cap = warehouseCapacity(id,c);
@@ -232,7 +205,7 @@ export function forecastBox(day,content,cls='',direction='') {
 // on request. Only the parts that apply are listed; every part carries a plus sign.
 function expectedSum(id, storage, ready) {
   const added = ready - storage;
-  const producer = id !== 'crossroads';
+  const producer = !isDepot(id);
   const parts = [
     ['Production', producer ? added : 0],
     ['Storage', storage],
@@ -260,15 +233,15 @@ function storedSum(forecast, id, cargo, received, shipped) {
 
 // The depot's next day: for each cargo, what it expects to hold and what it expects to send out,
 // marked met or short.
-export function depotNextDay(state, forecast) {
-  const id = 'crossroads', lanes = activeLanes(state);
+export function depotNextDay(state, forecast, id) {
+  const lanes = activeLanes(state);
   const [, next] = forecastWeek(state, 2);
   const total = routes => routes.reduce((n, l) => n + forecast.lanes[l.id].quantity, 0);
-  const boxes = Object.keys(DEPOT_LIMIT).map(c => {
+  const boxes = Object.keys(MAP.depots[id].limit).map(c => {
     const received = total(lanes.filter(l => l.to === id && l.cargo === c));
     const shipped = total(lanes.filter(l => l.from === id && l.cargo === c));
     const stored = forecast.closingStock?.[id]?.[c] ?? 0;
-    const demand = Math.ceil(next.depotDemand[c] ?? 0);
+    const demand = Math.ceil(next.depotDemand[id]?.[c] ?? 0);
     const met = stored >= demand;
     const mark = met ? '<span class="order-mark ok" role="img" aria-label="Demand met">✓</span>'
       : '<span class="order-mark bad" role="img" aria-label="Demand short">✕</span>';
@@ -300,11 +273,11 @@ export function stationDetails(state,forecast,id) {
   const ready = cargo => forecast.loadingStock?.[id]?.[cargo] ?? node.stock[cargo];
   const outbound = lanes.filter(l => l.from === id);
   const inbound = lanes.filter(l => l.to === id);
-  const market = Boolean(forecast.demand[id]) && id !== 'crossroads';
+  const market = Boolean(forecast.demand[id]) && !isDepot(id);
   const day = forecast.day;
 
-  if (id === 'crossroads') {
-    return Object.keys(DEPOT_LIMIT).map(c => {
+  if (isDepot(id)) {
+    return Object.keys(MAP.depots[id].limit).map(c => {
       const arrivals = inbound.filter(l => l.cargo === c), departures = outbound.filter(l => l.cargo === c);
       const total = routes => routes.reduce((n,l) => n+forecast.lanes[l.id].quantity,0);
       return cargoBox(c, hubLeg(departures, forecast, true) + hubLeg(arrivals, forecast, false));
@@ -313,7 +286,7 @@ export function stationDetails(state,forecast,id) {
 
   // Dispatch: stock that leaves here. Beam runs draw on materials, so they sit in the materials box.
   if (!market) {
-    const cargo = id === 'cedar' ? 'food' : 'materials';
+    const cargo = MAP.producers[id]?.cargo ?? 'materials';
     const routes = outbound.filter(l => l.cargo === cargo || (l.cargo === 'beams' && cargo === 'materials'));
     return cargoBox(cargo, expectedSum(id, node.stock[cargo], ready(cargo)) +
       routeCaption(routeRows(routes, forecast, true)));

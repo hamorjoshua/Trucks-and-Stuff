@@ -1,18 +1,18 @@
-import { CONDITIONS, iceSpaces } from '../sim.js';
+import { CONDITIONS, iceSpaces, isDepot } from '../sim.js';
 
 // What a lane is trying to move tomorrow. A town's route serves its order. A
 // route into the depot has no order: it can only move what the supplier has,
 // up to the room left in the depot, and empty depot space is no shortage.
 export function laneTarget(lane, run) {
-  const feeder = lane.to === 'crossroads';
+  const feeder = isDepot(lane.to);
   const target = feeder ? Math.min(run.remaining, run.stock) : run.remaining;
   return { feeder, target, gap: Math.max(0, target - run.quantity) };
 }
 
 export function docketLimit(lane, run) {
   if (run.blocked === 'closed') return 'road';
-  if (run.quantity === run.remaining) return lane.to === 'crossroads' ? 'space' : 'order';
-  if (lane.to === 'crossroads' && run.quantity === run.stock) return 'supplied';
+  if (run.quantity === run.remaining) return isDepot(lane.to) ? 'space' : 'order';
+  if (isDepot(lane.to) && run.quantity === run.stock) return 'supplied';
   if (run.quantity === run.truckCapacity) return 'trucks';
   if (run.blocked === 'crew') return 'crew';
   return 'stock';
@@ -38,7 +38,7 @@ export function loadNote(type, lane, weather, dock) {
   const ice = iceSpaces(type, lane, weather);
   if (ice) parts.push(`ice −${ice}${iceSpaces(type, lane, 'clear') ? ' on the long run' : ' in the heat'}`);
   if (weather === 'rain') parts.push('rain −2');
-  if (dock && lane.from === 'crossroads') parts.push('dock +2');
+  if (dock && isDepot(lane.from)) parts.push('dock +2');
   return parts.join(', ');
 }
 
@@ -48,6 +48,6 @@ export function conditionsNote(lane, weather, dock) {
   if (ice) parts.push(`${iceSpaces('standard', lane, 'clear') > 0 ? 'Long-haul cooling' : CONDITIONS[weather].name}: ice takes ${ice} pallets per standard or flatbed truck. Refrigerated trucks need no ice.`);
   if (weather === 'rain' && lane.cargo !== 'beams') parts.push('Rain reduces capacity by 2 pallets per truck.');
   if (weather === 'fuel-spike') parts.push('The fuel spike increases fuel cost by 35%.');
-  if (dock && lane.from === 'crossroads' && lane.cargo !== 'beams') parts.push('The loading dock increases outbound truck capacity.');
+  if (dock && isDepot(lane.from) && lane.cargo !== 'beams') parts.push('The loading dock increases outbound truck capacity.');
   return parts.join(' ') || `${CONDITIONS[weather].name}. No weather adjustment to truck capacity.`;
 }

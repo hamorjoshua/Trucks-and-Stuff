@@ -1,6 +1,6 @@
 import { assignmentTrials, placeName, transferText } from './choices.js';
 import { bottleneckText, docketLimit } from './docket.js';
-import { activeLanes } from '../sim.js';
+import { activeLanes, isDepot } from '../sim.js';
 
 export const gapKey = gap => gap && gap.nodeId + '/' + gap.cargo;
 
@@ -10,9 +10,9 @@ export function nextGap(forecast, current) {
 }
 
 export function depotSupply(lanes, forecast, townId, cargo) {
-  const depotRoutes = lanes.filter(l => l.from === 'crossroads' && l.cargo === cargo && forecast.demand[l.to]?.[cargo] > 0);
+  const depotRoutes = lanes.filter(l => isDepot(l.from) && l.cargo === cargo && forecast.demand[l.to]?.[cargo] > 0);
   const towns = new Set(depotRoutes.map(l => l.to));
-  const bypasses = lanes.filter(l => towns.has(l.to) && l.from !== 'crossroads' && l.cargo === cargo);
+  const bypasses = lanes.filter(l => towns.has(l.to) && !isDepot(l.from) && l.cargo === cargo);
   const orders = [...towns].reduce((sum, town) => sum + forecast.demand[town][cargo], 0);
   const bypassLoads = bypasses.reduce((sum, l) => sum + forecast.lanes[l.id].quantity, 0);
   const scarce = towns.size >= 2 && towns.has(townId)
@@ -58,12 +58,12 @@ export function shortageCause(state, forecast, gap) {
   if (best) {
     const r = run(best.lane);
     let cause = bottleneckText(best.lane, r, placeName(best.lane.from));
-    if (sharedStock && best.lane.from === 'crossroads' && docketLimit(best.lane, r) === 'stock') cause += ' ' + stockReason;
+    if (sharedStock && isDepot(best.lane.from) && docketLimit(best.lane, r) === 'stock') cause += ' ' + stockReason;
     const action = best.idle ? `Assign idle truck ${best.truck.id}` :
       `Move truck ${best.truck.id} from ${transferText(best.from, best.sourceLoss)}`;
     let connection = '';
     if (best.lane.to !== gap.nodeId) {
-      connection = best.lane.to === 'crossroads'
+      connection = isDepot(best.lane.to)
         ? `This run supplies Crossroads for ${placeName(gap.nodeId)} the day after tomorrow.`
         : `The direct ${placeName(best.lane.to)} run frees depot ${gap.cargo} for ${placeName(gap.nodeId)}.`;
     }
@@ -74,7 +74,7 @@ export function shortageCause(state, forecast, gap) {
   }
   const candidates = routes.map(lane => {
     const r = run(lane);
-    const depotShort = sharedStock && lane.from === 'crossroads' && feeders.length > 0;
+    const depotShort = sharedStock && isDepot(lane.from) && feeders.length > 0;
     if (!depotShort && r.blocked === 'closed') {
       return { lane, rank: Math.min(r.truckCapacity, r.stock, r.remaining) > 0 ? 5 : 1, reason: 'This road is closed tomorrow.' };
     }
@@ -82,7 +82,7 @@ export function shortageCause(state, forecast, gap) {
       return { lane, rank: 5, reason: 'The Crossroads loading crew is at capacity. Change dispatch priority at the depot.' };
     }
     if (depotShort || (r.stock <= r.quantity && r.stock < r.remaining && r.capacity >= r.stock)) {
-      if (lane.from === 'crossroads') {
+      if (isDepot(lane.from)) {
         const headroom = l => Math.min(run(l).stock, run(l).remaining) - run(l).quantity;
         const feeder = feeders
           .filter(l => headroom(l) > 0 && (run(l).blocked !== 'closed' || run(l).truckCapacity > 0))
@@ -113,10 +113,10 @@ export function alertChain(gap, lane) {
   const town = placeName(gap.nodeId), cargo = gap.cargo === 'beams' ? 'beams' : gap.cargo;
   const short = `${town} is short ${gap.quantity} ${cargo} tomorrow.`;
   if (lane.to === gap.nodeId) {
-    return lane.from === 'crossroads' ? `${short} This route delivers it.`
+    return isDepot(lane.from) ? `${short} This route delivers it.`
       : `${short} This route delivers it straight from ${placeName(lane.from)}, bypassing Crossroads.`;
   }
-  if (lane.to === 'crossroads') {
+  if (isDepot(lane.to)) {
     return `${short} ${town} gets its ${cargo} through Crossroads, and this route restocks Crossroads in time for the day after tomorrow.`;
   }
   return `${short} ${town} and ${placeName(lane.to)} share Crossroads' ${cargo}. Supplying ${placeName(lane.to)} directly on this route leaves more for ${town}.`;

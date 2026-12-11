@@ -1,4 +1,4 @@
-import { advanceDay, allLanes, allNodes, TRUCK_TYPES, moveTruck, truckLane, truckPayload } from '../sim.js';
+import { advanceDay, allLanes, allNodes, isDepot, MAP, TRUCK_TYPES, moveTruck, truckLane, truckPayload } from '../sim.js';
 
 const unmet = (report) => report.shortage.reduce((sum, gap) => sum + gap.quantity, 0);
 
@@ -38,7 +38,7 @@ export function* assignmentTrials(state, forecast, lane) {
   }
 }
 
-export const placeName = id => id === 'crossroads' ? 'Crossroads' : allNodes.find(n => n.id === id).name;
+export const placeName = id => isDepot(id) ? MAP.short?.[id] ?? allNodes.find(n => n.id === id).name : allNodes.find(n => n.id === id).name;
 
 export function transferText(from, losses) {
   const lane = allLanes.find(l => l.id === from);

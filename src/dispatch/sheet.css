@@ -933,3 +933,5 @@ dialog .route-sheet > .sheet-banner { margin-bottom: 6px; }
 /* Even 10px either side of a pill row, at the top of a forecast or inside a cargo box. */
 .forecast-box > .cond-pills { margin: -2px 0 6px; }
 .cargo-box > .cond-pills { margin-top: 10px; margin-bottom: 0; }
+/* Placeholder banner for a place whose art is not painted yet. */
+.sheet-banner > .banner-blank { display: block; width: 100%; aspect-ratio: 4 / 1; background: linear-gradient(180deg, #e9dfc6, #d8caa7); }

@@ -1,3 +1,4 @@
+import { allNodes } from '../sim.js';
 // Solid field marks keep distinctive rooflines and truck bodies legible at 20 px.
 const shapes = {
   calendar: '<path d="M2 5h20v17H2zM5 2h3v5H5zm11 0h3v5h-3z"/><path class="cut" d="M4 10h16m-14 4h4m3 0h4m-11 4h4"/>',
@@ -26,8 +27,12 @@ const shapes = {
     '<path d="M1 13h14V7h5l3 6v5h-3a3 3 0 0 0-6 0H8a3 3 0 0 0-6 0H1z"/><path class="cut" d="M17 9h2l2 4h-4"/><circle cx="5" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
 };
 
+// A place without its own mark borrows the mark of its kind (a new map's second depot looks
+// like Crossroads, a new farm like Cedar).
+const byKind = { farm: 'cedar', mill: 'steelworks', port: 'bayport', depot: 'crossroads', market: 'northmarket' };
 export function mark(key) {
-  return `<svg class="field-mark" viewBox="0 0 24 24" aria-hidden="true">${shapes[key]}</svg>`;
+  const shape = shapes[key] ?? shapes[byKind[allNodes.find(n => n.id === key)?.kind]] ?? '';
+  return `<svg class="field-mark" viewBox="0 0 24 24" aria-hidden="true">${shape}</svg>`;
 }
 
 // Overhead trucks face +x so their cabs follow the motion path.

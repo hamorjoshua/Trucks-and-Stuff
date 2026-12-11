@@ -13,6 +13,7 @@ import {
   forecastDay,
   regularPallets,
   projectedProgress,
+  isDepot,
 } from '../sim.js';
 import { SITES } from '../growth.js';
 import { OVERHAUL_COST } from '../upkeep.js';
@@ -63,11 +64,11 @@ function laneResult(id, run) {
     );
   if (run.blocked === 'flatbed') parts.push('no available flatbed');
   if (run.blocked === 'closed') parts.push(unit === 'beam' ? 'bridge weight limit' : 'road closed');
-  if (run.blocked === 'crew') parts.push('Crossroads loading limit reached');
+  if (run.blocked === 'crew') parts.push(`${short[LANE_NAMES[id].from]} loading limit reached`);
   if (run.inShop) parts.push(`${plural(run.inShop, 'truck')} lost to service`);
   if (run.blocked === 'stock') parts.push('no freight at loading');
   if (!run.assigned) parts.push('no assigned truck');
-  if (!run.remaining) parts.push(LANE_NAMES[id].to === 'crossroads' ? 'depot full' : 'order filled');
+  if (!run.remaining) parts.push(isDepot(LANE_NAMES[id].to) ? 'depot full' : 'order filled');
   if (!run.blocked && run.remaining > run.quantity && run.assigned > run.inShop) {
     if (run.quantity === run.stock) parts.push(`stock for ${plural(run.stock, unit)}`);
     if (run.quantity === run.capacity) parts.push(`available truck capacity ${run.capacity}`);

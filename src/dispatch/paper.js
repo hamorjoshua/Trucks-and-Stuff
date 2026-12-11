@@ -1,4 +1,4 @@
-import { allLanes, allNodes, truckLane, TRUCK_TYPES } from '../sim.js';
+import { allLanes, allNodes, truckLane, TRUCK_TYPES, MAP } from '../sim.js';
 import { condition, wearKm, WEAR_RISK, WEAR_WARNING } from '../upkeep.js';
 import { icon } from '../icons.js';
 import { mark } from './marks.js';
@@ -11,34 +11,12 @@ const number = (n) => n.toLocaleString('en-US');
 const money = (n) => (n < 0 ? '−' : '') + '$' + number(Math.abs(n));
 const no = (n) => String(n).padStart(2, '0');
 const names = Object.fromEntries(allNodes.map((n) => [n.id, n.name]));
-const short = {
-  crossroads: 'Crossroads',
-  cedar: 'Cedar',
-  quarry: 'Quarry',
-  steelworks: 'Steelworks',
-  lakeside: 'Lakeside',
-  northmarket: 'Northmarket',
-  bayport: 'Bayport',
-  fairhaven: 'Fairhaven',
-  westbank: 'Westbank',
-};
+// Short place names, falling back to the full name for any place the map leaves out.
+const short = new Proxy({ ...(MAP.short ?? {}) }, { get: (t, id) => t[id] ?? names[id] });
 const cargoName = { food: 'Fresh food', materials: 'Materials', beams: 'Steel beams' };
 const cargoIcon = { food: 'wheat', materials: 'boxes', beams: 'beam' };
-// Each road has one name, shared by every cargo that runs on it. US highways carry the trunk
-// through Crossroads, state routes are the supplier spokes, county roads are back roads.
-const ROAD_NAMES = {
-  'cedar-crossroads': 'State Route 14',
-  'bayport-crossroads': 'State Route 3',
-  'steelworks-crossroads': 'State Route 7',
-  'crossroads-northmarket': 'US 36',
-  'crossroads-westbank': 'US 24',
-  'crossroads-lakeside': 'US 59',
-  'cedar-lakeside': 'County Road 18',
-  'steelworks-northmarket': 'State Route 21',
-  'steelworks-lakeside': 'County Road 40',
-  'cedar-fairhaven': 'County Road 2',
-  'quarry-lakeside': 'County Road 11',
-};
+// Each road has one name, shared by every cargo that runs on it (see src/maps).
+const ROAD_NAMES = MAP.roadNames ?? {};
 const roadName = (l) => ROAD_NAMES[l.from + '-' + l.to] ?? names[l.from] + ' → ' + names[l.to];
 const laneLabel = (l) => names[l.from] + ' → ' + names[l.to] + ', ' + cargoName[l.cargo];
 function button(action, content, key = '', cls = '', attrs = '') {

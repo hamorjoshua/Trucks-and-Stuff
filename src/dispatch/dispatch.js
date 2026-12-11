@@ -35,6 +35,10 @@ import {
   iceSpaces,
   LONG_HAUL_KM,
   LOADING_DOCK_PALLETS,
+  allNodes,
+  isDepot,
+  DEPOT_IDS,
+  MAP,
 } from '../sim.js';
 import { condition, overhaulTruck, wearKm, OVERHAUL_COST } from '../upkeep.js';
 import { icon } from '../icons.js';
@@ -76,12 +80,16 @@ import {
 
 const locationBanners = import.meta.glob('../art/banners/locations/*.webp', { eager: true, import: 'default' });
 const routeBanners = import.meta.glob('../art/banners/routes/*.webp', { eager: true, import: 'default' });
+// Each map names its painted atlas in src/art/print; the stylesheet paints whichever is set here.
+const atlasArt = import.meta.glob('../art/print/*.webp', { eager: true, import: 'default' });
 
 function sheetBanner(content, stock = '') {
   return `<figure class="sheet-banner${stock ? ' has-stock' : ''}">${content}${stock ? `<div class="banner-stock">${stock}</div>` : ''}</figure>`;
 }
 
+// A place without painted banner art yet (a new map) gets a plain paper band in its place.
 function bannerImage(src, label) {
+  if (!src) return `<div class="banner-blank" role="img" aria-label="${label}"></div>`;
   return `<img src="${src}" width="1600" height="400" alt="${label}">`;
 }
 
@@ -215,11 +223,11 @@ function routeConditions(lane, run) {
   // A long run's ice is marked by the LONG pill beside the distance instead.
   if (ice && !iceSpaces('standard', lane, 'clear'))
     pills.push(condPill('HEAT', `Heatwave: standard and flatbed trucks carrying food reserve ${ice} spaces for ice (−${ice} plt/truck).`));
-  if (state.loadingDock && lane.from === 'crossroads' && lane.cargo !== 'beams')
+  if (state.loadingDock && isDepot(lane.from) && lane.cargo !== 'beams')
     add('warehouse', 'Loading dock', `+${LOADING_DOCK_PALLETS} plt/truck`, 'good');
   if (w === 'fuel-spike') add('fuel', 'Fuel spike', '+35% fuel');
   const crew = notices.find(n => DISRUPTIONS[n.kind].limit);
-  if (crew && lane.from === 'crossroads') add('boxes', 'Loading crew short', `Crossroads loads ${DISRUPTIONS[crew.kind].limit} plt/day in all`);
+  if (crew && isDepot(lane.from)) add('boxes', 'Loading crew short', `${short[lane.from]} loads ${DISRUPTIONS[crew.kind].limit} plt/day in all`);
   if (w === 'heatwave' && lane.from === 'cedar') add('thermometer', 'Heatwave', 'Cedar Farms −8 plt/day');
   if (w === 'port-backlog' && lane.from === 'bayport') add('anchor', 'Port backlog', 'Bayport −8 plt/day');
   const rival = forecast.rival?.routes.find(r => r.lane === lane.id);
@@ -261,7 +269,7 @@ function laneEarnings(lane) {
   const trucks = run.dispatched;
   const fuelWork = trucks ? `${trucks} ${trucks === 1 ? 'truck' : 'trucks'} × ${lane.km * 2} km round trip × $${rate.toFixed(2)}/km` :
     'No truck loads, so none drives';
-  const depot = lane.to === 'crossroads';
+  const depot = isDepot(lane.to);
   const premium = lane.cargo === 'beams' || depot ? 1 : 0.85 + state.nodes[lane.to].reputation / 400;
   const revenue = depot ? 0 : Math.round(run.quantity * CARGOS[lane.cargo].rate * premium);
   const payWork = depot ? 'Paid at the market, not the depot · earns when it goes on to a market' :
@@ -367,15 +375,15 @@ function ledger() {
     ${saveFailed ? '<p>Device storage unavailable · session only</p>' : ''}</div></main>`;
 }
 // Raw ids that reach the page in event text read as names: northmarket → Northmarket.
-const PLACE = 'cedar|steelworks|bayport|crossroads|northmarket|lakeside|fairhaven|quarry|westbank';
+const PLACE = allNodes.map(n => n.id).join('|');
 function displayNames(text) {
-  return String(text).replace(new RegExp(`\\b(${PLACE})-(${PLACE})\\b`, 'g'), (_, a, b) => short[a] + ' → ' + short[b]).replace(/\b(cedar|steelworks|bayport|crossroads|northmarket|lakeside|fairhaven|quarry|westbank)\b/g, id => short[id] ?? id);
+  return String(text).replace(new RegExp(`\\b(${PLACE})-(${PLACE})\\b`, 'g'), (_, a, b) => short[a] + ' → ' + short[b]).replace(new RegExp(`\\b(${PLACE})\\b`, 'g'), id => short[id] ?? id);
 }
 function samples() {
   const risk = { ...state.fleet[0], wear: 5500 },
     warn = { ...risk, wear: 4500 };
   return `<main class="standards paper">${title('Regional dispatch', 'Control sheet')}
-   <section><h2>Atlas controls</h2><div class="sample-map">${shortageAlert(1, 'Lakeside')}${marker('crossroads', 'Crossroads Depot', 48, 36)}</div></section>
+   <section><h2>Atlas controls</h2><div class="sample-map">${shortageAlert(1, 'Lakeside')}${marker(DEPOT_IDS[0], names[DEPOT_IDS[0]], 48, 36)}</div></section>
    <section><h2>Dispatch actions</h2><div class="sample-line">${ctl('workshop', 'Workshop', 'wrench', '')}${button('none', 'Booked', '', 'control', 'disabled')}</div></section>
    <section><h2>Contract marks</h2><div class="sample-line">${stamp(false, state.day, Boolean(state.nodes.fairhaven))}${stamp(true, 30)}</div></section>
    <section><h2>Truck entry &amp; condition</h2>${row(state.fleet[0], state)}<div class="sample-line conditions">${wear(state.fleet[0])}${wear(warn)}${wear(risk)}${wear({ shopDays: 1 })}</div></section>
@@ -517,8 +525,8 @@ function lensRow(before, after) {
 }
 // The depot's working parts in one list: who is in the shop, what the crew loads, then the
 // away-work switch and the loading dock.
-function depotOps() {
-  const outbound=activeLanes(state).filter(l=>l.from==='crossroads');
+function depotOps(id) {
+  const outbound=activeLanes(state).filter(l=>l.from===id);
   const loaded=outbound.reduce((v,l)=>v+forecast.lanes[l.id].quantity,0);
   const limit=forecast.disruptions.map(d=>DISRUPTIONS[d.kind].limit).find(Boolean);
   const fact=(label,value)=>`<div class="pick fact"><span>${label}</span><b>${value}</b></div>`;
@@ -734,11 +742,11 @@ function panelContent(kind, key) {
     const shortfalls=forecast.shortage.filter(g=>g.nodeId===key).map(g=>button('focus-gap','<span>'+icon('circle-alert')+cargoName[g.cargo]+' shortage</span><b>Inspect route ›</b>',gapKey(g),'alert-foot short')).join('');
     const notice=forecast.disruptions.map(d=>DISRUPTIONS[d.kind]).find(d=>d.supplier===key);
     const noticeFoot=notice?'<p class="alert-foot notice"><span>'+icon('circle-alert')+notice.name+'</span></p>':'';
-    const depot = key==='crossroads';
+    const depot = isDepot(key);
     const pills = townPills(key);
     const projection = pillRow(pills)+stationDetails(state,forecast,key)+shortfalls+(pills.length?'':noticeFoot);
     const direction = depot ? '' : forecast.demand[key] ? 'receiving' : 'dispatch';
-    return [names[key],banner+confidence+forecastBox(forecast.day,projection,'',direction)+(depot?depotNextDay(state,forecast)+depotOps():'')];
+    return [names[key],banner+confidence+forecastBox(forecast.day,projection,'',direction)+(depot?depotNextDay(state,forecast,key)+depotOps(key):'')];
   }
   if (kind === 'truck') {
     const truck = truckById(key),
@@ -821,7 +829,7 @@ function panelContent(kind, key) {
       (session.restart ? ctl('new-game', 'Start a new game', 'plus', '', 'danger-outline') : '') + Object.entries(rules)
         .map(
           ([id,rule]) =>
-            `<details class="rule-chapter"><summary>${rule.title}</summary>${rule.paragraphs.map((p) => '<p>' + p + '</p>').join('')}${id==='sites'?pick('goals','','Expansion goals','Open ›',false,'jump'):id==='workshop'?pick('workshop','','Workshop','Open ›',false,'jump'):pick('town',id==='confidence'||id==='tideway'?'northmarket':'crossroads','View on board','Open ›',false,'jump')}</details>`,
+            `<details class="rule-chapter"><summary>${rule.title}</summary>${rule.paragraphs.map((p) => '<p>' + p + '</p>').join('')}${id==='sites'?pick('goals','','Expansion goals','Open ›',false,'jump'):id==='workshop'?pick('workshop','','Workshop','Open ›',false,'jump'):pick('town',id==='confidence'||id==='tideway'?'northmarket':DEPOT_IDS[0],'View on board','Open ›',false,'jump')}</details>`,
         )
         .join(''),
     ];
@@ -1484,6 +1492,8 @@ function resume() {
 }
 export function startDispatch(initial, options = {}) {
   session = options;
+  const atlasUrl = atlasArt[`../art/print/${MAP.atlas.image}`];
+  if (atlasUrl) document.documentElement.style.setProperty('--atlas-art', `url("${atlasUrl}")`);
   state = { ...initial, speed: initial.dispatchEdition === 3 && !options.away?.blocks ? initial.speed : 0, dispatchEdition: 3 };
   sound = state.dispatchSound ?? true;
   forecast = forecastDay(state);

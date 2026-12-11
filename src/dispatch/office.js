@@ -1,4 +1,4 @@
-import { FAIRHAVEN_COST, roster, advanceDay, DISRUPTIONS, networkNotices } from '../sim.js';
+import { FAIRHAVEN_COST, roster, advanceDay, DISRUPTIONS, networkNotices, DEPOT_IDS } from '../sim.js';
 
 import { wearKm } from '../upkeep.js';
 import { money, short, button } from './paper.js';
@@ -52,7 +52,7 @@ export function commitments(state) {
   return cards.length?`<div class="board-commitments">${cards.join('')}</div>`:'';
 }
 export const memos = [
-  ['stock','Overnight staging','Freight collected today stays in the Crossroads bins until the next dispatch. Compare both days before moving a supply truck.',(s,f)=>f.shortage.some(g=>s.nodes.crossroads.stock[g.cargo]<g.quantity)],
+  ['stock','Overnight staging','Freight collected today stays in the depot bins until the next dispatch. Compare both days before moving a supply truck.',(s,f)=>f.shortage.some(g=>DEPOT_IDS.reduce((n,id)=>n+(s.nodes[id]?.stock[g.cargo]??0),0)<g.quantity)],
   ['priority','First dispatch','When routes share a scarce load, the priority route draws first. Set it with Priority on a route’s screen.',(s,f)=>Object.values(f.lanes).some(l=>l.blocked==='crew'||l.blocked==='stock')],
   ['rain','Wet roads','Rain takes two spaces per truck. Check each load before promising the balance.',(s,f)=>s.day>1&&f.weather==='rain'],
   ['ice','Long food runs','Ice takes space on long food runs. Refrigerated bodies keep their food capacity.',(s,f)=>Object.values(f.lanes).some(l=>l.longHaulIce&&l.dispatched)],
