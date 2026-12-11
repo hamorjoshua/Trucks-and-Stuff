@@ -295,11 +295,10 @@ export function stationDetails(state,forecast,id) {
     return Object.keys(DEPOT_LIMIT).map(c => {
       const arrivals = inbound.filter(l => l.cargo === c), departures = outbound.filter(l => l.cargo === c);
       const total = routes => routes.reduce((n,l) => n+forecast.lanes[l.id].quantity,0);
-      const received = total(arrivals), shipped = total(departures), net = received - shipped;
-      const flow = `<div class="hub-flow"><div><small>Stock now</small><b>${node.stock[c]}/${DEPOT_LIMIT[c]}</b></div><i>→</i><div><small>Outbound</small><b>−${shipped}</b></div><i>→</i><div><small>Inbound</small><b>+${received}</b></div><span class="flow-net ${net<0?'neg':'pos'}">Net ${net>=0?'+':''}${net}</span></div>`;
+      const received = total(arrivals), shipped = total(departures);
       const closing = storedSum(forecast,id,c,received,shipped);
       const check = coverage(next.day, next.depotDemand[c], forecast.closingStock[id][c]);
-      return cargoBox(c, flow + hubLeg(departures, forecast, true) + hubLeg(arrivals, forecast, false, closing + check));
+      return cargoBox(c, hubLeg(departures, forecast, true) + hubLeg(arrivals, forecast, false, closing + check));
     }).join('');
   }
 
