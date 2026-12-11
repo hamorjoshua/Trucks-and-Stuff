@@ -220,7 +220,6 @@ function mapScreen() {
   const boardLabel = state.stopCard ? 'Clock stopped' : notices ? 'Board · '+notices : 'Board';
   return `<main class="map-page"><header class="atlas-title">
     <div class="atlas-pill"><small class="atlas-date">Day ${forecast.day} forecast · ${CONDITIONS[forecast.weather].name}</small><h1 class="sr-only">Freight atlas</h1></div>
-    ${button('zoom',zoomed?'−':'+','','frame-button atlas-zoom',`aria-label="${zoomed?'Zoom out':'Zoom in'}" aria-pressed="${zoomed}"`)}
     <div class="atlas-tools">${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':'')+(notices?' has-notices':''),'aria-label="Dispatch board, '+(state.stopCard?'clock stopped: '+escapeText(state.stopCard)+', ':'')+notices+' road notices"')}
     </div></header>
     ${atlas(state,forecast,laneId)}</main>`;
@@ -335,7 +334,7 @@ function render() {
         `[data-act="${CSS.escape(focus.dataset.act)}"][data-key="${CSS.escape(focus.dataset.key ?? '')}"]`,
       )
       ?.focus({ preventScroll: true });
-  root.querySelector('.survey')?.classList.toggle('zoomed',zoomed);
+  applyMapView();
   root.querySelector('.day')?.style.setProperty('--progress', (100*state.elapsed/DAY_MS)+'%');
   const roads = root.querySelector('.roads');
   if (roads) {
@@ -417,7 +416,7 @@ function nearestRoad(hit, x, y) {
   }
   return best;
 }
-let receiptTimer, zoomed = false;
+let receiptTimer;
 // True while a route popup is open: the route stays highlighted on the map without its docket.
 let routeView = false;
 // Whether the route popup holds its forecast at the top; kept from one route to the next.
@@ -892,7 +891,6 @@ function take(a, k) {
     return;
   }
 
-  if(a==='zoom'){zoomed=!zoomed;render();if(zoomed)root.querySelector('.station.destination')?.scrollIntoView({block:'nearest',inline:'center'});return;}
   if (a==='memo') { close(); update({...state,readMemos:[...(state.readMemos??[]),k]}); announce('Memo filed in Rules'); return; }
   if (a==='clear-stop') {close();update({...state,stopCard:null});return;}
   if (a==='back-board') {close();visit('map');return;}
@@ -1053,6 +1051,91 @@ function take(a, k) {
     target?.focus({ preventScroll: true });
   }
 }
+
+// Pinch to zoom the atlas (two fingers, or a trackpad pinch), drag to pan once zoomed in.
+// The view survives re-renders: it lives here and is written back after each render.
+const mapView = { s: 1, x: 0, y: 0 };
+const MAP_MAX_ZOOM = 2.5;
+const mapPointers = new Map();
+let mapGesture = null, mapPanned = false;
+function clampMapView() {
+  const survey = root.querySelector('.survey'), surface = survey?.querySelector('.map-surface');
+  if (!surface) return;
+  mapView.s = Math.min(MAP_MAX_ZOOM, Math.max(1, mapView.s));
+  const mx = Math.max(0, (surface.offsetWidth * mapView.s - survey.clientWidth) / 2);
+  const my = Math.max(0, (surface.offsetHeight * mapView.s - survey.clientHeight) / 2);
+  mapView.x = Math.min(mx, Math.max(-mx, mapView.x));
+  mapView.y = Math.min(my, Math.max(-my, mapView.y));
+}
+function applyMapView() {
+  const survey = root.querySelector('.survey');
+  if (!survey) return;
+  clampMapView();
+  survey.style.setProperty('--zs', mapView.s);
+  survey.style.setProperty('--zx', mapView.x + 'px');
+  survey.style.setProperty('--zy', mapView.y + 'px');
+  survey.classList.toggle('zoomed', mapView.s > 1.01);
+}
+// Scale by factor f about a screen point, keeping that point of the map under it.
+function zoomMapAt(f, cx, cy) {
+  const box = root.querySelector('.survey').getBoundingClientRect();
+  const px = cx - box.left - box.width / 2, py = cy - box.top - box.height / 2;
+  const s = Math.min(MAP_MAX_ZOOM, Math.max(1, mapView.s * f)), k = s / mapView.s;
+  mapView.x = px - k * (px - mapView.x);
+  mapView.y = py - k * (py - mapView.y);
+  mapView.s = s;
+}
+const mapMid = () => {
+  const [a, b] = [...mapPointers.values()];
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+};
+document.addEventListener('pointerdown', e => {
+  if (!e.target.closest?.('.survey') || e.target.closest('.truck-chip')) return;
+  mapPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (mapPointers.size === 1) { mapPanned = false; mapGesture = { x: e.clientX, y: e.clientY, vx: mapView.x, vy: mapView.y }; }
+  if (mapPointers.size === 2) { mapGesture = { pinch: true, ...mapMid() }; mapPanned = true; }
+});
+document.addEventListener('pointermove', e => {
+  const p = mapPointers.get(e.pointerId);
+  if (!p || !mapGesture) return;
+  p.x = e.clientX; p.y = e.clientY;
+  if (mapGesture.pinch && mapPointers.size >= 2) {
+    const m = mapMid();
+    mapView.x += m.x - mapGesture.x;
+    mapView.y += m.y - mapGesture.y;
+    if (mapGesture.d > 0) zoomMapAt(m.d / mapGesture.d, m.x, m.y);
+    mapGesture = { pinch: true, ...m };
+  } else if (!mapGesture.pinch) {
+    const dx = e.clientX - mapGesture.x, dy = e.clientY - mapGesture.y;
+    if (!mapPanned && Math.hypot(dx, dy) < 8) return;
+    mapPanned = true;
+    mapView.x = mapGesture.vx + dx;
+    mapView.y = mapGesture.vy + dy;
+  }
+  applyMapView();
+});
+const endMapPointer = e => {
+  if (!mapPointers.delete(e.pointerId)) return;
+  // One finger left after a pinch: carry on as a pan from where it is.
+  const [rest] = mapPointers.values();
+  mapGesture = rest ? { x: rest.x, y: rest.y, vx: mapView.x, vy: mapView.y } : null;
+};
+document.addEventListener('pointerup', endMapPointer);
+document.addEventListener('pointercancel', endMapPointer);
+// A drag or pinch is not a tap on whatever was under the finger.
+document.addEventListener('click', e => {
+  if (mapPanned && e.target.closest?.('.survey')) { e.preventDefault(); e.stopImmediatePropagation(); mapPanned = false; }
+}, true);
+// Trackpad pinch (ctrl + wheel) on desktop.
+document.addEventListener('wheel', e => {
+  if (!e.ctrlKey || !e.target.closest?.('.survey')) return;
+  e.preventDefault();
+  zoomMapAt(Math.exp(-e.deltaY / 100), e.clientX, e.clientY);
+  applyMapView();
+}, { passive: false });
+// iOS Safari's own page pinch, kept off the map.
+document.addEventListener('gesturestart', e => { if (e.target.closest?.('.survey')) e.preventDefault(); });
+window.addEventListener('resize', applyMapView);
 
 // Truck chips in the route popup: tap one, or drag it onto the route forecast, to assign it.
 let chipDrag;

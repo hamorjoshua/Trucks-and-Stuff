@@ -316,7 +316,6 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .map-page .atlas-title .frame-button { height: 32px; min-height: 32px; padding: 0 11px; border: 0; border-radius: 16px; background: rgba(31, 43, 52, .92); color: #fff;
   font: 600 12.5px var(--sans); box-shadow: 0 1px 3px #0004; }
 .map-page .atlas-title .frame-button::before, .map-page .atlas-title .frame-button::after { content: none !important; }
-.map-page .atlas-title .atlas-zoom { width: 32px; padding: 0; border-radius: 4px; justify-content: center; font: 700 17px/1 var(--sans); }
 .map-page .atlas-tools { display: flex; gap: 6px; }
 .map-page .atlas-tools .frame-button.has-notices::before { content: '' !important; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--status-amber); position: static; border: 0; }
 .map-page .atlas { flex: 1; }
@@ -646,3 +645,6 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .control.apply-wide::before, .control.apply-wide::after { content: none !important; }
 .control.apply-wide:disabled { background: var(--paper-200) !important; color: var(--ink-600) !important; }
 .tideway-table tbody th { font-size: 12.5px; }
+
+/* Pinch zoom: the map scales, the town tags keep their reading size. */
+.survey .station { transform: translate(-50%, -50%) scale(calc(1 / var(--zs, 1))); }
