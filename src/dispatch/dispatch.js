@@ -386,10 +386,9 @@ function render() {
       ?.focus({ preventScroll: true });
   applyMapView();
   root.querySelector('.day')?.style.setProperty('--progress', (100*state.elapsed/DAY_MS)+'%');
-  const roads = root.querySelector('.roads');
-  if (roads) {
-    roads.setCurrentTime(2 + state.elapsed / 1000);
-    roads.pauseAnimations();
+  for (const svg of root.querySelectorAll('.roads')) {
+    svg.setCurrentTime(2 + state.elapsed / 1000);
+    svg.pauseAnimations();
   }
 }
 function announce(message, frequency = 1400, volume = .08) {
@@ -1141,6 +1140,8 @@ function applyMapView() {
   survey.style.setProperty('--zx', mapView.x + 'px');
   survey.style.setProperty('--zy', mapView.y + 'px');
   survey.classList.toggle('zoomed', mapView.s > 1.01);
+  const surface = survey.querySelector('.map-surface');
+  if (surface?.offsetWidth) survey.style.setProperty('--lorry-unit', 900 / surface.offsetWidth);
 }
 // Scale by factor f about a screen point, keeping that point of the map under it.
 function zoomMapAt(f, cx, cy) {
@@ -1378,7 +1379,7 @@ function frame() {
   if (!suspended && !document.hidden) {
     tick(Date.now());
     if(state.speed) root.querySelector('.day')?.style.setProperty('--progress', (100*state.elapsed/DAY_MS)+'%');
-    if (state.speed && !reduced.matches) root.querySelector('.roads')?.setCurrentTime(2 + state.elapsed / 1000);
+    if (state.speed && !reduced.matches) for (const svg of root.querySelectorAll('.roads')) svg.setCurrentTime(2 + state.elapsed / 1000);
   }
   requestAnimationFrame(frame);
 }

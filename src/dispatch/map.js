@@ -56,8 +56,8 @@ for (const [id, p] of Object.entries(tracks)) {
 const track = id => tracks[id];
 const round = n => Math.round(n * 100) / 100;
 // A smooth curve through every traced point (Catmull-Rom as cubic Béziers).
-function path(lane) {
-  const p = track(lane.id);
+function path(lane, sx = 1, sy = 1) {
+  const p = track(lane.id).map(([x, y]) => [x * sx, y * sy]);
   let d = 'M' + p[0].map(round).join(' ');
   for (let i = 0; i < p.length - 1; i++) {
     const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], e = p[Math.min(p.length - 1, i + 2)];
@@ -116,13 +116,15 @@ function atlas(state, forecast, selected) {
         `<path class="road-hit" d="${path(l)}" data-act="route" data-key="${l.id}" tabindex="0" role="button" aria-pressed="${l.id === selected}" aria-label="Open ${roadName(l)}, ${townName[l.from]} to ${townName[l.to]}"/>`,
     )
     .join('');
+  // Moving trucks run in their own drawing in true 9:16 units, so they turn without stretching.
+  // Each is a solid black silhouette sized in screen pixels (a touch wider than the road) by CSS.
+  const lorry = '<rect x="-7" y="-3.4" width="9.2" height="6.8" rx="1"/><rect x="2.7" y="-3" width="3.9" height="6" rx="1.3"/>';
   const trucks = lanes.flatMap((l, i) => forecast.lanes[l.id].trucks.filter(t => t.loaded).map((t, j) =>
-    `<g class="moving-lorry" opacity="${t.loaded < t.capacity ? .68 : 1}"><title>No. ${t.id} · ${t.type} · ${t.loaded}/${t.capacity}</title>
-      <animateMotion dur="18s" begin="-${2 + i * 1.7 + j * 1.8}s" repeatCount="indefinite" keyPoints="0;1;1;0" keyTimes="0;.47;.53;1" calcMode="linear" rotate="auto" path="${path(l)}"/>
-      <animate attributeName="opacity" values="${t.loaded < t.capacity ? .75 : 1};${t.loaded < t.capacity ? .75 : 1};.35;.35" keyTimes="0;.47;.53;1" dur="18s" begin="-${2 + i * 1.7 + j * 1.8}s" repeatCount="indefinite"/>
-      <g transform="scale(.15)"><g>
+    `<g class="moving-lorry"><title>No. ${t.id} · ${t.type} · ${t.loaded}/${t.capacity}</title>
+      <animateMotion dur="18s" begin="-${2 + i * 1.7 + j * 1.8}s" repeatCount="indefinite" keyPoints="0;1;1;0" keyTimes="0;.47;.53;1" calcMode="linear" rotate="auto" path="${path(l, 9, 16)}"/>
+      <g class="lorry-size"><g>
         <animateTransform attributeName="transform" type="rotate" values="0;180" keyTimes="0;.53" calcMode="discrete" dur="18s" begin="-${2 + i * 1.7 + j * 1.8}s" repeatCount="indefinite"/>
-        ${truckMark(t.type)}</g></g></g>`)).join('');
+        ${lorry}</g></g></g>`)).join('');
   const nodes = allNodes.filter(n=>state.nodes[n.id]).map(n => {
     const [x,y] = points[n.id];
     const gaps = forecast.shortage.filter(g => g.nodeId === n.id);
@@ -134,7 +136,9 @@ function atlas(state, forecast, selected) {
       `style="left:${x}%;top:${y}%"`);
   }).join('');
   return `<div class="atlas"><div class="survey"><div class="map-surface">
-    <svg class="roads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Freight routes">${roads}${trucks}${keys}</svg>${nodes}</div>
+    <svg class="roads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Freight routes">${roads}</svg>
+    <svg class="roads lorries" viewBox="0 0 900 1600" aria-hidden="true">${trucks}</svg>
+    <svg class="roads road-keys" viewBox="0 0 100 100" preserveAspectRatio="none">${keys}</svg>${nodes}</div>
     </div></div>`;
 }
 
