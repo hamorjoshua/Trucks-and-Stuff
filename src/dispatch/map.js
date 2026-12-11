@@ -131,15 +131,8 @@ const cargoBox = (cargo, inner, corner = '') =>
 const routeCaption = rows => rows ? `<div class="route-caption"><span>Routes</span><span>Ordered &amp; On-hand</span></div>${rows}` : '';
 const shortCargo = { food: 'Food', materials: 'Materials', beams: 'Beams' };
 
-// The target and any limiting condition share a line above the truck slots.
 function routeTarget(lane, run) {
-  const { target, gap } = laneTarget(lane, run);
-  let status = '';
-  if (run.blocked === 'closed') status = '<em class="route-status stop">Closed</em>';
-  else if (run.blocked === 'crew') status = '<em class="route-status warn">Crew limit</em>';
-  else if (run.quantity < target && run.quantity === run.stock) status = '<em class="route-status warn">Stock short</em>';
-  else if (gap) status = `<em class="route-status stop">−${gap} short</em>`;
-  return `<span class="route-target">${cargoAmount(lane.cargo, Math.min(run.remaining, run.stock))}${status}</span>`;
+  return `<span class="route-target">${cargoAmount(lane.cargo, Math.min(run.remaining, run.stock))}</span>`;
 }
 
 function carryBar(run, lane) {
@@ -249,9 +242,9 @@ function coverage(day, demand, stored) {
 function marketCargo(cargo, ordered, inbound, forecast, extra = '') {
   const routes = inbound.filter(l => l.cargo === cargo);
   const delivered = routes.reduce((sum, l) => sum + forecast.lanes[l.id].quantity, 0);
-  const missing = ordered - delivered;
-  const status = missing > 0 ? `<em class="route-status stop">−${missing} short</em>` :
-    '<span class="order-met" role="img" aria-label="Order met">✓</span>';
+  const status = delivered < ordered
+    ? '<span class="order-mark bad" role="img" aria-label="Order short">✕</span>'
+    : '<span class="order-mark ok" role="img" aria-label="Order met">✓</span>';
   const amount = cargoAmount(cargo, ordered);
   const order = `<span class="band-figure"><small>Ordered</small> ${amount} ${status}</span>`;
   return cargoBox(cargo, routeCaption(routes.map(l => routeRow(l, forecast, false)).join('')) + extra, order);
