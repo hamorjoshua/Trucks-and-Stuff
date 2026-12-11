@@ -107,7 +107,7 @@ function constructionOrder(state, market) {
   return { ordered, delivered: 0, confidence, recentMaterials, secondThreshold };
 }
 
-const LONG_HAUL_KM = 100;
+export const LONG_HAUL_KM = 100;
 
 export function iceSpaces(type, lane, weather) {
   if (lane.cargo !== 'food' || type === 'refrigerated') return 0;

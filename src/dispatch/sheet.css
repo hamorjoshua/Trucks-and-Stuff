@@ -901,3 +901,11 @@ dialog[open] { top: calc(var(--sheet-top, var(--map-top, 112px)) + 8px); bottom:
 .silo.stock-peek { appearance: none; margin: 0; padding: 2px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .silo.stock-peek:active { background: rgba(59,48,41,.1); }
 .cargo-pop.stock-note { font: 600 13px/16px var(--sans); }
+/* LONG pill beside a long road's distance; tapping it explains the ice. */
+.route-length { display: inline-flex; align-items: center; gap: 8px; }
+.long-pill { appearance: none; margin: 0; padding: 2px 8px; border: 1px solid var(--ink-600); border-radius: 10px; background: none; color: var(--ink-900);
+  font: 700 10.5px/14px var(--sans); letter-spacing: .08em; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.long-pill:active { background: rgba(59,48,41,.1); }
+.cargo-pop.stock-note { white-space: normal; max-width: 260px; }
+.route-sheet .long-pill { min-height: 0; min-width: 0; height: auto; box-shadow: none; }
+.cargo-pop.plain-note { border: 1.5px solid var(--ink-600); }

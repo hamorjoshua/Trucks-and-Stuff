@@ -33,6 +33,7 @@ import {
   FUEL_SPIKE,
   CARGOS,
   iceSpaces,
+  LONG_HAUL_KM,
   LOADING_DOCK_PALLETS,
 } from '../sim.js';
 import { condition, overhaulTruck, wearKm, OVERHAUL_COST } from '../upkeep.js';
@@ -210,8 +211,8 @@ function routeConditions(lane, run) {
   }
   if (w === 'rain' && lane.cargo !== 'beams') add('cloud-rain', 'Rain', '−2 plt/truck');
   const ice = iceSpaces('standard', lane, w);
-  if (ice) add(iceSpaces('standard', lane, 'clear') ? 'snowflake' : 'thermometer', iceSpaces('standard', lane, 'clear') ? 'Ice, long run' : 'Ice, heatwave',
-    `−${ice} plt/truck · not refrigerated`);
+  // A long run's ice is marked by the LONG pill beside the distance instead.
+  if (ice && !iceSpaces('standard', lane, 'clear')) add('thermometer', 'Ice, heatwave', `−${ice} plt/truck · not refrigerated`);
   if (state.loadingDock && lane.from === 'crossroads' && lane.cargo !== 'beams')
     add('warehouse', 'Loading dock', `+${LOADING_DOCK_PALLETS} plt/truck`, 'good');
   if (w === 'fuel-spike') add('fuel', 'Fuel spike', '+35% fuel');
@@ -252,6 +253,11 @@ function routeMoney(lanes) {
     <details class="eq-work"><summary>Rate &amp; fuel breakdown</summary>${results.map(r=>r.work).join('')}</details></footer>`;
 }
 
+// Long roads: unrefrigerated trucks hauling food give up room to ice. Tapping the pill explains.
+function longPill() {
+  const n = iceSpaces('standard', { cargo: 'food', km: LONG_HAUL_KM }, 'clear');
+  return `<button type="button" class="long-pill stock-peek" data-note="Standard and flatbed trucks carrying food reserve ${n} spaces for ice (−${n} plt/truck)." aria-label="Long run: standard and flatbed trucks carrying food reserve ${n} spaces for ice">LONG</button>`;
+}
 function roadForecast(lanes) {
   const gap = forecast.shortage.find(g=>gapKey(g)===alertKey);
   const cause = gap && shortageCause(state,forecast,gap);
@@ -696,7 +702,7 @@ function panelContent(kind, key) {
     const from = lane.from==='cedar'?'Cedar Farms':short[lane.from];
     const url = routeBanners[`../art/banners/routes/${lane.from}-${lane.to}.webp`];
     const banner = sheetBanner(url ? bannerImage(url, roadName(lane)) : routeBanner(lane, roadName(lane)));
-    return [roadName(lane),`<div class="route-sheet">${banner}<div class="route-kicker"><span class="route-endpoints">${button('town',from,lane.from,'town-link')} <i aria-hidden="true">→</i> ${button('town',short[lane.to],lane.to,'town-link')}</span><small>${lane.km} km</small></div>
+    return [roadName(lane),`<div class="route-sheet">${banner}<div class="route-kicker"><span class="route-endpoints">${button('town',from,lane.from,'town-link')} <i aria-hidden="true">→</i> ${button('town',short[lane.to],lane.to,'town-link')}</span><span class="route-length">${lane.km>=LONG_HAUL_KM?longPill():''}<small>${lane.km} km</small></span></div>
       ${roadForecast(lanes)}${routeMoney(lanes)}</div>`];
   }
   if (kind === 'town') {
@@ -1312,7 +1318,7 @@ document.addEventListener('click', e => {
   closeCargoPeek();
   if (label.matches('.stock-peek')) {
     const pop = document.createElement('div');
-    pop.className = 'cargo-pop stock-note ' + [...label.classList].find(c => c.startsWith('cargo-'));
+    pop.className = 'cargo-pop stock-note ' + ([...label.classList].find(c => c.startsWith('cargo-')) ?? 'plain-note');
     pop.dataset.lane = label.dataset.note;
     pop.setAttribute('role', 'status');
     pop.textContent = label.dataset.note;
