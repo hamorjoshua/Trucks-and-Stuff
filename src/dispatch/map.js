@@ -234,7 +234,7 @@ function expectedSum(id, storage, ready) {
   const parts = [
     ['Production', producer ? added : 0],
     ['Storage', storage],
-    ['Received', producer ? 0 : added],
+    ['Receiving', producer ? 0 : added],
   ].filter(([, n]) => n > 0);
   if (!parts.length) parts.push(['Storage', storage]);
   // The total first; tapping it opens the parts beneath it, each as an added amount. The rule
@@ -251,7 +251,7 @@ function storedSum(forecast, id, cargo, received, shipped) {
   if (stored == null) return '';
   const left = (forecast.loadingStock?.[id]?.[cargo] ?? 0) - shipped;
   const spoiled = left + received - stored;
-  const parts = [['Storage', left], ['Received', received], ['Spoiled', -spoiled]].filter(([, n], i) => n || i === 0);
+  const parts = [['Storage', left], ['Receiving', received], ['Spoiled', -spoiled]].filter(([, n], i) => n || i === 0);
   return `<details class="sum expected-sum"><summary class="formline total"><span class="sum-label">Expected On-hand</span><b>${pallets(stored)}</b></summary><dl class="sum-parts">${parts.map(([label, n]) =>
     `<div class="formline part"><dt>${label}</dt><dd>${n < 0 ? '−' : '+'}&nbsp;${pallets(Math.abs(n))}</dd></div>`).join('')}</dl></details>`;
 }
