@@ -3,7 +3,7 @@ import { daysUntilTransfer } from '../rival.js';
 import { mark, truckMark } from './marks.js';
 import { activeLanes, allNodes, DEPOT_LIMIT, forecastWeek, warehouseCapacity } from '../sim.js';
 import { icon } from '../icons.js';
-import { button, short as townName, laneLabel, no } from './paper.js';
+import { button, short as townName, roadName, no } from './paper.js';
 
 function marker(id, label, x, y, short, endpoint = '') {
   return `<button type="button" class="place ${endpoint} ${id === 'crossroads' ? 'hub' : ''}" data-act="town" data-key="${id}" style="left:${x}%;top:${y}%" aria-label="Open ${label}${short ? ', ' + short.quantity + ' ' + short.cargo + ' short tomorrow' : ''}"><i></i><b>${mark(id)}${id === 'crossroads' ? 'Crossroads' : label}</b>${short ? `<em>${short.quantity} ${short.cargo}</em>` : ''}</button>`;
@@ -11,7 +11,7 @@ function marker(id, label, x, y, short, endpoint = '') {
 function shortageAlert(total, name) {
   return `<button class="map-alert" data-act="alerts" aria-label="Open shortage at ${name}">${icon('circle-alert')}<b>${total}</b></button>`;
 }
-// Positions are percentages of the 9:16 portrait atlas.
+// Positions are percentages of the painted atlas (src/art/print/atlas.webp, 1530 × 2720, 9:16).
 // Town tags sit beside the painted town so the drawing still shows; roads end in the town itself.
 const points = {
   cedar: [25, 28.5],
@@ -24,41 +24,26 @@ const points = {
   fairhaven: [45, 31.3],
   westbank: [17, 45.2],
 };
-// Each road follows the road painted in the art, traced point by point.
-const US36 = [[45.5,50.1],[48.7,49.7],[52,50.3],[55,51.1],[57.5,51.5],[61,51.3],[64,51.0],[67,50.9],[70.5,51.2],[74,51.8],[77.1,52.4],[80.2,52.9]];
-const US59 = [[45.5,50.1],[46.7,50.5],[49.3,52.1],[51,54.4],[51.3,56.4],[49.3,58.1],[45.8,59.7],[42.8,61.2],[40.6,63.2],[39.7,65.8],[40.1,68.3],[42.3,70.0],[45.8,71.6],[48.9,72.9],[50.6,74.3],[50.8,76.6],[50,77.9]];
+// Each road follows the road painted in the 9:16 art, traced point by point.
+const US36 = [[45.7,50.0],[49.5,49.4],[52.8,50.0],[55.5,51.1],[58.0,52.1],[61.0,52.4],[64.0,51.6],[67.5,51.0],[71.0,51.3],[74.5,52.1],[77.2,51.8]];
+const US59 = [[45.7,50.0],[47.2,52.5],[49.2,54.5],[50.3,56.5],[49.3,58.6],[47.2,60.4],[44.5,62.1],[41.8,64.0],[40.2,66.2],[39.6,68.5],[40.6,70.6],[43.5,72.1],[46.8,73.4],[49.8,74.8],[50.5,76.2],[49.0,77.5]];
 const tracks = {
-  'cedar-crossroads': [[16.4,30.3],[22.5,31.8],[25.5,33.3],[27.7,35.3],[29,37.1],[30.3,39.2],[32.1,41.5],[34.7,42.9],[39,44.0],[41.7,45.5],[43.9,47.0],[45,48.5],[45.5,50.1]],
-  'steelworks-crossroads': [[77,28.2],[75.3,29.0],[72.9,30.3],[70.9,31.8],[69.7,33.4],[68.4,35.1],[66.6,36.9],[64.3,38.5],[60.8,39.9],[57.7,41.0],[55.4,42.1],[53.3,43.1],[51.2,44.7],[49.5,46.6],[47.8,48.3],[45.5,50.1]],
-  'bayport-crossroads': [[16.5,62.7],[20.9,62.4],[23.1,62.2],[25.7,61.5],[27.5,60.2],[28.3,58.7],[29.2,57.2],[31,56.1],[34.5,55.1],[37.9,54.4],[40.6,53.6],[43.2,52.4],[44.9,50.8],[45.5,50.1]],
+  'cedar-crossroads': [[14.5,30.0],[18.5,30.8],[22.5,32.5],[25.0,34.5],[26.8,37.0],[28.5,39.5],[30.8,41.8],[34.5,43.3],[38.5,44.7],[41.8,46.5],[44.0,48.3],[45.7,50.0]],
+  'steelworks-crossroads': [[78.0,28.0],[75.0,29.2],[72.2,30.8],[70.3,33.2],[69.0,35.5],[66.8,37.6],[63.5,39.5],[59.5,40.9],[55.8,42.3],[52.8,44.0],[50.6,46.2],[48.4,48.2],[45.7,50.0]],
+  'bayport-crossroads': [[16.0,63.8],[19.8,63.4],[22.8,62.5],[25.0,61.0],[26.4,59.0],[27.5,57.2],[30.0,56.0],[33.5,55.2],[37.2,54.4],[40.3,53.3],[43.0,51.8],[45.7,50.0]],
   'crossroads-northmarket-food': US36,
   'crossroads-northmarket-materials': US36,
   'crossroads-lakeside-food': US59,
   'crossroads-lakeside-materials': US59,
-  'cedar-lakeside': [[16.6,30.5],[14.4,32.1],[12,33.3],[10.5,35.3],[10.2,36.9],[11.6,38.4],[15,39.4],[18.1,40.4],[19.4,41.9],[18.1,43.5],[17.2,45.5],[17,47.5],[18.5,49.5],[19.6,51.0],[19.4,52.6],[21.1,54.9],[23.1,56.9],[22.7,58.9],[21.8,60.7],[22,62.4],[21.6,64.3],[22,66.5],[24,68.8],[26.6,70.8],[29.2,72.9],[32.7,74.3],[36.2,75.7],[39.7,76.6],[43.2,77.4],[46.5,77.9],[50,77.9]],
-  'steelworks-northmarket': [[77.7,28.2],[77.7,29.3],[79.5,30.8],[80.8,32.4],[81.2,33.8],[79.9,34.9],[76.8,35.3],[75.5,36.4],[76.8,37.1],[81.2,37.4],[83,38.1],[82.1,38.9],[78.6,39.2],[75.1,39.4],[74.2,40.4],[75.5,41.5],[79,42.4],[80.8,43.5],[81.2,45.0],[80.3,46.5],[79,48.0],[77.7,49.8],[78.4,51.8],[80.2,52.9]],
-  'steelworks-lakeside': [[81,28.9],[83,29.6],[85.6,30.1],[88.6,31.6],[89.9,33.1],[90.4,34.6],[91.7,36.1],[92.6,37.9],[92.6,39.9],[91.7,41.9],[90.4,44.0],[89.9,45.7],[90.8,47.5],[93,49.0],[94.3,51.0],[95.4,53.1],[96.3,55.6],[95.4,57.9],[93.7,60.2],[93.2,61.7],[90.2,63.8],[87.1,65.2],[84.9,66.0],[78.8,67.2],[74.9,68.0],[71.4,69.3],[69.2,70.8],[67.5,72.3],[64.8,73.8],[60.9,75.4],[56.6,76.6],[52.6,77.4],[50,77.9]],
+  'cedar-lakeside': [[14.5,30.0],[12.5,31.8],[9.2,33.0],[6.5,34.4],[6.2,36.2],[9.5,37.8],[14.0,39.2],[17.2,40.7],[17.2,42.8],[15.8,45.0],[14.9,47.2],[16.3,49.0],[18.2,50.8],[17.2,53.0],[18.0,55.0],[20.0,56.8],[21.2,58.8],[20.0,61.5],[19.8,64.5],[20.0,67.2],[22.0,69.8],[25.0,72.0],[28.2,74.0],[32.0,75.8],[36.0,77.0],[40.5,77.8],[45.0,78.2],[49.0,77.5]],
+  'steelworks-northmarket': [[78.8,28.5],[80.5,30.5],[82.3,32.5],[82.5,34.0],[79.5,35.1],[77.0,36.2],[77.5,37.1],[81.8,37.4],[84.8,38.2],[83.8,39.0],[79.5,39.6],[75.5,40.4],[75.5,41.4],[78.5,42.3],[81.5,43.3],[82.5,44.8],[81.3,46.5],[79.8,48.2],[78.8,50.0],[77.2,51.8]],
+  'steelworks-lakeside': [[83.0,28.5],[88.5,29.8],[94.0,31.2],[96.5,33.8],[97.2,37.5],[97.0,42.0],[96.2,46.5],[95.5,51.5],[95.5,56.0],[96.0,60.0],[94.5,63.2],[90.8,65.8],[85.0,67.8],[80.0,68.7],[75.5,69.6],[71.8,70.9],[69.0,72.7],[66.2,74.5],[62.5,76.2],[58.0,77.2],[53.5,77.8],[49.0,77.5]],
   // Expansions are not in this painting yet; their roads run over the land until the repaint.
-  'cedar-fairhaven': [[16.4,30.3],[22,29.6],[29,31.0],[36,29.6],[41,27.5],[45,26.8]],
-  'quarry-lakeside': [[86,77.2],[80,75.8],[73,77.5],[66,78.9],[58,78.6],[50,77.9]],
-  'crossroads-westbank-materials': [[45.5,50.1],[41,49.7],[36,50.4],[30,49.4],[24,48.0],[18,47.6],[12,47.3],[7,47.6]],
+  'cedar-fairhaven': [[14.5,30.0],[22,29.6],[29,31.0],[36,29.6],[41,27.5],[45,26.8]],
+  'quarry-lakeside': [[86,77.2],[80,75.8],[73,77.5],[66,78.9],[58,78.6],[49.0,77.5]],
+  'crossroads-westbank-materials': [[45.7,50.0],[41,49.7],[36,50.4],[30,49.4],[24,48.0],[18,47.6],[12,47.3],[7,47.6]],
 };
-// Two routes on one road (US 36, US 59) run side by side: food on one side, materials on the other.
-const shared = {
-  'crossroads-northmarket-food': -.65,
-  'crossroads-northmarket-materials': .65,
-  'crossroads-lakeside-food': -.65,
-  'crossroads-lakeside-materials': .65,
-};
-function track(id) {
-  const pts = tracks[id], side = shared[id];
-  if (!side) return pts;
-  return pts.map(([x, y], i) => {
-    const [ax, ay] = pts[Math.max(0, i - 1)], [bx, by] = pts[Math.min(pts.length - 1, i + 1)];
-    const len = Math.hypot(bx - ax, by - ay) || 1;
-    return [x - (by - ay) / len * side, y + (bx - ax) / len * side];
-  });
-}
+const track = id => tracks[id];
 const round = n => Math.round(n * 100) / 100;
 // A smooth curve through every traced point (Catmull-Rom as cubic Béziers).
 function path(lane) {
@@ -86,24 +71,33 @@ function tokenAnchor(lane) {
   return p.at(-1).join(' ');
 }
 function atlas(state, forecast, selected) {
-  const lanes = activeLanes(state).sort((a, b) => Number(a.id === selected) - Number(b.id === selected));
+  const lanes = activeLanes(state);
   const chosen = lanes.find(l=>l.id===selected);
-  const roads = lanes
-    .map((l) => {
+  const corridors = new Map();
+  for (const lane of lanes) {
+    const key = lane.from + '-' + lane.to;
+    if (!corridors.has(key)) corridors.set(key, []);
+    corridors.get(key).push(lane);
+  }
+  const groups = [...corridors.values()].map(group => ({
+    group, lead: group.find(lane => lane.id === selected) ?? group[0],
+  })).sort((a,b) => Number(a.lead.id === selected) - Number(b.lead.id === selected));
+  const roads = groups
+    .map(({group, lead: l}) => {
       const active = l.id === selected;
-      const run = forecast.lanes[l.id];
-      const kind = run.blocked === 'closed' ? 'closed' : run.dispatched ? 'running' : 'reserve';
-      const short = forecast.shortage.some((s) => s.nodeId === l.to && s.cargo === l.cargo);
+      const runs = group.map(lane => forecast.lanes[lane.id]);
+      const kind = runs.every(run => run.blocked === 'closed') ? 'closed' : runs.some(run => run.dispatched) ? 'running' : 'reserve';
+      const short = forecast.shortage.some((s) => s.nodeId === l.to && group.some(lane => lane.cargo === s.cargo));
       const d = path(l);
-      const crew=state.lanes[l.id].ids.map(id=>state.fleet.find(t=>t.id===id));
+      const crew=group.flatMap(lane => state.lanes[lane.id].ids).map(id=>state.fleet.find(t=>t.id===id));
       const tokens=crew.map((t,j)=>`<g transform="translate(${j*2.35} 0) scale(.12)">${truckMark(t.type)}</g>`).join('');
-      return `<g class="road ${l.cargo} ${kind} ${active ? 'selected' : ''} ${short ? 'shortage' : ''}"><path class="casing" d="${d}"/><path class="trace" d="${d}"/>${short?`<path class="short-end" d="${d}" pathLength="100" stroke-dasharray="0 78 22 100"/>`:''}<g class="assigned-tokens" transform="translate(${tokenAnchor(l)})">${tokens}${state.priority===l.id?'<text font-size="3">⚑</text>':''}</g></g>`;
+      return `<g class="road ${l.cargo} ${kind} ${active ? 'selected' : ''} ${short ? 'shortage' : ''}"><path class="casing" d="${d}"/><path class="trace" d="${d}"/>${short?`<path class="short-end" d="${d}" pathLength="100" stroke-dasharray="0 78 22 100"/>`:''}<g class="assigned-tokens" transform="translate(${tokenAnchor(l)})">${tokens}${group.some(lane => lane.id === state.priority)?'<text font-size="3">⚑</text>':''}</g></g>`;
     })
     .join('');
-  const keys = lanes
+  const keys = groups
     .map(
-      (l) =>
-        `<path class="road-hit" d="${path(l)}" data-act="route" data-key="${l.id}" tabindex="0" role="button" aria-pressed="${l.id === selected}" aria-label="Open ${laneLabel(l)}"/>`,
+      ({lead: l}) =>
+        `<path class="road-hit" d="${path(l)}" data-act="route" data-key="${l.id}" tabindex="0" role="button" aria-pressed="${l.id === selected}" aria-label="Open ${roadName(l)}, ${townName[l.from]} to ${townName[l.to]}"/>`,
     )
     .join('');
   const trucks = lanes.flatMap((l, i) => forecast.lanes[l.id].trucks.filter(t => t.loaded).map((t, j) =>
@@ -134,7 +128,7 @@ const bandName = { food: 'Fresh food', materials: 'Materials', beams: 'Steel bea
 const cargoBox = (cargo, inner, corner = '') =>
   `<section class="cargo-box cargo-${cargo}"><h4><span class="band-name">${bandName[cargo]}</span>${corner}</h4>${inner}</section>`;
 // Said once above a band's route rows: each row's figure is the order or what is on hand, whichever is less.
-const routeCaption = rows => rows ? `<div class="route-caption"><span>Routes</span><span>Ordered/On-hand</span></div>${rows}` : '';
+const routeCaption = rows => rows ? `<div class="route-caption"><span>Routes</span><span>Ordered &amp; On-hand</span></div>${rows}` : '';
 const shortCargo = { food: 'Food', materials: 'Materials', beams: 'Beams' };
 
 // The target and any limiting condition share a line above the truck slots.
@@ -193,17 +187,17 @@ function routeRow(lane, forecast, outbound) {
   if (!run.quantity && !run.assigned && !run.remaining && (!run.blocked || run.blocked === 'unassigned')) {
     return button('route', `<span class="route-head"><b>${label}</b><small>Idle</small></span>`, lane.id, 'route-row idle');
   }
-  return button('route', `<span class="route-head"><b>${label}</b>${routeTarget(lane, run)}</span>${carryBar(run,lane)}`, lane.id, 'route-row');
+  return button('route', `<span class="route-head"><b>${label}</b><span class="sr-only">Ordered &amp; On-hand</span>${routeTarget(lane, run)}</span>${carryBar(run,lane)}`, lane.id, 'route-row');
 }
 
-// Both the inline and pinned forecasts address the same simulation lane.
-export function routeLoadCargo(lane, forecast, { focused, priority, pinned, content = '', roster = '' }) {
+// Each commodity card addresses its own simulation lane.
+export function routeLoadCargo(lane, forecast, { focused, priority, pinned, pinTop, content = '' }) {
   const run = forecast.lanes[lane.id];
   const focus = button('focus-cargo',bandName[lane.cargo],lane.id,'band-focus',`aria-pressed="${focused}"`);
   const first = button('dispatch-order',priority?'First dispatch':'Priority',lane.id,'priority-link'+(priority?' on':''));
-  const pin = button('pin-forecast',icon('pin'),lane.id,'pin-forecast',`aria-label="${pinned?'Unpin':'Pin'} road forecast" aria-pressed="${pinned}"`);
-  return `<section class="cargo-box cargo-${lane.cargo} route-drop${focused?' focused':''}" data-lane="${lane.id}"><h4>${focus}${first}${pin}</h4>${content}
-    <div class="route-head load-head"><b>Ordered/On-hand</b>${routeTarget(lane, run)}</div>${carryBar(run,lane)}${roster}</section>`;
+  const pin = button('pin-forecast',icon('pin'),lane.id,'pin-forecast',`aria-label="${pinned?'Unpin':'Pin'} ${bandName[lane.cargo]} forecast" aria-pressed="${pinned}"`);
+  return `<section class="cargo-box cargo-${lane.cargo} route-drop${focused?' focused':''}${pinned?' is-pinned':''}" data-lane="${lane.id}"${pinned ? ` style="--pin-top:${pinTop}px"` : ''}><h4>${focus}${first}${pin}</h4>${content}
+    <div class="route-head load-head"><b>Ordered &amp; On-hand</b>${routeTarget(lane, run)}</div>${carryBar(run,lane)}</section>`;
 }
 export function forecastBox(day,content,cls='',direction='') {
   return `<section class="forecast-box station-detail ${cls}"><h3>Day ${day}${direction ? ' '+direction : ''} forecast</h3>${content}</section>`;
@@ -239,7 +233,7 @@ function storedSum(forecast, id, cargo, received, shipped) {
 
 function hubLeg(routes, forecast, outbound, footer = '') {
   const heading = outbound ? '↑ Outbound' : '↓ Inbound';
-  return `<div class="hub-leg ${outbound ? 'out' : 'in'}"><div class="hub-leg-head"><b>${heading} · Day ${forecast.day}</b><small>Ordered/On-hand</small></div>
+  return `<div class="hub-leg ${outbound ? 'out' : 'in'}"><div class="hub-leg-head"><b>${heading} · Day ${forecast.day}</b><small>Ordered &amp; On-hand</small></div>
     ${routes.map(l => routeRow(l, forecast, outbound)).join('')}${footer}</div>`;
 }
 

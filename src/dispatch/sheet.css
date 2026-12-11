@@ -89,7 +89,20 @@ dialog .modal-head h2 { font: 700 17px/22px var(--display); color: #fff; letter-
 dialog .modal-head .close { width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: #f3ead6d9; display: grid; place-items: center; }
 dialog .modal-head .close::before, dialog .modal-head .close::after { content: none !important; }
 dialog .modal-head .close svg { width: 16px; height: 16px; }
-dialog .panel-body { padding: 14px var(--gutter) 20px; background: var(--paper-100); }
+dialog[open] {
+  inset:
+    calc(var(--map-top, 112px) + 8px)
+    calc(var(--map-right, 0px) + 8px)
+    calc(var(--map-bottom, 64px) + 8px)
+    calc(var(--map-left, 0px) + 8px);
+  width: min(420px, calc(100vw - var(--map-left, 0px) - var(--map-right, 0px) - 16px));
+  max-height: calc(100dvh - var(--map-top, 112px) - var(--map-bottom, 64px) - 16px);
+  height: fit-content;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+}
+dialog .panel-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px var(--gutter) 20px; background: var(--paper-100); }
 dialog .panel-body p { font: 400 13.5px/18px var(--sans); }
 dialog .panel-body h3 { font: 700 14px/18px var(--sans); margin: 20px 0 8px; color: var(--ink-900); }
 dialog .panel-body > :first-child { margin-top: 0; }
@@ -119,7 +132,7 @@ dialog .panel-body > :first-child { margin-top: 0; }
 .station-detail > h3, .station-now > h3 { font: 700 15px/20px var(--sans) !important; margin: 20px 0 8px !important; color: var(--ink-900); text-transform: none; letter-spacing: 0; }
 .station-detail .cargo-box { border: 0; background: none; padding: 0; }
 .station-detail .cargo-box + .cargo-box { margin-top: 16px; }
-.station-detail .cargo-box h4, :is(.route-drop, .pinned-away) .cargo-box h4 {
+.station-detail .cargo-box h4 {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; margin: 0; padding: 0 10px 0 9px;
   background: var(--cargo-tint); border-left: 3px solid var(--cargo-edge); color: var(--cargo-edge);
   font: 700 10.5px/14px var(--sans); letter-spacing: .07em; text-transform: uppercase; }
@@ -204,7 +217,8 @@ dialog .panel-body > :first-child { margin-top: 0; }
 /* ---------- Route screen ---------- */
 dialog .panel-art { padding: 0; background: var(--paper-200); border-bottom: 1px solid var(--rule-hard); }
 dialog .panel-art .route-banner { display: block; width: 100%; height: auto; aspect-ratio: 4 / 1; }
-.route-sheet { display: block; }
+dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
+.route-sheet { display: block; padding-top: 20px; }
 .route-sheet > * + * { margin-top: 0; }
 .route-conditions { display: grid; gap: 4px; margin: 0 0 12px; padding: 0; border: 0; background: none; list-style: none; }
 .route-conditions li { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 6px 10px 6px 9px; border-left: 3px solid var(--status-amber);
@@ -328,8 +342,9 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .map-page .atlas-title .atlas-zoom { width: 32px; padding: 0; border-radius: 4px; justify-content: center; font: 700 17px/1 var(--sans); }
 .map-page .atlas-tools { display: flex; gap: 6px; }
 .map-page .atlas-tools .frame-button.has-notices::before { content: '' !important; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--status-amber); position: static; border: 0; }
-.map-page .atlas { flex: 1; }
-/* Base vintage double-lined road: crisp dark charcoal ink edge + warm ivory center */
+.map-page .atlas { flex: 1; container-type: inline-size; }
+.map-page .survey { max-height: calc(100cqw * 16 / 9); margin-block: auto; }
+/* Base vintage double-lined road: dark charcoal ink edge + crisp warm-white center */
 .roads .road > path,
 .roads .road-hit {
   fill: none;
@@ -337,26 +352,26 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
-.roads .road .casing { stroke: #2a241d; stroke-width: 5.5px; }
-.roads .road .trace  { stroke: #f6eedb; stroke-width: 3.2px; stroke-dasharray: none; }
+.roads .road .casing { stroke: #2a241d; stroke-width: 5.2px; }
+.roads .road .trace  { stroke: #fcf9f2; stroke-width: 3px; stroke-dasharray: none; }
+.roads .road .ruled  { display: none; } /* drop legacy dashed centerline */
 
-/* Idle / Reserve: quiet translucent double-line (no thick dashes) */
-.roads .road.reserve { opacity: .62; }
-.roads .road.reserve .casing { stroke: #3b342b; stroke-width: 4.8px; }
-.roads .road.reserve .trace  { stroke: #f3ead5; stroke-width: 2.8px; }
+/* Idle / Reserve: quiet translucent white double-line */
+.roads .road.reserve { opacity: .55; }
+.roads .road.reserve .casing { stroke: #3b342b; stroke-width: 4.6px; }
+.roads .road.reserve .trace  { stroke: #f7f2e6; stroke-width: 2.6px; }
 
-/* Running: full crisp ink casing + soft vintage commodity fill inside the double line */
-.roads .road.running.food      .trace { stroke: #e8cf91; }
-.roads .road.running.materials .trace { stroke: #c4d8e6; }
-.roads .road.running.beams     .trace { stroke: #e3bdb0; }
+/* Running: full-opacity crisp white (no per-commodity color fills) */
+.roads .road.running { opacity: 1; }
+.roads .road.running .trace { stroke: #fcf9f2; }
 
-/* Selected: crisp dark ink + subtle warm brass halo (no fat white border) */
+/* Selected: deeper ink edge + subtle warm brass halo */
 .roads .road.selected { filter: drop-shadow(0 0 2px #c8963e); }
-.roads .road.selected .casing { stroke: #1a1612; stroke-width: 6.8px; }
-.roads .road.selected .trace  { stroke-width: 4px; }
+.roads .road.selected .casing { stroke: #1a1612; stroke-width: 6.4px; }
+.roads .road.selected .trace  { stroke: #ffffff; stroke-width: 3.6px; }
 
-/* Shortage & Closed: clean vermilion tint inside the ink casing */
-.roads .road.shortage .short-end { stroke: #b23a2e; stroke-width: 3.2px; }
+/* Shortage & Closed: vermilion end-cap or dashed crimson closure */
+.roads .road.shortage .short-end { stroke: #b23a2e; stroke-width: 3px; }
 .roads .road.closed .casing { stroke: #8f2d24; stroke-dasharray: 5px 4px; }
 .roads .road.closed .trace  { stroke: #f6dcd9; }
 
@@ -781,17 +796,6 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .road-forecast + .truck-chips { margin-top:8px; }
 .route-kicker small { font:600 13px var(--sans); white-space:nowrap; }
 .forecast-box .route-drop.drop-ready { outline:3px solid var(--status-amber); outline-offset:-3px; }
-.panel-pin.forecast-box {
-  margin:0; background:var(--forecast-tray); padding:8px 12px 10px;
-  box-shadow:0 4px 10px rgba(0,0,0,.16);
-  max-height:30dvh; overflow-y:auto;
-}
-.panel-pin.forecast-box > h3 { margin:-8px -12px 5px !important; }
-.panel-pin .cargo-box { padding-bottom:3px; }
-.panel-pin .cargo-box > h4:first-child { margin-bottom:0; padding-block:0; }
-.panel-pin .haul-manifest { padding:0; gap:1px; }
-.panel-pin .load-head { padding-top:0; }
-.panel-pin .haul-slot,.panel-pin .haul-gap,.panel-pin .haul-empty { padding-block:0; }
 .chip-road-cargos { gap:5px; padding:3px; }
 .truck-chips .chip-cargo { border:1px solid var(--cargo-edge,var(--rule-hard)); border-radius:3px; background:var(--cargo-tint,var(--paper-050)); }
 .truck-chips .chip-cargo.this-route { box-shadow:inset 0 2px var(--cargo-edge); }
@@ -805,3 +809,28 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .conf-card .conf-bar { height:6px; margin:3px 0; overflow:hidden; background:var(--paper-200); border-radius:3px; }
 .conf-card .conf-bar i { display:block; height:100%; background:var(--status-green); }
 .conf-card .thresholds { margin-top:4px; }
+
+.route-endpoints { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.town-link {
+  appearance: none; background: none; border: 0;
+  padding: 6px 2px; margin: -6px -2px; /* generous mobile tap target without shifting layout */
+  font: inherit; color: inherit; cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: rgba(29, 34, 38, .28);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+.town-link:hover, .town-link:focus-visible { text-decoration-color: currentColor; }
+/* Keep the road cards in the sheet's scroll context, including the truck shelves below. */
+.route-sheet .road-forecast { display: contents; }
+.route-sheet .road-forecast > h3 { margin: 10px 0 0 !important; border-radius: 6px 6px 0 0; }
+.route-sheet .road-forecast > .cargo-box {
+  margin: 8px 8px 10px;
+  box-shadow: 0 0 0 8px var(--forecast-tray);
+}
+.route-sheet .cargo-box.is-pinned {
+  position: sticky;
+  top: var(--pin-top);
+  z-index: 4;
+  box-shadow: 0 6px 14px -4px rgba(29, 34, 38, .22);
+}

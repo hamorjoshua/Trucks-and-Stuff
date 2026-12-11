@@ -1749,11 +1749,6 @@ dialog[open] {
 .truck-chips .chip-cargo h5 { margin:0 0 4px; font:700 10px var(--label); letter-spacing:.06em; text-transform:uppercase; color:var(--cargo-edge); }
 .chip-none { margin:0; font:500 13px var(--label); opacity:.7; }
 .truck-chips .road-link { display:inline; min-height:0; padding:0; text-align:left; line-height:1.15; border:0; background:none; font:inherit; color:inherit; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; cursor:pointer; }
-/* The pinned forecast: a fixed strip between the title and the scrolling body. */
-.pin-anchor { flex:none; height:0; position:relative; z-index:3; }
-.panel-pin.station-detail { position:absolute; inset:0 0 auto; padding:6px 12px 8px; border-top:0; box-shadow:0 3px 6px -3px #0004; z-index:1; font:600 14px var(--label); }
-.panel-pin.drop-ready .cargo-box { outline:3px solid #ad702c; outline-offset:-3px; }
-:is(.route-drop, .pinned-away) .cargo-box h4 { display:flex; justify-content:space-between; align-items:center; }
 .pin-forecast { display:grid; place-items:center; min-height:0; width:40px; height:30px; margin:-6px -10px -6px 0; color:inherit; opacity:.6; }
 .pin-forecast svg { width:15px; height:15px; }
 .pin-forecast[aria-pressed=true] { opacity:1; }
@@ -1762,7 +1757,6 @@ dialog[open] {
 .cargo-peek { min-height:0; padding:0; font:inherit; color:inherit; letter-spacing:inherit; text-transform:inherit; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:2px; }
 .cargo-pop { position:fixed; z-index:50; padding:6px 10px; white-space:nowrap; background:#fbf5e6; border:1.5px solid var(--cargo-edge); box-shadow:0 4px 10px #0003; font:700 14px var(--label); color:#2c3a3f; }
 .cargo-pop::before { content:''; position:absolute; top:-6px; left:var(--arrow, calc(50% - 5px)); width:8px; height:8px; background:inherit; border:inherit; border-right:0; border-bottom:0; transform:rotate(45deg); }
-.pinned-away { opacity:.35; filter:grayscale(1); pointer-events:none; }
 .route-roster { flex:none; overflow:visible; border-top:1px solid #b9af98; background:#fbf5e6; }
 .roster-row.came-from { background:#f3e4bd; box-shadow:inset 4px 0 0 #ad702c; animation:came-from 1.2s ease-out; }
 @keyframes came-from { from { background:#e8c77a; } }

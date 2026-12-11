@@ -241,21 +241,20 @@ function routeMoney(lanes) {
     <details class="eq-work"><summary>Rate &amp; fuel breakdown</summary>${results.map(r=>r.work).join('')}</details></footer>`;
 }
 
-function roadForecast(lanes, pinned = false) {
-  const gap = pinned ? undefined : forecast.shortage.find(g=>gapKey(g)===alertKey);
+function roadForecast(lanes) {
+  const gap = forecast.shortage.find(g=>gapKey(g)===alertKey);
   const cause = gap && shortageCause(state,forecast,gap);
-  const notices = pinned ? lanes.map(()=>[]) : lanes.map(l=>routeConditions(l,forecast.lanes[l.id]));
+  const notices = lanes.map(l=>routeConditions(l,forecast.lanes[l.id]));
   const shared = notices[0].filter(item=>notices.every(list=>list.includes(item)));
   const list = items => items.length ? '<ul class="route-conditions">'+items.join('')+'</ul>' : '';
   const boxes = lanes.map((l,i)=>{
     const chain = cause?.lane.id===l.id ? `<p class="alert-chain">${alertChain(gap,l)}</p>` : '';
     return routeLoadCargo(l,forecast,{
-      focused: l.id===laneId, priority: state.priority===l.id, pinned:forecastPinned,
+      focused: l.id===laneId, priority: state.priority===l.id, pinned:pinnedLaneId === l.id, pinTop:forecastPinTop,
       content: list(notices[i].filter(item=>!shared.includes(item)))+chain,
-      roster: pinned ? '' : routeRoster(l),
-    });
+    }) + routeRoster(l);
   }).join('');
-  return forecastBox(forecast.day,list(shared)+boxes,pinned?'panel-pin':'road-forecast');
+  return forecastBox(forecast.day,list(shared)+boxes,'road-forecast');
 }
 function mapScreen() {
   const notices = networkNotices(state).length;
@@ -464,7 +463,8 @@ let receiptTimer, zoomed = false;
 // True while a route popup is open: the route stays highlighted on the map without its docket.
 let routeView = false;
 // Whether the route popup holds its forecast at the top; kept from one route to the next.
-let forecastPinned = false;
+let pinnedLaneId = null;
+let forecastPinTop = 0;
 const delta = n => (n > 0 ? '+' : '') + number(n);
 function lensRow(before, after) {
   return '<small>' + delta(after.pallets-before.pallets) + ' pallets · ' + money(after.profit-before.profit) + ' profit</small>';
@@ -679,7 +679,7 @@ function panelContent(kind, key) {
   if (kind === 'route') {
     const lane = laneById(key), lanes = roadLanes(lane);
     const from = lane.from==='cedar'?'Cedar Farms':short[lane.from];
-    return [roadName(lane),`<div class="route-sheet"><div class="route-kicker"><span>${from} <i>→</i> ${short[lane.to]}</span><small>${lane.km} km</small></div>
+    return [roadName(lane),`<div class="route-sheet"><div class="route-kicker"><span class="route-endpoints">${button('town',from,lane.from,'town-link')} <i aria-hidden="true">→</i> ${button('town',short[lane.to],lane.to,'town-link')}</span><small>${lane.km} km</small></div>
       ${roadForecast(lanes)}${truckChips(lane)}${routeMoney(lanes)}</div>`];
   }
   if (kind === 'town') {
@@ -806,7 +806,18 @@ function openShortage(key) {
   if (!cause) { announce('This shortage has cleared.'); return; }
   showRoute(cause.lane.id, key);
 }
+function syncDialogBounds() {
+  const stage = (root.querySelector('.survey') ?? root.querySelector('main'))?.getBoundingClientRect();
+  if (!stage) return;
+  dialog.style.setProperty('--map-top', stage.top + 'px');
+  dialog.style.setProperty('--map-bottom', (innerHeight - stage.bottom) + 'px');
+  dialog.style.setProperty('--map-left', stage.left + 'px');
+  dialog.style.setProperty('--map-right', (innerWidth - stage.right) + 'px');
+}
+window.addEventListener('resize', syncDialogBounds);
 function openPanel(kind, key) {
+  pinnedLaneId = null;
+  syncDialogBounds();
   details = { kind, key, lane:laneId, day:state.day };
   refreshPanel(true);
   if (!dialog.open) dialog.showModal();
@@ -821,14 +832,10 @@ function refreshPanel(reset = false) {
   const focused = document.activeElement?.closest('[data-act]');
   let [heading, body] = panelContent(kind, key);
   if(kind==='rules') body=pick('clock-settings','','Clock and board','Settings')+'<details><summary>Office memos</summary>'+memos.filter(([id])=>state.readMemos?.includes(id)).map(([,name,copy])=>'<h3>'+name+'</h3><p>'+copy+'</p>').join('')+'</details>'+body;
-  // A pinned route forecast sits outside the scrolling body, so it cannot scroll away.
-  // On a route the art sits above the scrolling body; a pinned forecast joins it just
-  // below, while the forecast in the body stays where it was, greyed out.
   const routeLane = kind === 'route' && laneById(key);
   const art = routeLane ? `<div class="panel-art">${routeBanner(routeLane, roadName(routeLane))}</div>` :
     kind==='town' && forecast.demand[key] ? townBanner(key) : '';
-  const pinned = routeLane && forecastPinned ? `<div class="pin-anchor">${roadForecast(roadLanes(routeLane),true)}</div>` : '';
-  dialog.innerHTML = `<div class="modal-head"><h2 id="panel-title">${heading}</h2>${closeButton()}</div>${art}<div class="panel-status" role="status" aria-live="polite"></div>${pinned}<div class="panel-body">${body}</div>`;
+  dialog.innerHTML = `<div class="modal-head"><h2 id="panel-title">${heading}</h2>${closeButton()}</div>${art}<div class="panel-status" role="status" aria-live="polite"></div><div class="panel-body">${body}</div>`;
   for (const el of dialog.querySelectorAll('details'))
     if (opened.includes(el.querySelector('summary').textContent)) el.open = true;
   if (focused)
@@ -838,6 +845,7 @@ function refreshPanel(reset = false) {
   dialog.querySelector('.panel-body').scrollTop = scroll;
 }
 function close() {
+  pinnedLaneId = null;
   if (dialog.open) dialog.close();
   details = null;
   if (routeView) {
@@ -889,7 +897,11 @@ function take(a, k) {
     if (a==='focus-cargo') { refreshPanel(); return; }
   }
   if (a === 'pin-forecast') {
-    forecastPinned = !forecastPinned;
+    const box = dialog.querySelector(`.cargo-box[data-lane="${CSS.escape(k)}"]`);
+    if (!box) return;
+    const body = dialog.querySelector('.panel-body');
+    forecastPinTop = Math.max(0, box.getBoundingClientRect().top - body.getBoundingClientRect().top - body.clientTop);
+    pinnedLaneId = pinnedLaneId === k ? null : k;
     refreshPanel();
     return;
   }
@@ -1171,7 +1183,7 @@ document.addEventListener('click', e => {
   if (!label) return;
   closeCargoPeek();
   const l = laneById(label.dataset.lane), run = forecast.lanes[l.id];
-  const [word, n] = ['Ordered/On-hand', Math.min(run.stock, run.remaining)];
+  const [word, n] = ['Ordered & On-hand', Math.min(run.stock, run.remaining)];
   const pop = document.createElement('div');
   pop.className = 'cargo-pop cargo-' + l.cargo;
   pop.dataset.lane = l.id;
