@@ -1354,8 +1354,9 @@ body { background: var(--hatch), #101f29; }
 .pick > span { margin-inline-end: auto; }
 
 .pick .field-mark { width: 32px; height: 21px; vertical-align: middle; margin-right: 6px; }
-.tab:focus-visible, .frame-button:focus-visible, .control:focus-visible, .speed:focus-visible,
-.modal-head button:focus-visible { outline-color: #f4cd80; }
+.tab:focus-visible, .frame-button:focus-visible, .control:focus-visible, .speed:focus-visible { outline-color: #f4cd80; }
+/* A panel opens with focus on its close button; it shouldn't wear a focus ring for that. */
+.modal-head button:focus, .modal-head button:focus-visible { outline: none; }
 @media (hover: hover) {
   .roster-row:hover, .pick:hover:enabled { background: #c9d1c4; }
   .control:hover:enabled, .frame-button:hover { background: #3b535b; }
