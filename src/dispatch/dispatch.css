@@ -1408,6 +1408,9 @@ body {
 #dispatch { flex: 1; min-height: 0; }
 .machine { height: 100%; }
 button, .tabs, .road-hit { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+/* A game screen, not a document: a long press shouldn't select text or open the iOS callout. Inputs keep both. */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 dialog[open] { bottom: max(7px, env(safe-area-inset-bottom)); }
 #game-update {
   background: var(--paper);
