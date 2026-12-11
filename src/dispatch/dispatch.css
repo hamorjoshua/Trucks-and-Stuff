@@ -604,7 +604,7 @@ img {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
 }
 .roster-row {
   width: 100%;
@@ -1399,6 +1399,8 @@ body { background: var(--hatch), #101f29; }
 
 /* Keep the notice and instrument panel inside the available app window. */
 html { overscroll-behavior: none; }
+/* No iOS rubber-band bounce in any scrolling panel: pulling past the top or bottom just stops. */
+* { overscroll-behavior: none; }
 body {
   height: 100dvh;
   display: flex;
