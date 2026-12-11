@@ -256,7 +256,7 @@ function routeMoney(lanes) {
 // Long roads: unrefrigerated trucks hauling food give up room to ice. Tapping the pill explains.
 function longPill() {
   const n = iceSpaces('standard', { cargo: 'food', km: LONG_HAUL_KM }, 'clear');
-  return `<button type="button" class="long-pill stock-peek" data-note="Standard and flatbed trucks carrying food reserve ${n} spaces for ice (−${n} plt/truck)." aria-label="Long run: standard and flatbed trucks carrying food reserve ${n} spaces for ice">LONG</button>`;
+  return `<button type="button" class="long-pill stock-peek" data-note="Standard and flatbed trucks carrying food reserve ${n} spaces for\u00a0ice (−${n}\u00a0plt/truck)." aria-label="Long run: standard and flatbed trucks carrying food reserve ${n} spaces for ice">LONG</button>`;
 }
 function roadForecast(lanes) {
   const gap = forecast.shortage.find(g=>gapKey(g)===alertKey);
