@@ -257,9 +257,8 @@ function storedSum(forecast, id, cargo, received, shipped) {
 }
 
 function hubLeg(routes, forecast, outbound, footer = '') {
-  const heading = outbound ? '↑ Outbound' : '↓ Inbound';
-  return `<div class="hub-leg ${outbound ? 'out' : 'in'}"><div class="hub-leg-head"><b>${heading} · Day ${forecast.day}</b><small>Ordered &amp; On-hand</small></div>
-    ${routeRows(routes, forecast, outbound)}${footer}</div>`;
+  return `<div class="hub-leg ${outbound ? 'out' : 'in'}"><div class="hub-leg-band">${outbound ? 'Outbound' : 'Inbound'}</div>
+    ${routeCaption(routeRows(routes, forecast, outbound))}${footer}</div>`;
 }
 
 function coverage(day, demand, stored) {
