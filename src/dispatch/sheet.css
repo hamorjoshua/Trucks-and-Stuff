@@ -877,3 +877,13 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 .route-sheet .cargo-box .load-head { padding-top: 0; }
 #assign .assign-pinned .station-detail .cargo-box > h4 { margin-bottom: 2px; }
 #assign .assign-pinned .load-head { padding-top: 4px; }
+
+/* Route-sheet truck rows: the row opens the fleet; 'To Reserve' is its own button at the right. */
+.roster-item { position: relative; border-bottom: 1px solid var(--rule-soft); }
+.roster-item .roster-row { border-bottom: 0 !important; }
+.roster-item .to-reserve { position: absolute; right: 0; bottom: 6px; min-height: 0; height: 24px; margin: 0; padding: 0 9px; border: 1px solid var(--rule-hard); border-radius: 12px;
+  background: var(--paper-050); box-shadow: none; color: var(--ink-900); font: 600 11.5px/22px var(--sans); cursor: pointer; }
+.roster-item .to-reserve::before, .roster-item .to-reserve::after { content: none !important; }
+.roster-item .roster-row .mileage { align-self: start; padding-top: 2px; }
+/* Fleet screen: the truck you came to see. */
+.roster-row.focus-truck { background: var(--status-amber-tint) !important; box-shadow: inset 3px 0 0 var(--status-amber); }

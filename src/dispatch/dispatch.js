@@ -302,7 +302,7 @@ function fleetScreen() {
   return `<main class="fleet-page"><header class="fleet-mast"><div class="paper-title"><h1>Fleet roster</h1></div><div class="fleet-totals">${state.trucks} units <i>/</i> ${idle} idle</div><div class="fleet-plate"><img src="${fleetPoster}" width="1280" height="264" alt="A freight poster showing a mustard box truck, red flatbed and cream refrigerated truck"></div></header>
   <div class="tools">${button('workshop', icon('wrench') + 'Workshop', '', 'control')}${button('buy', icon('plus') + 'Purchases', '', 'control')}${ctl('policy', 'Policy', 'route', '')}</div>
   <div class="roster-labels"><span>Unit</span><span>Route &amp; load</span><span>Wear</span></div>
-  <div class="roster">${[...groups].filter(([,ts])=>ts.length).map(([name,ts])=>'<h3 class="group-head group-'+slugs[name]+'"><span>'+name+'</span><b>'+ts.length+'</b></h3>'+ts.sort((a,b)=>truckLane(state,a.id).localeCompare(truckLane(state,b.id))).map(t=>row(t,state,'truck',forecast,recommendations.get(t.id))).join('')).join('')}</div></main>`;
+  <div class="roster">${[...groups].filter(([,ts])=>ts.length).map(([name,ts])=>'<h3 class="group-head group-'+slugs[name]+'"><span>'+name+'</span><b>'+ts.length+'</b></h3>'+ts.sort((a,b)=>truckLane(state,a.id).localeCompare(truckLane(state,b.id))).map(t=>row(t,state,'truck',forecast,recommendations.get(t.id),t.id===fleetFocus?'focus-truck':'')).join('')).join('')}</div></main>`;
 }
 function ledger() {
   const report = state.report;
@@ -417,8 +417,17 @@ function update(next) {
   forecast = forecastDay(state);
   render();
 }
+// The truck a route-sheet row sent the player to, marked on the fleet screen until they leave it.
+let fleetFocus = null;
+function showInFleet(id) {
+  fleetFocus = Number(id);
+  close();
+  if (current === 'fleet') render(); else visit('fleet');
+  requestAnimationFrame(() => root.querySelector('.roster-row.focus-truck')?.scrollIntoView({ block: 'center' }));
+}
 function visit(to) {
   if (to === current) return;
+  if (to !== 'fleet') fleetFocus = null;
   current = to;
   if (to==='ledger' && state.awayUnread) {state={...state,awayUnread:false};save();}
   if (to==='contract') {
@@ -930,6 +939,7 @@ function take(a, k) {
   // From a town's route list: the route screen, with truck assignment open over it.
   if (a === 'assign-lane') { showRoute(k); openAssign(k); return; }
   if (a === 'close-assign') { closeAssign(); return; }
+  if (a === 'fleet-truck') { showInFleet(k); return; }
   const pending = details;
   if (a === 'unassign-truck' && pending?.kind === 'route') {
     const id = Number(k);
@@ -1362,6 +1372,7 @@ dialog.addEventListener('cancel', e => {
 window.addEventListener('hashchange', () => {
   const to = location.hash.slice(1);
   if (allowedView(to) && to !== current) {
+    if (to !== 'fleet') fleetFocus = null;
     close();
     current = to;
     render();
