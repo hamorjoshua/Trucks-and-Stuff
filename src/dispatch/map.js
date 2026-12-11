@@ -270,7 +270,7 @@ export function depotNextDay(state, forecast) {
     const met = stored >= demand;
     const mark = met ? '<span class="order-mark ok" role="img" aria-label="Demand met">✓</span>'
       : '<span class="order-mark bad" role="img" aria-label="Demand short">✕</span>';
-    const demandLine = `<div class="formline total expected-demand"><dt>Expected Demand</dt><dd>${pallets(demand)}${mark}</dd></div>`;
+    const demandLine = `<div class="formline expected-demand"><dt>Expected Demand</dt><dd>${pallets(demand)}${mark}</dd></div>`;
     return cargoBox(c, storedSum(forecast, id, c, received, shipped) + `<dl class="sum">${demandLine}</dl>`);
   }).join('');
   return forecastBox(next.day, boxes, 'next-day');
