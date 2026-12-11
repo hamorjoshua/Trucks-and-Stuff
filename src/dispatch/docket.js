@@ -1,4 +1,4 @@
-import { CONDITIONS, iceSpaces, isDepot } from '../sim.js';
+import { CARGOS, CONDITIONS, iceSpaces, isDepot } from '../sim.js';
 
 // What a lane is trying to move tomorrow. A town's route serves its order. A
 // route into the depot has no order: it can only move what the supplier has,
@@ -33,7 +33,7 @@ export function bottleneckText(lane, run, sourceName) {
 // A word or two on why this truck carries more or less than its body's usual
 // load on this lane today.
 export function loadNote(type, lane, weather, dock) {
-  if (lane.cargo === 'beams') return '';
+  if (!CARGOS[lane.cargo].stocked) return '';
   const parts = [];
   const ice = iceSpaces(type, lane, weather);
   if (ice) parts.push(`ice −${ice}${iceSpaces(type, lane, 'clear') ? ' on the long run' : ' in the heat'}`);
@@ -46,8 +46,8 @@ export function conditionsNote(lane, weather, dock) {
   const parts = [];
   const ice = iceSpaces('standard', lane, weather);
   if (ice) parts.push(`${iceSpaces('standard', lane, 'clear') > 0 ? 'Long-haul cooling' : CONDITIONS[weather].name}: ice takes ${ice} pallets per standard or flatbed truck. Refrigerated trucks need no ice.`);
-  if (weather === 'rain' && lane.cargo !== 'beams') parts.push('Rain reduces capacity by 2 pallets per truck.');
+  if (weather === 'rain' && CARGOS[lane.cargo].stocked) parts.push('Rain reduces capacity by 2 pallets per truck.');
   if (weather === 'fuel-spike') parts.push('The fuel spike increases fuel cost by 35%.');
-  if (dock && isDepot(lane.from) && lane.cargo !== 'beams') parts.push('The loading dock increases outbound truck capacity.');
+  if (dock && isDepot(lane.from) && CARGOS[lane.cargo].stocked) parts.push('The loading dock increases outbound truck capacity.');
   return parts.join(' ') || `${CONDITIONS[weather].name}. No weather adjustment to truck capacity.`;
 }

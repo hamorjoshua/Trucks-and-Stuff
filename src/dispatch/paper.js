@@ -1,4 +1,4 @@
-import { allLanes, allNodes, truckLane, TRUCK_TYPES, MAP } from '../sim.js';
+import { allLanes, allNodes, truckLane, TRUCK_TYPES, MAP, CARGOS } from '../sim.js';
 import { condition, wearKm, WEAR_RISK, WEAR_WARNING } from '../upkeep.js';
 import { icon } from '../icons.js';
 import { mark } from './marks.js';
@@ -13,8 +13,13 @@ const no = (n) => String(n).padStart(2, '0');
 const names = Object.fromEntries(allNodes.map((n) => [n.id, n.name]));
 // Short place names, falling back to the full name for any place the map leaves out.
 const short = new Proxy({ ...(MAP.short ?? {}) }, { get: (t, id) => t[id] ?? names[id] });
-const cargoName = { food: 'Fresh food', materials: 'Materials', beams: 'Steel beams' };
-const cargoIcon = { food: 'wheat', materials: 'boxes', beams: 'beam' };
+// Cargo labels come from CARGOS, so a cargo a region adds is named everywhere without more lists.
+const fromCargos = (field) => new Proxy({}, { get: (_, id) => CARGOS[id]?.[field] });
+const cargoName = fromCargos('name');
+const cargoIcon = fromCargos('icon');
+// Units: pallets unless the cargo says otherwise (beams count in beams).
+const unitShort = (cargo) => CARGOS[cargo]?.unit?.short ?? 'plt';
+const unitWord = (cargo, n) => CARGOS[cargo]?.unit ? (n === 1 ? CARGOS[cargo].unit.one : CARGOS[cargo].unit.many) : (n === 1 ? 'pallet' : 'pallets');
 // Each road has one name, shared by every cargo that runs on it (see src/maps).
 const ROAD_NAMES = MAP.roadNames ?? {};
 const roadName = (l) => ROAD_NAMES[l.from + '-' + l.to] ?? names[l.from] + ' → ' + names[l.to];
@@ -76,7 +81,7 @@ function row(truck, state, action = 'truck', forecast, suggestion, cls = '') {
   const km = wearKm(truck);
   const risk = km >= 7000 ? 'wear-high' : km >= WEAR_RISK ? 'wear-risk' : '';
   const slot = truck.shopDays ? `<em class="tag shop">${icon('wrench')}In shop</em>` :
-    (load ? `<em class="load-chip${load.loaded < load.capacity ? ' partial' : ''}">${load.loaded}/${load.capacity} ${lane.cargo==='beams'?'bm':'plt'}</em>` : '') +
+    (load ? `<em class="load-chip${load.loaded < load.capacity ? ' partial' : ''}">${load.loaded}/${load.capacity} ${unitShort(lane.cargo)}</em>` : '') +
     (suggestion ? `<em class="tag hint">${suggestion}</em>` : '') || (!lane ? '<small>Idle reserve</small>' : '');
   const entry = button(
     routeRow ? 'fleet-truck' : action,
@@ -105,6 +110,8 @@ export {
   short,
   cargoName,
   cargoIcon,
+  unitShort,
+  unitWord,
   laneLabel,
   roadName,
   button,

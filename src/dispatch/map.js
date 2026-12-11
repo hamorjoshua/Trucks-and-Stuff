@@ -1,9 +1,9 @@
 import { laneTarget } from './docket.js';
 import { daysUntilTransfer } from '../rival.js';
 import { mark } from './marks.js';
-import { activeLanes, allLanes, allNodes, forecastWeek, warehouseCapacity, MAP, isDepot, HOME, regionOf } from '../sim.js';
+import { activeLanes, allLanes, allNodes, forecastWeek, warehouseCapacity, MAP, isDepot, HOME, regionOf, CARGOS } from '../sim.js';
 import { icon } from '../icons.js';
-import { button, short as townName, roadName, no } from './paper.js';
+import { button, short as townName, roadName, no, cargoName, unitShort, unitWord } from './paper.js';
 
 function marker(id, label, x, y, short, endpoint = '') {
   return `<button type="button" class="place ${endpoint} ${isDepot(id) ? 'hub' : ''}" data-act="town" data-key="${id}" style="left:${x}%;top:${y}%" aria-label="Open ${label}${short ? ', ' + short.quantity + ' ' + short.cargo + ' short tomorrow' : ''}"><i></i><b>${mark(id)}${isDepot(id) ? townName[id] ?? label : label}</b>${short ? `<em>${short.quantity} ${short.cargo}</em>` : ''}</button>`;
@@ -120,14 +120,13 @@ function atlas(state, forecast, selected, region = HOME, art = null) {
 
 const pallets = n => n + (n === 1 ? ' pallet' : ' pallets');
 const plt = n => n + ' plt';
-const beamUnit = n => n + (n === 1 ? ' beam' : ' beams');
-const cargoAmount = (cargo, n) => cargo === 'beams' ? beamUnit(n) : plt(n);
-const bandName = { food: 'Fresh food', materials: 'Materials', beams: 'Steel beams' };
+const cargoAmount = (cargo, n) => CARGOS[cargo]?.unit ? n + ' ' + unitWord(cargo, n) : plt(n);
+const bandName = cargoName;
 const cargoBox = (cargo, inner, corner = '') =>
   `<section class="cargo-box cargo-${cargo}"><h4><span class="band-name">${bandName[cargo]}</span>${corner}</h4>${inner}</section>`;
 // Said once above a band's route rows: each row's figure is the order or what is on hand, whichever is less.
 const routeCaption = rows => rows ? `<div class="route-caption"><span>Routes</span><span>Ordered &amp; On-hand</span></div>${rows}` : '';
-const shortCargo = { food: 'Food', materials: 'Materials', beams: 'Beams' };
+const shortCargo = new Proxy({}, { get: (_, id) => CARGOS[id]?.short });
 
 // The figure to carry, with the route's truck capacity beside it (red when it falls short).
 function routeTarget(lane, run) {
@@ -136,7 +135,7 @@ function routeTarget(lane, run) {
 }
 
 function carryBar(run, lane) {
-  const unit = lane.cargo === 'beams' ? 'bm' : 'plt';
+  const unit = unitShort(lane.cargo);
   const gap = Math.max(0, laneTarget(lane, run).target - run.truckCapacity);
   const slots = run.trucks.map(t => {
     const label = `No. ${no(t.id)}: ${t.loaded}/${t.capacity} ${unit}`;
@@ -170,7 +169,7 @@ export function stationNow(state, forecast, id) {
   return `<section class="station-now"><h3 class="sr-only">Current stock</h3><div class="silo-row" aria-label="Warehouse stock">${cargos.map(c => {
     const stock = state.nodes[id].stock[c], cap = warehouseCapacity(id,c);
     const label = `${bandName[c]}: ${stock} of ${cap} pallets`;
-    return `<button type="button" class="silo stock-peek cargo-${c}" data-note="Current stock of ${c === 'food' ? 'food' : c === 'materials' ? 'material' : bandName[c].toLowerCase()} pallets" aria-label="${label}"><span class="silo-tank" aria-hidden="true"><i class="silo-fill" style="height:${cap ? 100*Math.min(stock,cap)/cap : 0}%"></i></span><b aria-hidden="true">${stock}<small>/${cap}</small></b></button>`;
+    return `<button type="button" class="silo stock-peek cargo-${c}" data-note="Current stock of ${CARGOS[c].noun} pallets" aria-label="${label}"><span class="silo-tank" aria-hidden="true"><i class="silo-fill" style="height:${cap ? 100*Math.min(stock,cap)/cap : 0}%"></i></span><b aria-hidden="true">${stock}<small>/${cap}</small></b></button>`;
   }).join('')}</div></section>`;
 }
 
@@ -289,10 +288,10 @@ export function stationDetails(state,forecast,id) {
     }).join('');
   }
 
-  // Dispatch: stock that leaves here. Beam runs draw on materials, so they sit in the materials box.
+  // Dispatch: stock that leaves here. Made cargos (beams) draw on their source, so they sit in its box.
   if (!market) {
     const cargo = MAP.producers[id]?.cargo ?? 'materials';
-    const routes = outbound.filter(l => l.cargo === cargo || (l.cargo === 'beams' && cargo === 'materials'));
+    const routes = outbound.filter(l => l.cargo === cargo || CARGOS[l.cargo].madeFrom === cargo);
     return cargoBox(cargo, expectedSum(id, node.stock[cargo], ready(cargo)) +
       routeCaption(routeRows(routes, forecast, true)));
   }

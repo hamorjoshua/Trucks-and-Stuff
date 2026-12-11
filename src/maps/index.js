@@ -38,6 +38,8 @@ export const MAP = {
   nodes: REGIONS.flatMap(r => r.nodes),
   lanes: REGIONS.flatMap(r => r.lanes),
   producers: merge('producers'),
+  // Cargos a region adds beyond the base ones in sim.js (food, materials, beams).
+  cargos: merge('cargos'),
   orders: merge('orders'),
   depots: merge('depots'),
   short: merge('short'),

@@ -47,7 +47,7 @@ export default {
   orders: {
     garrison: { food: 10, materials: 12 },
     'field-hospital': { food: 8, materials: 6 },
-    millbrook: { food: 12, materials: 0 },
+    millbrook: { food: 12 },
   },
   // A large rear depot and two small forward dumps.
   depots: {

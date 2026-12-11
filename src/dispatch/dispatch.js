@@ -41,6 +41,9 @@ import {
   MAP,
   REGIONS,
   openRegion,
+  CARGO_ORDER,
+  cargosInPlay,
+  truckCapacity,
 } from '../sim.js';
 import { condition, overhaulTruck, wearKm, OVERHAUL_COST } from '../upkeep.js';
 import { unlockEverything, jumpTo, addCash } from '../debug.js';
@@ -79,6 +82,8 @@ import {
   wear,
   stamp,
   roadName,
+  unitShort,
+  unitWord,
 } from './paper.js';
 
 const locationBanners = import.meta.glob('../art/banners/locations/*.webp', { eager: true, import: 'default' });
@@ -126,7 +131,7 @@ const escapeText = (text) =>
   String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const title = (kicker, heading) =>
   `<div class="paper-title"><div class="eyebrow">${kicker}</div><h1>${heading}</h1></div>`;
-const cargoOrder = ['food','materials','beams'];
+const cargoOrder = CARGO_ORDER;
 function roadLanes(lane) {
   return activeLanes(state).filter(l=>l.from===lane.from && l.to===lane.to)
     .sort((a,b)=>cargoOrder.indexOf(a.cargo)-cargoOrder.indexOf(b.cargo));
@@ -147,7 +152,7 @@ function truckChips(lane) {
     const here = home === lane.id;
     const target = tapDestination(t,lane,lanes);
     const payload = truckPayload(t.type,target,forecast.weather,state.loadingDock);
-    const unit = target.cargo === 'beams' ? 'bm' : 'plt';
+    const unit = unitShort(target.cargo);
     const movable = !t.shopDays && lanes.some(l=>l.id!==home && truckPayload(t.type,l,forecast.weather,state.loadingDock));
     const hint = t.shopDays ? 'In workshop' : target.id === home ? 'Already assigned' : 'Tap to assign to '+cargoName[target.cargo];
     return `<button type="button" class="truck-chip cargo-${laneById(home)?.cargo ?? 'idle'}${here ? ' here' : ''}${!movable ? ' blocked' : ''}" data-truck="${t.id}" ${movable?'':'aria-disabled="true"'}
@@ -221,12 +226,12 @@ function routeConditions(lane, run) {
     pills.push(condPill('CLOSED', notice ? `${DISRUPTIONS[notice.kind].name}: closed through day ${notice.end}.`
       : lane.cargo === 'beams' ? 'Bridge weight limit: no beam runs tomorrow.' : 'Road closed tomorrow.'));
   }
-  if (w === 'rain' && lane.cargo !== 'beams') pills.push(condPill('RAIN', 'Heavy rain: trucks carry 2 fewer pallets per run (−2 plt/truck).'));
+  if (w === 'rain' && CARGOS[lane.cargo].stocked) pills.push(condPill('RAIN', 'Heavy rain: trucks carry 2 fewer pallets per run (−2 plt/truck).'));
   const ice = iceSpaces('standard', lane, w);
   // A long run's ice is marked by the LONG pill beside the distance instead.
   if (ice && !iceSpaces('standard', lane, 'clear'))
     pills.push(condPill('HEAT', `Heatwave: standard and flatbed trucks carrying food reserve ${ice} spaces for ice (−${ice} plt/truck).`));
-  if (state.loadingDock && isDepot(lane.from) && lane.cargo !== 'beams')
+  if (state.loadingDock && isDepot(lane.from) && CARGOS[lane.cargo].stocked)
     add('warehouse', 'Loading dock', `+${LOADING_DOCK_PALLETS} plt/truck`, 'good');
   if (w === 'fuel-spike') add('fuel', 'Fuel spike', '+35% fuel');
   const crew = notices.find(n => DISRUPTIONS[n.kind].limit);
@@ -237,7 +242,7 @@ function routeConditions(lane, run) {
   if (rival?.booked) add('truck', 'Tideway', `carries ${rival.booked} of ${short[lane.to]}’s ${cargoName[lane.cargo].toLowerCase()}/day`, 'rival');
   for (const n of notices) {
     const d = DISRUPTIONS[n.kind];
-    if (d.supplier === lane.from && d.loss) add('circle-alert', d.name, `−${d.loss} ${unit === 'beams' ? 'bm' : 'plt'}/day through day ${n.end}`);
+    if (d.supplier === lane.from && d.loss) add('circle-alert', d.name, `−${d.loss} ${unitShort(lane.cargo)}/day through day ${n.end}`);
   }
   return { items, pills };
 }
@@ -267,7 +272,7 @@ function townPills(id) {
 // themselves; their freight earns when it goes on to a market.
 function laneEarnings(lane) {
   const run = forecast.lanes[lane.id];
-  const unit = lane.cargo === 'beams' ? 'bm' : 'plt';
+  const unit = unitShort(lane.cargo);
   const rate = FUEL_RATE * (forecast.weather === 'fuel-spike' ? FUEL_SPIKE : 1);
   const trucks = run.dispatched;
   const fuelWork = trucks ? `${trucks} ${trucks === 1 ? 'truck' : 'trucks'} × ${lane.km * 2} km round trip × $${rate.toFixed(2)}/km` :
@@ -509,16 +514,16 @@ const bodyTraits = {
   refrigerated: 'Keeps its full food load on long and hot runs. Carries less of everything else.',
   flatbed: 'Open deck: best for materials and the only body that carries beams. Poor for fresh food.',
 };
-const loadUnit = (cargo, n) => cargo === 'beams' ? (n === 1 ? 'beam' : 'beams') : 'plt';
+const loadUnit = (cargo, n) => CARGOS[cargo]?.unit ? unitWord(cargo, n) : 'plt';
 // What a body carries of each cargo on a short run in clear weather.
 function specSheet(type) {
-  const body = TRUCK_TYPES[type];
-  const cell = (cargo) => `<div class="spec${body[cargo] ? '' : ' none'}">${icon(cargoIcon[cargo])}<b>${body[cargo] ? body[cargo] + ' ' + loadUnit(cargo, body[cargo]) : '—'}</b><small>${cargoName[cargo]}</small></div>`;
-  return `<div class="spec-sheet">${cell('food')}${cell('materials')}${cell('beams')}</div><p class="spec-trait">${bodyTraits[type]}</p>`;
+  const cell = (cargo) => { const n = truckCapacity(type, cargo);
+    return `<div class="spec${n ? '' : ' none'}">${icon(cargoIcon[cargo])}<b>${n ? n + ' ' + loadUnit(cargo, n) : '—'}</b><small>${cargoName[cargo]}</small></div>`; };
+  return `<div class="spec-sheet">${cargosInPlay().map(cell).join('')}</div><p class="spec-trait">${bodyTraits[type]}</p>`;
 }
-const specLine = (type) => ['food', 'materials', 'beams']
-  .filter((cargo) => TRUCK_TYPES[type][cargo])
-  .map((cargo) => `${cargoName[cargo]} ${TRUCK_TYPES[type][cargo]}`).join(' · ');
+const specLine = (type) => cargosInPlay()
+  .filter((cargo) => truckCapacity(type, cargo))
+  .map((cargo) => `${cargoName[cargo]} ${truckCapacity(type, cargo)}`).join(' · ');
 function nearestRoad(hit, x, y) {
   const roads = document.elementsFromPoint(x,y).filter(el => el.matches('.road-hit'));
   if (roads.length < 2) return roads[0] ?? hit;
@@ -1533,10 +1538,25 @@ function resume() {
   if (awayReport?.blocks && caughtReturn) openPanel('return');
   else if (dialog.open && details) refreshPanel();
 }
+// The stylesheets colour food, materials and beams by hand. Any cargo a region adds gets the same
+// set of colour variables from its CARGOS colour, so its bands, silos and dots read correctly.
+const STYLED_CARGOS = ['food', 'materials', 'beams'];
+function cargoStyles() {
+  const rules = Object.entries(CARGOS).filter(([id]) => !STYLED_CARGOS.includes(id)).map(([id, c]) =>
+    `.cargo-${id}{--cargo-edge:${c.color};--cargo-fill:${c.color};--cargo-fill-alt:color-mix(in srgb,${c.color} 75%,white);` +
+    `--cargo-tint:color-mix(in srgb,${c.color} 22%,white);--cargo-head:color-mix(in srgb,${c.color} 35%,white);--cargo-ink:color-mix(in srgb,${c.color} 80%,black)}` +
+    `.lr-row.cargo-${id} .dot{background:${c.color}}`).join('');
+  if (!rules) return;
+  const style = document.createElement('style');
+  style.dataset.cargos = '';
+  style.textContent = rules;
+  document.head.append(style);
+}
 export function startDispatch(initial, options = {}) {
   session = options;
   const atlasUrl = atlasArt[`../art/print/${MAP.atlas.image}`];
   if (atlasUrl) document.documentElement.style.setProperty('--atlas-art', `url("${atlasUrl}")`);
+  cargoStyles();
   state = { ...initial, speed: initial.dispatchEdition === 3 && !options.away?.blocks ? initial.speed : 0, dispatchEdition: 3 };
   // Preview: ?regions=all opens every region in this game (normal play opens them later).
   if (new URLSearchParams(location.search).get('regions') === 'all') for (const r of REGIONS) state = openRegion(state, r.id);

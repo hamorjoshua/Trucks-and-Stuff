@@ -131,22 +131,34 @@ Every piece of art is optional. Missing art falls back to a placeholder, so a re
 - optional plates
 - optional new marks and icons
 
-### 6. Other resources (cargo) — recommendation, not decided
+### 6. Other resources (cargo)
 
-Today the game moves **food** and **materials** everywhere. The valley also moves **steel beams**, which need a flatbed and cost 8 materials each. The North and the Front reuse food and materials as placeholders. Each region should add **one** signature cargo of its own:
-- **North: heating fuel.** Demand jumps in Deep Freeze. It needs a tanker truck type, so it creates a purchase decision and shuttle balancing between the two depots.
-- **Front: medical supplies.** Small loads, urgent, high pay. Only the field hospital orders them, and missed loads hit reputation hard. Refrigerated trucks carry more of them, so the existing reefer has a reason to exist there.
-- **Front alternative or addition: ammunition.** Heavy, flatbed only like beams. The garrison orders it, and Shelling raises its demand.
+**The code is done: the set of cargos is open-ended.**
+- `CARGOS` in `src/sim.js` is a registry. A region adds a cargo by declaring it in its map file under `cargos` (fields are documented above `BASE_CARGOS` and in `src/maps/README.md`). Nothing else needs to list it.
+- These follow the registry:
+  - stock counts (`cargoCounts`, `CARGO_IDS`) and totals (`sumCargos`);
+  - truck capacity (`truckCapacity`);
+  - ice (`chilled`) and nightly spoilage (`perishable`);
+  - away work (`away`);
+  - made cargos (`madeFrom`/`per`, as beams draw on materials);
+  - units (`unit`, e.g. beams count in "bm");
+  - UI names, icons and colours: cargos beyond the base three get CSS colour variables generated from `color`.
+- A market orders only the cargos its `orders` entry lists. A depot holds only the cargos in its `limit`.
+- `test/cargos.test.js` runs a stub map with a made-up "medicine" cargo end to end.
 
-**What adding a cargo touches:**
-- In `src/sim.js`:
-  - `CARGOS`: name, icon, colour, rate;
-  - `TRUCK_TYPES`: capacity for every type, 0 where it can't carry it;
-  - `cargoCounts()`, which today hardcodes `{ food, materials }` and must become driven by the cargos in play;
-  - depot `limit`/`opening` entries;
-  - producers and orders in the region file.
-- About 15 places in `src/` read `.food`/`.materials` directly: the depot silos, the forecast sections, ledger and reports. Each must loop over a region's cargos instead.
-- Do this as its own step, after regional conditions work: first generalize `cargoCounts` and those UI loops with no behaviour change (the 89 tests stay green), then add the new cargos.
+**Still to decide:** which cargos each region gets. Recommendation:
+- **North: heating fuel.** Demand jumps in Deep Freeze. Probably with a tanker truck type, which means adding an entry to `TRUCK_TYPES` with per-cargo figures.
+- **Front: medical supplies.** Small, urgent and well paid; only the field hospital orders them. Refrigerated trucks carry more (`trucks: { refrigerated: … }`).
+- **Front, possibly: ammunition.** Flatbed only (`trucks: { standard: 0, refrigerated: 0, flatbed: … }`). The garrison orders it.
+
+**Remaining valley-specific code:** a few rules still name food or materials directly. They are valley story rules and need no change for new regions:
+- Tideway (`src/rival.js`)
+- growth targets (`src/growth.js`)
+- wholesale relief food
+- Westbank/Fairhaven order shapes
+- the valley's seasonal swing in `seasonalChange`
+
+One limit remains: a producer makes one cargo. A place that ships two cargos is two producer nodes.
 
 ### 7. Balance (open)
 - **Untouched-valley cash:** about $12k at day 30, then falling (−$9.8k by day 120). Reaching $20k needs reasonable play. Check that the North offer lands around days 40–70 for a decent player, and the Front around days 90–120.

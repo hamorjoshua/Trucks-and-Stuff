@@ -1,5 +1,5 @@
 import { docketLimit, laneTarget } from './docket.js';
-import { activeLanes, advanceDay, forecastDay, moveTruck, setPriority, truckLane, truckPayload, STEEL_PER_BEAM } from '../sim.js';
+import { activeLanes, advanceDay, forecastDay, moveTruck, setPriority, truckLane, truckPayload, STEEL_PER_BEAM, sumCargos } from '../sim.js';
 import { REPAIR_COST } from '../upkeep.js';
 
 const cache = new WeakMap();
@@ -16,7 +16,7 @@ export function decisionLens(state) {
     for (const [town, job] of Object.entries(r.beams)) {
       beamDeliveries[town] = (beamDeliveries[town] ?? 0) + job.delivered;
     }
-    const delivered = r.delivered.food + r.delivered.materials +
+    const delivered = sumCargos(r.delivered) +
       Object.values(r.beams).reduce((n, job) => n + STEEL_PER_BEAM * job.delivered, 0);
     days.push(delivered);
     pallets += delivered;

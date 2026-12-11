@@ -14,6 +14,8 @@ import {
   regularPallets,
   projectedProgress,
   isDepot,
+  CARGO_IDS,
+  MAP,
 } from '../sim.js';
 import { SITES } from '../growth.js';
 import { OVERHAUL_COST } from '../upkeep.js';
@@ -156,7 +158,7 @@ function marketHistory(state) {
     .map(([id, days]) => {
       const missed = days.reduce((sum, day) => sum + day.missed, 0);
       const withheld = days.reduce((sum, day) => sum + (day.withheld ?? 0), 0);
-      const cargos = id === 'fairhaven' ? ['food'] : id === 'westbank' ? ['materials'] : ['food', 'materials'];
+      const cargos = id === 'fairhaven' ? ['food'] : id === 'westbank' ? ['materials'] : CARGO_IDS.filter((c) => Object.hasOwn(MAP.orders[id] ?? {}, c));
       const seasonal = cargos.some((c) => seasonalChange(state.day + 7, id, c) !== seasonalChange(state.day, id, c));
       const trend = cargos
         .map((cargo) => {

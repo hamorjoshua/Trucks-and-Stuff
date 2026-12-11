@@ -32,3 +32,19 @@ All art is optional while a map is being built:
 - **Map marks:** a place without its own mark in `src/dispatch/marks.js` uses its kind's mark.
 
 `test/maps.test.js` runs a small two-depot map through the game and is a good template.
+
+## Cargos
+
+The base cargos (food, materials, beams) live in `BASE_CARGOS` in `src/sim.js`. A map can add its
+own under `cargos`, e.g.
+
+```js
+cargos: {
+  medicine: { name: 'Medical supplies', short: 'Medicine', noun: 'medical', icon: 'package',
+    color: '#a33b3b', capacity: 8, rate: 60, stocked: true, chilled: true,
+    perishable: { rate: 0.1, heat: 0.2 }, trucks: { refrigerated: 12 } },
+},
+```
+
+Then give it a producer, depot `limit`/`opening` entries, lanes and market `orders`. Stock,
+loading, sales, spoilage, forecasts, labels and colours all follow from the registry.

@@ -10,11 +10,38 @@ export const OFFLINE_LIMIT = 8 * 60 * 60 * 1000;
 export const LOADING_DOCK_COST = 2450;
 export const LOADING_DOCK_PALLETS = 2;
 
-export const CARGOS = {
-  food: { name: 'Fresh food', icon: 'wheat', color: '#d09830', capacity: 12, rate: 26 },
-  beams: { name: 'Steel beams', icon: 'beam', color: '#986648', capacity: 1, rate: 440 },
-  materials: { name: 'Materials', icon: 'boxes', color: '#567087', capacity: 14, rate: 31 },
+// Every cargo the game knows. A region may add its own in its map file (`cargos`, see
+// src/maps/README.md); nothing else needs to list them. Fields:
+//   name, short, noun        labels: "Fresh food", "Food", "current stock of food pallets"
+//   icon, color, rate        UI icon, colour, and dollars per pallet delivered
+//   capacity                 pallets on a standard truck (also the fallback for truck types)
+//   trucks                   pallets per truck type, for types not listed in TRUCK_TYPES
+//   stocked                  held at suppliers, depots and markets (false: made on loading)
+//   madeFrom, per            a made cargo loads `per` units of another cargo at the supplier
+//   chilled                  uncooled trucks reserve ice on long hauls and in heatwaves
+//   perishable               { rate, heat }: share lost each night in storage, and in a heatwave
+//   away                     pallets per truck of each type moved to a depot while away
+//   unit                     { short, one, many } when counted in something other than pallets
+const BASE_CARGOS = {
+  food: { name: 'Fresh food', short: 'Food', noun: 'food', icon: 'wheat', color: '#d09830', capacity: 12, rate: 26,
+    stocked: true, chilled: true, perishable: { rate: 0.08, heat: 0.21 }, away: { flatbed: 1 } },
+  beams: { name: 'Steel beams', short: 'Beams', noun: 'steel beams', icon: 'beam', color: '#986648', capacity: 1, rate: 440,
+    stocked: false, madeFrom: 'materials', per: 8, unit: { short: 'bm', one: 'beam', many: 'beams' } },
+  materials: { name: 'Materials', short: 'Materials', noun: 'material', icon: 'boxes', color: '#567087', capacity: 14, rate: 31,
+    stocked: true, away: { flatbed: 3 } },
 };
+export const CARGOS = { ...BASE_CARGOS, ...MAP.cargos };
+// Cargos held in stock, in display order; then cargos made on loading.
+export const CARGO_IDS = Object.keys(CARGOS).filter(id => CARGOS[id].stocked);
+export const CARGO_ORDER = [...CARGO_IDS, ...Object.keys(CARGOS).filter(id => !CARGOS[id].stocked)];
+// Every cargo a road in this game carries (regions not yet open included).
+export const cargosInPlay = () => CARGO_ORDER.filter(id => allLanes.some(l => l.cargo === id));
+// "12 food and 4 materials" (with commas when there are more than two cargos).
+export const listCargos = (counts) => {
+  const parts = CARGO_IDS.map(id => (counts?.[id] ?? 0) + ' ' + CARGOS[id].short.toLowerCase());
+  return parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' and ' + parts.at(-1);
+};
+export const sumCargos = (counts) => CARGO_IDS.reduce((n, id) => n + (counts?.[id] ?? 0), 0);
 
 export const CONDITIONS = {
   clear: { name: 'Clear roads', detail: 'Normal travel and production across the network.', icon: 'sun' },
@@ -55,13 +82,12 @@ export const FUEL_SPIKE = 1.35;
 const SHOP_INTERVAL = 2600;
 const DEPOT_PAYROLL = 64;
 const SHOP_VISIT = 145;
-const CARGO_IDS = ['food', 'materials'];
 const MARKETS = MAP.markets ?? allNodes.filter(n => n.kind === 'market').map(n => n.id);
 const marketsFor = (state) => MARKETS.filter(id => state.nodes[id]);
 const AWAY_LANES = allLanes.filter(({ to }) => isDepot(to));
 const AWAY_PALLETS_PER_TRUCK = 2;
 
-const cargoCounts = () => ({ food: 0, materials: 0 });
+export const cargoCounts = () => Object.fromEntries(CARGO_IDS.map(id => [id, 0]));
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 const nodeName = (id) => allNodes.find((node) => node.id === id).name;
 
@@ -70,7 +96,11 @@ export const TRUCK_TYPES = {
   refrigerated: { premium: 800, label: 'Refrigerated', icon: 'snowflake', food: 10, materials: 10, beams: 0 },
   flatbed: { premium: 650, label: 'Flatbed', icon: 'flatbed', food: 8, materials: 18, beams: 1 },
 };
-export const STEEL_PER_BEAM = 8;
+// Pallets a truck type carries of a cargo: its own figure, else the cargo's per-type figure,
+// else the cargo's standard capacity. A made cargo (beams) carries only where a type says so.
+export const truckCapacity = (type, cargo) =>
+  TRUCK_TYPES[type]?.[cargo] ?? CARGOS[cargo]?.trucks?.[type] ?? (CARGOS[cargo]?.stocked ? CARGOS[cargo].capacity : 0);
+export const STEEL_PER_BEAM = CARGOS.beams.per;
 
 function constructionOrder(state, market) {
   const inbound = allLanes.filter(lane => lane.to === market && lane.cargo === 'materials');
@@ -89,14 +119,14 @@ function constructionOrder(state, market) {
 export const LONG_HAUL_KM = 100;
 
 export function iceSpaces(type, lane, weather) {
-  if (lane.cargo !== 'food' || type === 'refrigerated') return 0;
+  if (!CARGOS[lane.cargo]?.chilled || type === 'refrigerated') return 0;
   if (lane.km >= LONG_HAUL_KM) return 5;
   return weather === 'heatwave' ? 4 : 0;
 }
 
 export function truckPayload(type, lane, weather, loadingDock) {
-  const base = TRUCK_TYPES[type][lane.cargo];
-  if (lane.cargo === 'beams') return base;
+  const base = truckCapacity(type, lane.cargo);
+  if (!CARGOS[lane.cargo].stocked) return base;
   const dock = loadingDock && isDepot(lane.from) ? LOADING_DOCK_PALLETS : 0;
   const cooling = iceSpaces(type, lane, weather);
   return base + dock - cooling - (weather === 'rain' ? 2 : 0);
@@ -152,7 +182,7 @@ export function newGame(now = Date.now()) {
     priority: null, weather: 'clear',
     nodes: Object.fromEntries(NODES.map((node) => {
       const stock = { ...cargoCounts(), ...MAP.depots[node.id]?.opening };
-      return [node.id, { stock, demand: ORDERS[node.id] ? { ...ORDERS[node.id] } : cargoCounts(), reputation: 60 }];
+      return [node.id, { stock, demand: { ...cargoCounts(), ...ORDERS[node.id] }, reputation: 60 }];
     })),
     lanes: Object.fromEntries(LANES.map((lane, index) => [lane.id, { trucks: STARTING_ASSIGNMENTS[index] ?? 0 }])),
     offers: [], contracts: [], history: [], report: null,
@@ -293,6 +323,8 @@ function readyOrders(state) {
     destination.orderTier = tier;
     for (const cargo of CARGO_IDS) {
       if ((market === 'fairhaven' && cargo === 'materials') || (market === 'westbank' && cargo === 'food')) continue;
+      // A market orders only the cargos its map entry lists (Fairhaven's food order is set below).
+      if (market !== 'fairhaven' && !Object.hasOwn(ORDERS[market] ?? {}, cargo)) continue;
       let baseline = market === 'fairhaven' ? 11 : ORDERS[market][cargo];
       if (legacyBooking && market === 'northmarket' && cargo === 'food') baseline = 18;
       const weekday = (state.day + (market === 'northmarket' ? 0 : 2)) % 7;
@@ -415,8 +447,8 @@ function dispatch(state, order, disruptions, breakdownRoll) {
       truck, payload: truckPayload(truck.type, lane, state.weather, state.loadingDock),
     }));
     const truckCapacity = loads.reduce((n, load) => n + load.payload, 0);
-    const source = beam ? 'materials' : cargo;
-    const units = beam ? STEEL_PER_BEAM : 1;
+    const source = CARGOS[cargo].madeFrom ?? cargo;
+    const units = CARGOS[cargo].per ?? 1;
     const stock = Math.floor(state.nodes[from].stock[source] / units);
     const remaining = beam ? state.report.beams[to].ordered : order[to]?.[cargo] ??
       Math.max(0, depotLimit(to, cargo) - state.nodes[to].stock[cargo] - inbound[to][cargo]);
@@ -444,7 +476,7 @@ function dispatch(state, order, disruptions, breakdownRoll) {
     const blocked = closed ? 'closed' : crewLimited ? 'crew' : quantity ? null : beam && remaining && !truckCapacity
       ? 'flatbed' : !assigned ? 'unassigned' : !working[id].length ? 'maintenance' : !stock ? 'stock' : 'demand';
     state.report.lanes[id] = { assigned, dispatched, truckCapacity, capacity, quantity, fuel, blocked, inShop, stock, remaining, drivers,
-      longHaulIce: cargo === 'food' && km >= LONG_HAUL_KM,
+      longHaulIce: Boolean(CARGOS[cargo].chilled) && km >= LONG_HAUL_KM,
       coolingLoss: working[id].reduce((sum, t) => sum + iceSpaces(t.type, lane, state.weather), 0),
       trucks: manifest };
     state.report.dockExtraPallets += dockExtra;
@@ -481,7 +513,7 @@ function dispatch(state, order, disruptions, breakdownRoll) {
 export function regularPallets(report, market) {
   const demand = report.demand[market];
   const delivered = report.marketDeliveries[market];
-  return Math.min(demand.food, delivered.food) + Math.min(demand.materials, delivered.materials);
+  return CARGO_IDS.reduce((n, id) => n + Math.min(demand[id] ?? 0, delivered[id] ?? 0), 0);
 }
 
 function serviceConfidence(fill) {
@@ -496,7 +528,7 @@ function settleMarkets(state) {
   for (const market of marketsFor(state)) {
     const requested = state.nodes[market].demand;
     const delivered = state.report.marketDeliveries[market];
-    const total = requested.food + requested.materials;
+    const total = sumCargos(requested);
     const filled = regularPallets(state.report, market);
     for (const cargo of CARGO_IDS) {
       const missing = requested[cargo] - delivered[cargo];
@@ -581,14 +613,20 @@ function refreshOffers(state) {
 }
 
 function closeDay(state, depotFoodLossFactor) {
-  const foodLossRate = state.weather === 'heatwave' ? 0.21 : 0.08;
+  // Perishable cargo loses a share of what is in storage each night. depotFoodSpoiled keeps its
+  // name from the valley, where food is the one perishable; it counts every perishable cargo.
   state.report.depotFoodSpoiled = 0;
   for (const [id, node] of Object.entries(state.nodes)) {
     const atDepot = isDepot(id);
-    const waste = Math.floor(node.stock.food * foodLossRate * (atDepot ? depotFoodLossFactor : 1));
-    if (atDepot) state.report.depotFoodSpoiled += waste;
-    node.stock.food -= waste;
-    state.report.spoiled.food += waste;
+    for (const cargo of CARGO_IDS) {
+      const perishable = CARGOS[cargo].perishable;
+      if (!perishable || !node.stock?.[cargo]) continue;
+      const lossRate = state.weather === 'heatwave' ? perishable.heat : perishable.rate;
+      const waste = Math.floor(node.stock[cargo] * lossRate * (atDepot ? depotFoodLossFactor : 1));
+      if (atDepot) state.report.depotFoodSpoiled += waste;
+      node.stock[cargo] -= waste;
+      state.report.spoiled[cargo] += waste;
+    }
   }
   // Stock left at each stop once the day is done: after loading, unloading and spoilage.
   state.report.closingStock = Object.fromEntries(Object.entries(state.nodes)
@@ -672,8 +710,8 @@ export function advanceDay(previous, { depotFoodLossFactor = 1, projectedWeather
   state.marketHistory ??= {};
   for (const market of marketsFor(state)) {
     const demand = state.report.demand[market];
-    const missed = demand.food + demand.materials - regularPallets(state.report, market);
-    const total = demand.food + demand.materials;
+    const missed = sumCargos(demand) - regularPallets(state.report, market);
+    const total = sumCargos(demand);
     const fill = total ? regularPallets(state.report, market) / total : null;
     const serviceChange = fill === null ? 0 : clamp(previous.nodes[market].reputation + serviceConfidence(fill), 10, 100) - previous.nodes[market].reputation;
     const entry = { day: state.day, rival: state.report.rival?.routes.filter(r => r.market === market), missed, demand, withheld: state.report.withheld[market], terms: state.nodes[market].terms, poorDays: state.nodes[market].poorDays, pausedThrough: state.nodes[market].pausedThrough, serviceChange, before: previous.nodes[market].reputation, after: state.nodes[market].reputation };
@@ -738,7 +776,7 @@ export function openRegion(state, id) {
   const nodes = { ...state.nodes }, lanes = { ...state.lanes };
   for (const node of region.nodes) {
     nodes[node.id] ??= { stock: { ...cargoCounts(), ...region.depots?.[node.id]?.opening },
-      demand: region.orders?.[node.id] ? { ...region.orders[node.id] } : cargoCounts(), reputation: 60 };
+      demand: { ...cargoCounts(), ...region.orders?.[node.id] }, reputation: 60 };
   }
   for (const lane of region.lanes) lanes[lane.id] ??= { trucks: 0, ids: [] };
   return { ...state, nodes, lanes };
@@ -811,7 +849,7 @@ function summarizeForecast(states, opening) {
   const mean = fn => states.reduce((sum, state) => sum + fn(state), 0) / states.length;
   const markets = Object.fromEntries(marketsFor(first).map(id => [id, {
     delivered: mean(s => regularPallets(s.report, id)),
-    ordered: mean(s => s.report.demand[id].food + s.report.demand[id].materials),
+    ordered: mean(s => sumCargos(s.report.demand[id])),
     confidence: mean(s => s.nodes[id].reputation),
     withheld: mean(s => s.report.withheld[id]),
   }]));
@@ -854,12 +892,12 @@ function summarizeForecast(states, opening) {
     }
   }
   return { day: first.day,
-    delivered: mean(s=>s.report.delivered.food+s.report.delivered.materials+Object.values(s.report.beams).reduce((v,b)=>v+STEEL_PER_BEAM*b.delivered,0)),
+    delivered: mean(s=>sumCargos(s.report.delivered)+Object.values(s.report.beams).reduce((v,b)=>v+STEEL_PER_BEAM*b.delivered,0)),
     operatingProfit: mean(s=>s.report.revenue-s.report.fuel-s.report.service),
     weather: states.every(s=>s.weather===first.weather)?first.weather:null,
     deadlines: opening.contracts.filter(c=>c.status==='active' && c.dueDay===first.day).map(c=>c.nodeId),
     breakdownRisks, markets, beams, pickups, laneLoads, depotDemand, westbankRival: mean(s => Number(Boolean(s.growth?.tidewayFirst))), shop: Object.values(shop),
-    disruptions: first.report.disruptions, cash: mean(s => s.cash), spoiled: mean(s => s.report.spoiled.food),
+    disruptions: first.report.disruptions, cash: mean(s => s.cash), spoiled: mean(s => sumCargos(s.report.spoiled)),
     laneLoss: mean(s => Number(s.report.shop.some(truck => truck.laneId !== 'idle'))),
   };
 }
@@ -915,8 +953,7 @@ export function catchUp(previous, now) {
     for (let block = 0; block < blocks; block++) {
       for (const { id, from, to, cargo } of AWAY_LANES.filter(l => state.lanes[l.id])) {
         const stock = state.nodes[from].stock, depot = state.nodes[to].stock, limit = depotLimit(to, cargo);
-        const capacity = roster(state, id).reduce((n, t) => n + (t.type !== 'flatbed' ? AWAY_PALLETS_PER_TRUCK
-          : cargo === 'food' ? 1 : 3), 0);
+        const capacity = roster(state, id).reduce((n, t) => n + (CARGOS[cargo].away?.[t.type] ?? AWAY_PALLETS_PER_TRUCK), 0);
         const pallets = Math.max(0, Math.min(stock[cargo], capacity, limit - depot[cargo]));
         if (pallets<capacity) limits[id]=depot[cargo]+pallets>=limit?'Depot full':'Supplier stock exhausted';
         stock[cargo] -= pallets;
@@ -929,7 +966,7 @@ export function catchUp(previous, now) {
     state.awayUnread=true;
     const open = DEPOT_IDS.filter(id => state.nodes[id]);
     const depotWord = open.length === 1 ? MAP.short?.[open[0]] ?? nodeName(open[0]) : 'the depots';
-    state.awayEntry={day:state.day,type:'depot',title:'Away work reached '+depotWord,detail:moved.food+' food and '+moved.materials+' materials in '+blocks+' batches.'};
+    state.awayEntry={day:state.day,type:'depot',title:'Away work reached '+depotWord,detail:listCargos(moved)+' in '+blocks+' batches.'};
   }
   return { state, away: { blocks, duration:gap, limits, capped: awayEnabled && gap > OFFLINE_LIMIT, moved } };
 }

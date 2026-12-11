@@ -1,9 +1,9 @@
 // Playtest shortcuts: open everything and skip ahead. Only reachable from the debug panel,
 // which shows when the game is opened with ?debug (see dispatch.js).
-import { advanceDay, openRegion, REGIONS, MAP, FAIRHAVEN, FAIRHAVEN_ROUTE } from './sim.js';
+import { advanceDay, openRegion, REGIONS, MAP, FAIRHAVEN, FAIRHAVEN_ROUTE, cargoCounts } from './sim.js';
 import { SITES } from './growth.js';
 
-const emptyNode = () => ({ stock: { food: 0, materials: 0 }, demand: { food: 0, materials: 0 }, reputation: 60 });
+const emptyNode = () => ({ stock: cargoCounts(), demand: cargoCounts(), reputation: 60 });
 
 // Every region, plus the valley's Fairhaven and expansion sites, joins the network with no trucks.
 export function unlockEverything(state) {
