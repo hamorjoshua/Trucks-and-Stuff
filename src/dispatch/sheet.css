@@ -374,6 +374,7 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 
 /* Selected: deeper ink edge + subtle warm brass halo */
 .roads .road.selected { filter: drop-shadow(0 0 2px #c8963e); }
+.roads .road.selected:has(.trace) { filter: none; }
 .roads .road.selected .casing { stroke: #1a1612; stroke-width: 6.4px; }
 .roads .road.selected .trace  { stroke: #ffffff; stroke-width: 3.6px; }
 

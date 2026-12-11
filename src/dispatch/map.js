@@ -43,6 +43,16 @@ const tracks = {
   'quarry-lakeside': [[86,77.2],[80,75.8],[73,77.5],[66,78.9],[58,78.6],[49.0,77.5]],
   'crossroads-westbank-materials': [[45.7,50.0],[41,49.7],[36,50.4],[30,49.4],[24,48.0],[18,47.6],[12,47.3],[7,47.6]],
 };
+// Every road into a town ends at that town's one junction point, so the lines meet exactly.
+const hubs = {
+  cedar: [14.5, 30.0], steelworks: [80.0, 28.2], crossroads: [45.7, 50.0], northmarket: [77.2, 51.8],
+  bayport: [16.0, 63.8], lakeside: [49.0, 77.5], quarry: [86, 77.2], fairhaven: [45, 26.8], westbank: [7, 47.6],
+};
+for (const [id, p] of Object.entries(tracks)) {
+  const [from, to] = id.split('-');
+  p[0] = hubs[from];
+  p[p.length - 1] = hubs[to];
+}
 const track = id => tracks[id];
 const round = n => Math.round(n * 100) / 100;
 // A smooth curve through every traced point (Catmull-Rom as cubic Béziers).
@@ -82,7 +92,7 @@ function atlas(state, forecast, selected) {
   const groups = [...corridors.values()].map(group => ({
     group, lead: group.find(lane => lane.id === selected) ?? group[0],
   })).sort((a,b) => Number(a.lead.id === selected) - Number(b.lead.id === selected));
-  const roads = groups
+  const roadParts = groups
     .map(({group, lead: l}) => {
       const active = l.id === selected;
       const runs = group.map(lane => forecast.lanes[lane.id]);
@@ -91,9 +101,15 @@ function atlas(state, forecast, selected) {
       const d = path(l);
       const crew=group.flatMap(lane => state.lanes[lane.id].ids).map(id=>state.fleet.find(t=>t.id===id));
       const tokens=crew.map((t,j)=>`<g transform="translate(${j*2.2} 0) scale(.11)">${truckMark(t.type)}</g>`).join('');
-      return `<g class="road ${l.cargo} ${kind} ${active ? 'selected' : ''} ${short ? 'shortage' : ''}"><path class="casing" d="${d}"/><path class="trace" d="${d}"/><g class="assigned-tokens" transform="translate(${tokenAnchor(l)})">${tokens}${group.some(lane => lane.id === state.priority)?'<text font-size="3">⚑</text>':''}</g></g>`;
-    })
-    .join('');
+      const cls = `road ${l.cargo} ${kind} ${active ? 'selected' : ''} ${short ? 'shortage' : ''}`;
+      return { active, casing: `<g class="${cls}"><path class="casing" d="${d}"/></g>`,
+        trace: `<g class="${cls}"><path class="trace" d="${d}"/><g class="assigned-tokens" transform="translate(${tokenAnchor(l)})">${tokens}${group.some(lane => lane.id === state.priority)?'<text font-size="3">⚑</text>':''}</g></g>` };
+    });
+  // All dark edges first, then all white centres, so roads that share a town join into one
+  // white junction instead of each edge cutting across the others. The selected road sits on top.
+  const layer = (list, part) => list.map(r => r[part]).join('');
+  const rest = roadParts.filter(r => !r.active), top = roadParts.filter(r => r.active);
+  const roads = layer(rest, 'casing') + layer(rest, 'trace') + layer(top, 'casing') + layer(top, 'trace');
   const keys = groups
     .map(
       ({lead: l}) =>
