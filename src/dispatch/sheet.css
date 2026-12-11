@@ -948,3 +948,7 @@ dialog .route-sheet > .sheet-banner { margin-bottom: 6px; }
 /* Regions not painted yet: a snowfield for the north, plain paper otherwise. */
 .map-surface.snowfield { background: radial-gradient(ellipse at 30% 20%, #ffffff, transparent 55%), radial-gradient(ellipse at 75% 70%, #f6f9fb, transparent 60%), linear-gradient(180deg, #e8eef1, #d9e2e6); }
 .map-surface.unpainted { background: linear-gradient(180deg, #ece3cc, #ddd0b0); }
+/* Debug panel and its button on the atlas. */
+.debug-button { margin-right: 6px; background: #7a2f22 !important; color: #fff !important; }
+.debug-note { margin: 0 0 8px; font: 400 12.5px/17px var(--sans); color: var(--ink-600); }
+.debug-day input { width: 84px; padding: 6px 8px; border: 1px solid var(--rule-hard); border-radius: 6px; background: #fff; font: 600 14px var(--sans); text-align: right; }

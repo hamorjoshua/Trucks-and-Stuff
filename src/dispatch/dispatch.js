@@ -43,6 +43,7 @@ import {
   openRegion,
 } from '../sim.js';
 import { condition, overhaulTruck, wearKm, OVERHAUL_COST } from '../upkeep.js';
+import { unlockEverything, jumpTo, addCash } from '../debug.js';
 import { icon } from '../icons.js';
 import { alertChain, gapKey, nextGap, shortageCause } from './alerts.js';
 import { loadNote } from './docket.js';
@@ -308,6 +309,16 @@ function roadForecast(lanes) {
   }).join('');
   return forecastBox(forecast.day,pillRow(sharedPills)+list(shared)+boxes,'road-forecast');
 }
+// Debug mode: ?debug turns on a Debug button on the atlas (remembered on this device);
+// ?debug=off turns it off again.
+const debugMode = (() => {
+  const flag = new URLSearchParams(location.search).get('debug');
+  try {
+    if (flag === 'off') localStorage.removeItem('trucks-debug');
+    else if (flag !== null) localStorage.setItem('trucks-debug', '1');
+    return localStorage.getItem('trucks-debug') === '1';
+  } catch { return flag !== null && flag !== 'off'; }
+})();
 // The regions this company has opened, left to right, and the one the atlas is showing.
 let regionIndex = 0;
 const openRegions = () => REGIONS.filter(r => r.nodes.some(n => state.nodes[n.id]));
@@ -325,7 +336,7 @@ function mapScreen() {
   const boardLabel = state.stopCard ? 'Clock stopped' : notices ? 'Board · '+notices : 'Board';
   return `<main class="map-page"><header class="atlas-title">
     <div class="atlas-pill"><small class="atlas-date">Day ${forecast.day} forecast · ${CONDITIONS[forecast.weather].name}</small><h1 class="sr-only">Freight atlas</h1></div>
-    <div class="atlas-tools">${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':'')+(notices?' has-notices':''),'aria-label="Dispatch board, '+(state.stopCard?'clock stopped: '+escapeText(state.stopCard)+', ':'')+notices+' road notices"')}
+    <div class="atlas-tools">${debugMode ? button('debug', 'Debug', '', 'frame-button debug-button') : ''}${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':'')+(notices?' has-notices':''),'aria-label="Dispatch board, '+(state.stopCard?'clock stopped: '+escapeText(state.stopCard)+', ':'')+notices+' road notices"')}
     </div></header>
     ${atlas(state,forecast,laneId,region,region.atlas.image ? atlasArt[`../art/print/${region.atlas.image}`] : null)}${regionArrows(regions, regionIndex)}</main>`;
 }
@@ -837,6 +848,13 @@ function panelContent(kind, key) {
     const dockCard = `<article class="buy-card dock-card"><header>${icon('warehouse')}<h3>Loading dock</h3>${button('dock', state.loadingDock ? 'Built' : money(LOADING_DOCK_COST) + ' ›', '', 'price-pill', dock===state ? 'disabled' : '')}</header>${dock===state ? '' : '<footer>' + lensRow(baseline,decisionLens(dock)) + investment(dock) + '</footer>'}</article>`;
     return ['Purchases',catalogue.join('')+dockCard];
   }
+  if (kind === 'debug')
+    return ['Debug', `<section class="depot-ops debug-panel"><p class="debug-note">Playtest shortcuts. Jumping runs every day in between with the fleet as it stands.</p>
+      <label class="pick fact debug-day"><span>Jump to day</span><input id="debug-day" type="number" min="${state.day + 1}" value="${Math.max(112, state.day + 1)}" inputmode="numeric"></label>`+
+      pick('debug-jump','','Unlock everything and jump','Go')+
+      pick('debug-week','','Jump ahead 7 days','Go')+
+      pick('debug-unlock','','Unlock every region and site','Go')+
+      pick('debug-cash','','Add $10,000',money(state.cash))+'</section>'];
   if (kind === 'rules')
     return [
       'Dispatch rules',
@@ -1019,6 +1037,16 @@ function take(a, k) {
       openPanel('truck', next.fleet.at(-1).id);
     } else restoreSpendingOrigin(quote);
     directFeedback(quote.action,quote.label,quote.cost);
+    return;
+  }
+  if (a === 'debug') { openPanel('debug'); return; }
+  if (a.startsWith('debug-')) {
+    const target = Math.max(state.day + 1, Number(document.getElementById('debug-day')?.value) || 112);
+    const next = a === 'debug-jump' ? jumpTo(unlockEverything(state), target) : a === 'debug-week' ? jumpTo(state, state.day + 7)
+      : a === 'debug-unlock' ? unlockEverything(state) : addCash(state, 10000);
+    update(next);
+    refreshPanel();
+    announce(a === 'debug-cash' ? 'Added $10,000' : a === 'debug-unlock' ? 'Every region and site is open' : 'Now on day ' + state.day);
     return;
   }
   if (a === 'flip-region') { regionIndex = Number(k); Object.assign(mapView, { s: 1, x: 0, y: 0 }); close(); render(); return; }
