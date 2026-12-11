@@ -892,3 +892,7 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 /* Every popup opens at the same height, just below the top of the map; growing only adds length. */
 dialog[open] { top: calc(var(--sheet-top, var(--map-top, 112px)) + 8px); bottom: auto; margin: 0 auto;
   max-height: calc(100dvh - var(--sheet-top, var(--map-top, 112px)) - var(--map-bottom, 64px) - 16px); }
+
+/* Route forecast: the truck rows sit closer under their commodity. */
+.forecast-box .route-roster { margin-top: 0; }
+.forecast-box .route-roster > .roster-item:first-child .roster-row { padding-top: 4px !important; }
