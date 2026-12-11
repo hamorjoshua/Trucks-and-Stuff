@@ -231,14 +231,15 @@ dialog .panel-body .sheet-banner {
 }
 dialog .route-sheet > .sheet-banner { margin-top: 0; }
 .sheet-banner.has-stock { min-height: 104px; }
-.sheet-banner.has-stock::after {
+.banner-stock { position: absolute; inset: 4px 10px 4px auto; z-index: 1; display: grid; align-items: center; }
+.banner-stock::before {
   content: '';
   position: absolute;
-  inset: 0 0 0 54%;
-  background: linear-gradient(90deg, transparent, rgba(243,237,224,.82) 32%, rgba(243,237,224,.94));
+  inset: -4px -10px -4px -38px;
+  z-index: -1;
+  background: linear-gradient(90deg, transparent, rgba(243,237,224,.88) 36px, rgba(243,237,224,.94));
   pointer-events: none;
 }
-.banner-stock { position: absolute; inset: 4px 10px 4px auto; z-index: 1; display: grid; align-items: center; }
 .banner-stock .station-now { margin: 0; padding: 0; border: 0; background: none; gap: 2px; }
 .banner-stock .station-now > h3 {
   margin: 0 !important; font: 700 9.5px/12px var(--sans) !important;
