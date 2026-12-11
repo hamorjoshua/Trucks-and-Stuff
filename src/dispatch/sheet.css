@@ -363,18 +363,15 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
+.roads .road,
+.roads .road.reserve,
+.roads .road.running { opacity: 1; }
 .roads .road .casing { stroke: #2a241d; stroke-width: 5.2px; }
 .roads .road .trace  { stroke: #fcf9f2; stroke-width: 3px; stroke-dasharray: none; }
 .roads .road .ruled  { display: none; } /* drop legacy dashed centerline */
 
-/* Idle / Reserve: quiet translucent white double-line */
-.roads .road.reserve { opacity: .55; }
-.roads .road.reserve .casing { stroke: #3b342b; stroke-width: 4.6px; }
-.roads .road.reserve .trace  { stroke: #f7f2e6; stroke-width: 2.6px; }
-
-/* Running: full-opacity crisp white (no per-commodity color fills) */
-.roads .road.running { opacity: 1; }
-.roads .road.running .trace { stroke: #fcf9f2; }
+/* Preserve the flatbed crossbars on assigned truck tokens. */
+.roads .assigned-tokens path { fill: none; stroke: #5b3f22; }
 
 /* Selected: deeper ink edge + subtle warm brass halo */
 .roads .road.selected { filter: drop-shadow(0 0 2px #c8963e); }

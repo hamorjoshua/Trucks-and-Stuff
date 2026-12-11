@@ -30,6 +30,16 @@ export function mark(key) {
   return `<svg class="field-mark" viewBox="0 0 24 24" aria-hidden="true">${shapes[key]}</svg>`;
 }
 
+// Overhead trucks face +x so their cabs follow the motion path.
 export function truckMark(type) {
-  return `<g class="field-mark" aria-hidden="true">${shapes[type]}</g>`;
+  const body =
+    type === 'refrigerated'
+      ? '<rect x="-7" y="-3.2" width="9.2" height="6.4" rx="1" fill="#f7f4ec" stroke="#1e2428" stroke-width=".9"/><rect x="0.2" y="-2.2" width="1.4" height="4.4" rx=".4" fill="#6d8798"/>'
+      : type === 'flatbed'
+      ? '<rect x="-7" y="-3.2" width="9.2" height="6.4" rx=".8" fill="#c79e6b" stroke="#1e2428" stroke-width=".9"/><path d="M-5.2 -2.6v5.2M-2.6 -2.6v5.2M0 -2.6v5.2" stroke="#5b3f22" stroke-width=".8"/>'
+      : '<rect x="-7" y="-3.2" width="9.2" height="6.4" rx="1" fill="#d4a348" stroke="#1e2428" stroke-width=".9"/>';
+  const cab =
+    '<rect x="2.6" y="-2.7" width="3.8" height="5.4" rx="1.1" fill="#2b3f4a" stroke="#1e2428" stroke-width=".9"/>' +
+    '<rect x="4.3" y="-2.0" width="1.2" height="4.0" rx=".4" fill="#d9e5ec"/>';
+  return body + cab;
 }

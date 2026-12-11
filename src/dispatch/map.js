@@ -90,7 +90,7 @@ function atlas(state, forecast, selected) {
       const short = forecast.shortage.some((s) => s.nodeId === l.to && group.some(lane => lane.cargo === s.cargo));
       const d = path(l);
       const crew=group.flatMap(lane => state.lanes[lane.id].ids).map(id=>state.fleet.find(t=>t.id===id));
-      const tokens=crew.map((t,j)=>`<g transform="translate(${j*2.35} 0) scale(.12)">${truckMark(t.type)}</g>`).join('');
+      const tokens=crew.map((t,j)=>`<g transform="translate(${j*2.2} 0) scale(.11)">${truckMark(t.type)}</g>`).join('');
       return `<g class="road ${l.cargo} ${kind} ${active ? 'selected' : ''} ${short ? 'shortage' : ''}"><path class="casing" d="${d}"/><path class="trace" d="${d}"/>${short?`<path class="short-end" d="${d}" pathLength="100" stroke-dasharray="0 78 22 100"/>`:''}<g class="assigned-tokens" transform="translate(${tokenAnchor(l)})">${tokens}${group.some(lane => lane.id === state.priority)?'<text font-size="3">⚑</text>':''}</g></g>`;
     })
     .join('');
@@ -104,7 +104,9 @@ function atlas(state, forecast, selected) {
     `<g class="moving-lorry" opacity="${t.loaded < t.capacity ? .68 : 1}"><title>No. ${t.id} · ${t.type} · ${t.loaded}/${t.capacity}</title>
       <animateMotion dur="18s" begin="-${2 + i * 1.7 + j * 1.8}s" repeatCount="indefinite" keyPoints="0;1;1;0" keyTimes="0;.47;.53;1" calcMode="linear" rotate="auto" path="${path(l)}"/>
       <animate attributeName="opacity" values="${t.loaded < t.capacity ? .75 : 1};${t.loaded < t.capacity ? .75 : 1};.35;.35" keyTimes="0;.47;.53;1" dur="18s" begin="-${2 + i * 1.7 + j * 1.8}s" repeatCount="indefinite"/>
-      <g transform="translate(-2 -1) scale(.18)">${truckMark(t.type)}</g></g>`)).join('');
+      <g transform="scale(.15)"><g>
+        <animateTransform attributeName="transform" type="rotate" values="0;180" keyTimes="0;.53" calcMode="discrete" dur="18s" begin="-${2 + i * 1.7 + j * 1.8}s" repeatCount="indefinite"/>
+        ${truckMark(t.type)}</g></g></g>`)).join('');
   const nodes = allNodes.filter(n=>state.nodes[n.id]).map(n => {
     const [x,y] = points[n.id];
     const gaps = forecast.shortage.filter(g => g.nodeId === n.id);
