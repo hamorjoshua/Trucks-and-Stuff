@@ -9,7 +9,7 @@ import {
   LOADING_DOCK_COST,
   roster,
   truckLane,
-  truckPayload,
+  weatherOf, truckPayload,
   moveTruck,
   forecastDay,
   signFairhaven,
@@ -21,7 +21,7 @@ import {
   acceptContract,
   setPriority,
   forecastWeek,
-  openSite,
+  openSite, buyRegion, fitChains, CHAIN_COST, regionOf, depotLoadingLimit,
   buyReliefFood,
   firstCedarPickup,
   DEFAULT_SERVICE_LANE,
@@ -138,7 +138,7 @@ function roadLanes(lane) {
 }
 function tapDestination(truck, lane, lanes) {
   if (truckLane(state,truck.id) !== lane.id) return lane;
-  return lanes.find(l=>l.id!==lane.id && truckPayload(truck.type,l,forecast.weather,state.loadingDock)) ?? lane;
+  return lanes.find(l=>l.id!==lane.id && truckPayload(truck.type,l,weatherOf(forecast, l.from),state.loadingDock, truck.chains)) ?? lane;
 }
 
 // Every truck as a small chip: body silhouette, number, and what it would carry on this route.
@@ -151,9 +151,9 @@ function truckChips(lane) {
     const home = truckLane(state, t.id);
     const here = home === lane.id;
     const target = tapDestination(t,lane,lanes);
-    const payload = truckPayload(t.type,target,forecast.weather,state.loadingDock);
+    const payload = truckPayload(t.type,target,weatherOf(forecast, target.from),state.loadingDock, t.chains);
     const unit = unitShort(target.cargo);
-    const movable = !t.shopDays && lanes.some(l=>l.id!==home && truckPayload(t.type,l,forecast.weather,state.loadingDock));
+    const movable = !t.shopDays && lanes.some(l=>l.id!==home && truckPayload(t.type,l,weatherOf(forecast, l.from),state.loadingDock, t.chains));
     const hint = t.shopDays ? 'In workshop' : target.id === home ? 'Already assigned' : 'Tap to assign to '+cargoName[target.cargo];
     return `<button type="button" class="truck-chip cargo-${laneById(home)?.cargo ?? 'idle'}${here ? ' here' : ''}${!movable ? ' blocked' : ''}" data-truck="${t.id}" ${movable?'':'aria-disabled="true"'}
       aria-label="No. ${no(t.id)}, ${TRUCK_TYPES[t.type].label}, ${payload} ${unit}. ${hint}.">
@@ -200,7 +200,7 @@ function assignToRoute(id, targetLaneId = laneId) {
     return;
   }
   if (truck.shopDays) { announce('No. ' + no(id) + ' is in the workshop.'); return; }
-  if (!truckPayload(truck.type, lane, forecast.weather, state.loadingDock)) {
+  if (!truckPayload(truck.type, lane, weatherOf(forecast, lane.from), state.loadingDock, truck.chains)) {
     announce('No. ' + no(id) + ' cannot carry ' + cargoName[lane.cargo].toLowerCase() + '.'); return;
   }
   // Keep the trucks where they were on screen, so several can be tapped in a row.
@@ -216,7 +216,7 @@ function assignToRoute(id, targetLaneId = laneId) {
 // take truck space, the loading dock that adds it, fuel prices, closures, loading limits and
 // supply cut at the route's source. Nothing shows on an ordinary day.
 function routeConditions(lane, run) {
-  const w = forecast.weather, day = forecast.day, unit = lane.cargo === 'beams' ? 'beams' : 'pallets';
+  const w = weatherOf(forecast, lane.from), day = forecast.day, unit = lane.cargo === 'beams' ? 'beams' : 'pallets';
   const notices = networkNotices(state).filter(n => n.start <= day && n.end >= day);
   const items = [], pills = [];
   const add = (glyph, name, effect, kind = 'warn') => items.push(`<li class="${kind}">${icon(glyph)}<b>${name}</b><span>${effect}</span></li>`);
@@ -226,6 +226,7 @@ function routeConditions(lane, run) {
     pills.push(condPill('CLOSED', notice ? `${DISRUPTIONS[notice.kind].name}: closed through day ${notice.end}.`
       : lane.cargo === 'beams' ? 'Bridge weight limit: no beam runs tomorrow.' : 'Road closed tomorrow.'));
   }
+  if (regionOf(lane.from).conditions?.[w]) pills.push(condPill(w.replaceAll('-', ' ').toUpperCase(), CONDITIONS[w].detail));
   if (w === 'rain' && CARGOS[lane.cargo].stocked) pills.push(condPill('RAIN', 'Heavy rain: trucks carry 2 fewer pallets per run (−2 plt/truck).'));
   const ice = iceSpaces('standard', lane, w);
   // A long run's ice is marked by the LONG pill beside the distance instead.
@@ -235,7 +236,7 @@ function routeConditions(lane, run) {
     add('warehouse', 'Loading dock', `+${LOADING_DOCK_PALLETS} plt/truck`, 'good');
   if (w === 'fuel-spike') add('fuel', 'Fuel spike', '+35% fuel');
   const crew = notices.find(n => DISRUPTIONS[n.kind].limit);
-  if (crew && isDepot(lane.from)) add('boxes', 'Loading crew short', `${short[lane.from]} loads ${DISRUPTIONS[crew.kind].limit} plt/day in all`);
+  if (crew && lane.from === DEPOT_IDS[0]) add('boxes', 'Loading crew short', `${short[lane.from]} loads ${DISRUPTIONS[crew.kind].limit} plt/day in all`);
   if (w === 'heatwave' && lane.from === 'cedar') add('thermometer', 'Heatwave', 'Cedar Farms −8 plt/day');
   if (w === 'port-backlog' && lane.from === 'bayport') add('anchor', 'Port backlog', 'Bayport −8 plt/day');
   const rival = forecast.rival?.routes.find(r => r.lane === lane.id);
@@ -256,6 +257,8 @@ const pillRow = pills => pills.length ? `<div class="cond-pills">${pills.join(''
 // Supplier towns: the heat at Cedar and any crew shortage, strike or stoppage running tomorrow.
 function townPills(id) {
   const day = forecast.day, pills = [];
+  const w = weatherOf(forecast, id);
+  if (regionOf(id).conditions?.[w]) pills.push(condPill(w.replaceAll('-', ' ').toUpperCase(), CONDITIONS[w].detail));
   if (id === 'cedar' && forecast.weather === 'heatwave')
     pills.push(condPill('HEAT', 'Heatwave: Cedar packs 8 fewer food pallets (−8 plt/day), and food spoils faster in storage.'));
   for (const n of networkNotices(state).filter(n => n.start <= day && n.end >= day)) {
@@ -273,14 +276,16 @@ function townPills(id) {
 function laneEarnings(lane) {
   const run = forecast.lanes[lane.id];
   const unit = unitShort(lane.cargo);
-  const rate = FUEL_RATE * (forecast.weather === 'fuel-spike' ? FUEL_SPIKE : 1);
+  const weather = weatherOf(forecast, lane.from);
+  const rate = FUEL_RATE * (weather === 'fuel-spike' ? FUEL_SPIKE : CONDITIONS[weather].fuel ?? 1);
   const trucks = run.dispatched;
   const fuelWork = trucks ? `${trucks} ${trucks === 1 ? 'truck' : 'trucks'} × ${lane.km * 2} km round trip × $${rate.toFixed(2)}/km` :
     'No truck loads, so none drives';
   const depot = isDepot(lane.to);
-  const premium = lane.cargo === 'beams' || depot ? 1 : 0.85 + state.nodes[lane.to].reputation / 400;
+  const premium = lane.cargo === 'beams' || depot ? 1 : regionOf(lane.to).tariff?.multiplier ?? (0.85 + state.nodes[lane.to].reputation / 400);
   const revenue = depot ? 0 : Math.round(run.quantity * CARGOS[lane.cargo].rate * premium);
   const payWork = depot ? 'Paid at the market, not the depot · earns when it goes on to a market' :
+    regionOf(lane.to).tariff ? `${run.quantity} ${unit} × $${(CARGOS[lane.cargo].rate * premium).toFixed(2)} government rate` :
     premium === 1 ? `${run.quantity} ${unit} × $${CARGOS[lane.cargo].rate}` :
     `${run.quantity} ${unit} × $${(CARGOS[lane.cargo].rate * premium).toFixed(2)} · $${CARGOS[lane.cargo].rate} at ${short[lane.to]}’s confidence of ${state.nodes[lane.to].reputation}`;
   return { revenue, fuel: run.fuel, work: `<p><b>${cargoName[lane.cargo]}</b> · ${payWork} = ${money(revenue)}<br>${fuelWork} = ${money(run.fuel)}</p>` };
@@ -341,7 +346,7 @@ function mapScreen() {
   const notices = networkNotices(state).length;
   const boardLabel = state.stopCard ? 'Clock stopped' : notices ? 'Board · '+notices : 'Board';
   return `<main class="map-page"><header class="atlas-title">
-    <div class="atlas-pill"><small class="atlas-date">Day ${forecast.day} forecast · ${CONDITIONS[forecast.weather].name}</small><h1 class="sr-only">Freight atlas</h1></div>
+    <div class="atlas-pill"><small class="atlas-date">Day ${forecast.day} forecast · ${CONDITIONS[weatherOf(forecast, region.nodes[0].id)].name}</small><h1 class="sr-only">Freight atlas</h1></div>
     <div class="atlas-tools">${debugMode ? button('debug', 'Debug', '', 'frame-button debug-button') : ''}${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':'')+(notices?' has-notices':''),'aria-label="Dispatch board, '+(state.stopCard?'clock stopped: '+escapeText(state.stopCard)+', ':'')+notices+' road notices"')}
     </div></header>
     ${atlas(state,forecast,laneId,region,region.atlas.image ? atlasArt[`../art/print/${region.atlas.image}`] : null)}${regionArrows(regions, regionIndex)}</main>`;
@@ -511,6 +516,7 @@ function pick(action, key, label, value, disabled = false, cls = '') {
   return button(action, `<span>${label}</span><b>${value}</b>`, key, 'pick' + (cls ? ' ' + cls : ''), disabled ? 'disabled' : '');
 }
 const bodyTraits = {
+  tanker: 'A dedicated tank body for heating fuel. Carries 22 pallets per trip in clear weather.',
   standard: 'The all-rounder. Loses space to ice on long or hot food runs.',
   refrigerated: 'Keeps its full food load on long and hot runs. Carries less of everything else.',
   flatbed: 'Open deck: best for materials and the only body that carries beams. Poor for fresh food.',
@@ -520,9 +526,9 @@ const loadUnit = (cargo, n) => CARGOS[cargo]?.unit ? unitWord(cargo, n) : 'plt';
 function specSheet(type) {
   const cell = (cargo) => { const n = truckCapacity(type, cargo);
     return `<div class="spec${n ? '' : ' none'}">${icon(cargoIcon[cargo])}<b>${n ? n + ' ' + loadUnit(cargo, n) : '—'}</b><small>${cargoName[cargo]}</small></div>`; };
-  return `<div class="spec-sheet">${cargosInPlay().map(cell).join('')}</div><p class="spec-trait">${bodyTraits[type]}</p>`;
+  return `<div class="spec-sheet">${cargosInPlay(state).map(cell).join('')}</div><p class="spec-trait">${bodyTraits[type]}</p>`;
 }
-const specLine = (type) => cargosInPlay()
+const specLine = (type) => cargosInPlay(state)
   .filter((cargo) => truckCapacity(type, cargo))
   .map((cargo) => `${cargoName[cargo]} ${truckCapacity(type, cargo)}`).join(' · ');
 function nearestRoad(hit, x, y) {
@@ -559,11 +565,11 @@ function lensRow(before, after) {
 function depotOps(id) {
   const outbound=activeLanes(state).filter(l=>l.from===id);
   const loaded=outbound.reduce((v,l)=>v+forecast.lanes[l.id].quantity,0);
-  const limit=forecast.disruptions.map(d=>DISRUPTIONS[d.kind].limit).find(Boolean);
+  const limit = Math.min(depotLoadingLimit(forecast, id), id === DEPOT_IDS[0] ? forecast.disruptions.map(d => DISRUPTIONS[d.kind].limit).find(Boolean) ?? Infinity : Infinity);
   const fact=(label,value)=>`<div class="pick fact"><span>${label}</span><b>${value}</b></div>`;
   return '<section class="depot-ops"><h3>Depot operations</h3>'+
     fact('Shop',forecast.shop.length?forecast.shop.map(t=>'No. '+t.id).join(', '):'None')+
-    fact('Loading crew',loaded+(limit?' of '+limit:'')+' plt'+(state.loadingDock?' · Dock +2':''))+
+    fact('Loading crew',loaded+(Number.isFinite(limit)?' of '+limit:'')+' plt'+(state.loadingDock?' · Dock +2':''))+
     pick('away','','Away work',state.awayEnabled?'On':'Off')+pick('buy','','Loading dock',state.loadingDock?'Built':money(LOADING_DOCK_COST))+'</section>';
 }
 function routeName(id) {
@@ -581,7 +587,7 @@ function routeRows(truck, action) {
     const notes = [];
     if (lane.id !== 'idle') {
       if (option.blocked === 'closed') notes.push('<em class="tag stop">Road closed</em>');
-      const adjustment = loadNote(truck.type, lane, forecast.weather, state.loadingDock);
+      const adjustment = loadNote(truck.type, lane, weatherOf(forecast, lane.from), state.loadingDock, truck.chains);
       if (adjustment) notes.push('<em class="tag">' + adjustment + '</em>');
     }
     const profit = lens.profit - current.profit, delivered = lens.pallets - current.pallets;
@@ -775,7 +781,11 @@ function panelContent(kind, key) {
       risk('25','At risk',rep<=25,`At 25 or below the customer is at risk: it orders ${fewer(25)} fewer pallets of each cargo and pays ×${pay(25)} per pallet. A full day of deliveries earns back 3 confidence.`)}</div>`;
     const art = bannerImage(locationBanners[`../art/banners/locations/${key}.webp`], names[key]);
     const banner = sheetBanner(art, stationNow(state,forecast,key));
-    const confidence = forecast.demand[key]
+    const regionalConfidence = forecast.demand[key] && !regionOf(key).story;
+    const confidence = regionalConfidence
+      ? '<section class="conf-card"><div class="conf-head"><span class="kicker">Confidence</span><b>' + rep + ' / 100</b></div>' +
+        (key === 'field-hospital' ? '<p>Missing the medical order costs three additional confidence points.</p>' : '') + '</section>'
+      : forecast.demand[key]
       ? `<section class="conf-card" aria-label="Customer confidence and unlocks"><div class="conf-head"><span class="kicker">Confidence</span><span class="conf-score"><b>${rep}</b> / 100</span></div><div class="conf-bar" aria-hidden="true"><i style="width:${rep}%"></i></div><div class="thresholds" aria-label="Confidence unlocks">${
       milestone('40/70','Beams',70,'From day 15, at 40 confidence this market orders a steel beam after receiving 18 materials over three days. At 70 it orders two after 33 (27 in a strong materials season).')}${
       milestone(65,'Westbank',65,'Westbank’s route invitation needs Lakeside at 65 confidence and 620 materials delivered to Northmarket and Lakeside.')}${
@@ -798,6 +808,7 @@ function panelContent(kind, key) {
     return ['Dispatch No. '+no(truck.id),
       '<div class="truck-profile">'+truckArt(truck.type)+'<div><strong>'+TRUCK_TYPES[truck.type].label+'</strong><small>'+routeName(at)+'</small>'+
       '<small class="lifetime">'+number(truck.odometer ?? wearKm(truck))+' km lifetime</small></div></div>'+
+      (state.nodes.summit ? pick('chains',truck.id,'Snow chains · restore 3 pallets in snow',truck.chains?'Fitted':money(CHAIN_COST),Boolean(truck.chains)||state.cash<CHAIN_COST) : '')+
       pick('repair',truck.id,'Overhaul · '+number(km)+' km wear',truck.shopDays?'<span class="status-pill">Booked</span>':money(OVERHAUL_COST),overhaulTruck(state,truck.id)===state).replace('class="pick"','class="pick overhaul '+risk+'"')+
       routeRows(truck,'move')+'<details><summary>Body specifications</summary>'+specSheet(truck.type)+'</details>'];
   }
@@ -849,12 +860,12 @@ function panelContent(kind, key) {
       const week=forecastWeek(proposed);
       return '<small>Seven days · '+delta(Math.round(week.reduce((n,d,i)=>n+d.delivered-currentWeek[i].delivered,0)))+' pallets · '+money(Math.round(week.reduce((n,d,i)=>n+d.operatingProfit-currentWeek[i].operatingProfit,0)))+' profit</small>';
     };
-    const catalogue=Object.entries(TRUCK_TYPES).map(([type,body])=>{
+    const catalogue=Object.entries(TRUCK_TYPES).filter(([type]) => type !== 'tanker' || state.nodes.oilworks).map(([type,body])=>{
       const bought=buyTruck(state,type);
       let outlook='';
       if(bought!==state){
         const id=bought.fleet.at(-1).id;
-        const options=activeLanes(bought).filter(l=>truckPayload(type,l,forecast.weather,bought.loadingDock)).map(l=>{
+        const options=activeLanes(bought).filter(l=>truckPayload(type,l,weatherOf(forecast, l.from),bought.loadingDock)).map(l=>{
           const proposed=moveTruck(bought,id,l.id);
           return {l,proposed,lens:decisionLens(proposed)};
         }).sort((a,b)=>b.lens.pallets-a.lens.pallets||b.lens.profit-a.lens.profit);
@@ -1048,7 +1059,12 @@ function take(a, k) {
     }
     if (quote.action==='sign') activeLetter='fairhaven';
     update(next);
-    if (quote.action === 'open-site') {
+    if (quote.action === 'open-region') {
+      regionIndex = openRegions().findIndex(r => r.id === quote.actionKey);
+      Object.assign(mapView, { s: 1, x: 0, y: 0 });
+      close();
+      visit('map');
+    } else if (quote.action === 'open-site') {
       visit('map');
       showRoute(SITES[quote.actionKey].lane.id);
     } else if (quote.action === 'order') {
@@ -1112,10 +1128,12 @@ function take(a, k) {
     'apply-policy': [s=>({...s,...policy}),'Update pickup and shop cover policy'],
     move: [s=>moveTruck(s,Number(pending?.key),k),'No. '+no(pending?.key)+' → '+routeName(k)],
     priority: [s=>s.priority===priority?s:setPriority(s,priority),priority?'First dispatch · '+routeName(priority):'Clear first dispatch'],
+    chains: [s=>fitChains(s, Number(k)), 'Fit snow chains'],
     repair: [s=>overhaulTruck(s,Number(k)),'Overhaul No. '+no(k)],
     order: [s=>buyTruck(s,k),'Purchase '+k+' truck'],
     dock: [buyLoadingDock,'Build loading dock'],
     relief: [buyReliefFood,'Purchase wholesale food'],
+    'open-region': [s => buyRegion(s,k), 'Open ' + REGIONS.find(r => r.id === k)?.name],
     'open-site': [s=>openSite(s,k,donor,first),'Open '+(SITES[k]?.node ? short[SITES[k].node.id] : SITES[k]?.name)],
     sign: [s=>{
       const next=signFairhaven(s,truckLane(s,donor),donor);

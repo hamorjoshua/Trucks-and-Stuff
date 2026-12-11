@@ -1,6 +1,10 @@
 import { allNodes } from '../sim.js';
 // Solid field marks keep distinctive rooflines and truck bodies legible at 20 px.
 const shapes = {
+  'field-hospital': '<path d="M8 2h8v6h6v8h-6v6H8v-6H2V8h6z"/>',
+  garrison: '<path d="M2 6h4v3h3V6h6v3h3V6h4v15H2z"/><path class="cut" d="M10 21v-6h4v6"/>',
+  railhead: '<path d="M4 4h16v13H4zM2 22l4-5h3l-2 3h10l-2-3h3l4 5z"/><path class="cut" d="M7 8h10M7 13h2m6 0h2"/>',
+  tanker: '<rect x="1" y="6" width="14" height="10" rx="5"/><path d="M15 9h5l3 5v4h-8z"/><circle cx="5" cy="18" r="3"/><circle cx="18" cy="18" r="3"/>',
   calendar: '<path d="M2 5h20v17H2zM5 2h3v5H5zm11 0h3v5h-3z"/><path class="cut" d="M4 10h16m-14 4h4m3 0h4m-11 4h4"/>',
   route: '<path d="m12 5 3-4 3 4-3 4zm-10 12 3-4 3 4-3 4zm14 2 3-4 3 4-3 4z"/><path fill="none" stroke="currentColor" stroke-width="2" d="m5 17 5-11h4m-4 0 9 13"/>',
   map: '<path d="m2 5 6-3 8 3 6-3v16l-6 3-8-3-6 3z"/><path class="cut" d="M8 5v10m8-8v11M4 14l6-5 4 4 6-6"/>',

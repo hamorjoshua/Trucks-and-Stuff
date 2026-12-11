@@ -110,7 +110,7 @@ function atlas(state, forecast, selected, region = HOME, art = null) {
       `style="left:${x}%;top:${y}%"`);
   }).join('');
   const surface = art ? `style="--atlas-art:url('${art}')"` : '';
-  const unpainted = art ? '' : region.snow ? ' snowfield' : ' unpainted';
+  const unpainted = art ? '' : region.theme === 'war' ? ' warzone' : region.theme === 'snow' ? ' snowfield' : ' unpainted';
   return `<div class="atlas region-${region.id}"><div class="survey"><div class="map-surface${unpainted}" ${surface}>
     <svg class="roads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Freight routes">${roads}</svg>
     <svg class="roads lorries" viewBox="0 0 900 1600" aria-hidden="true">${trucks}</svg>

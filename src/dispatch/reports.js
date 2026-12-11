@@ -2,7 +2,7 @@ import {
   TRUCK_TYPES,
   STEEL_PER_BEAM,
   CARGOS,
-  CONDITIONS,
+  CONDITIONS, REGIONS,
   DISRUPTIONS,
   CEDAR_ORDER,
   LOADING_DOCK_PALLETS,
@@ -136,7 +136,9 @@ function shopItems(shop) {
 // Each day as a card: day and totals in the header, labelled rows for what shapes it.
 function dailyForecast(days, title) {
   const cards = days.map(d => {
-    const conditions = [CONDITIONS[d.weather]?.name ?? 'Variable', ...d.disruptions.map(n => DISRUPTIONS[n.kind].name), ...d.deadlines.map(id => NODE_NAMES[id].name + ' deadline')].join(' · ');
+    const regional = REGIONS.filter(r => Object.hasOwn(d.regionWeather ?? {}, r.id))
+      .map(r => r.name + ' · ' + (CONDITIONS[d.regionWeather[r.id]]?.name ?? 'Variable'));
+    const conditions = [CONDITIONS[d.weather]?.name ?? 'Variable', ...regional, ...d.disruptions.map(n => DISRUPTIONS[n.kind].name), ...d.deadlines.map(id => NODE_NAMES[id].name + ' deadline')].join(' · ');
     const risks = Object.entries(d.breakdownRisks ?? {}).map(([id, r]) => `<span class="pill amber">#${id} · ${Math.max(1, Math.round(r * 100))}%</span>`).join('');
     const beams = Object.entries(d.beams).filter(([, m]) => m.ordered).map(([id, m]) => `${NODE_NAMES[id].name} ${count(m.delivered)}/${count(m.ordered)}${Object.keys(m.reasons).length ? ' <small>(' + Object.keys(m.reasons).map(k => beamReasons[k] ?? k).join(', ') + ')</small>' : ''}`).join(' · ');
     const row = (label, value) => value ? `<div><dt>${label}</dt><dd>${value}</dd></div>` : '';

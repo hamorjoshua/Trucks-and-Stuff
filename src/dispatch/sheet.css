@@ -970,3 +970,5 @@ dialog .route-sheet > .sheet-banner { margin-bottom: 6px; }
 .debug-button { margin-right: 6px; background: #7a2f22 !important; color: #fff !important; }
 .debug-note { margin: 0 0 8px; font: 400 12.5px/17px var(--sans); color: var(--ink-600); }
 .debug-day input { width: 84px; padding: 6px 8px; border: 1px solid var(--rule-hard); border-radius: 6px; background: #fff; font: 600 14px var(--sans); text-align: right; }
+
+.map-surface.warzone { background: linear-gradient(135deg, #d5ccb1, #ada98d); }

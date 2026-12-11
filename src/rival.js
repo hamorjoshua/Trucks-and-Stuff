@@ -1,3 +1,4 @@
+import { regionOf } from './maps/index.js';
 // Tideway buys its own freight and shares one daily dispatch budget across all customers.
 export const RIVAL_DAY = 16;
 const cargos = ['food', 'materials'];
@@ -7,6 +8,7 @@ export function splitOrders(state, orders) {
   if (state.day < RIVAL_DAY) return;
   const routes = [];
   for (const [market, demand] of Object.entries(orders)) {
+    if (!regionOf(market).story) continue;
     const node = state.nodes[market];
     node.tideway ??= {};
     for (const cargo of cargos) {
@@ -79,6 +81,7 @@ export function dispatchRival(state, incidents) {
   }
   // On deadline day a customer can ask Tideway to finish a missed player booking.
   for (const job of state.contracts) {
+    if (!regionOf(job.nodeId).story) continue;
     if (job.status !== 'failed' || job.resolvedDay !== state.day || !['rush', 'surplus'].includes(job.kind)) continue;
     const progress = job.kind === 'rush' ? state.report.marketDeliveries[job.nodeId][job.cargo] : job.delivered;
     bid(job.nodeId, `crossroads-${job.nodeId}-${job.cargo}`, job.cargo, job.quantity - progress,
@@ -86,6 +89,7 @@ export function dispatchRival(state, incidents) {
   }
   // Expired crew and fair offers precede unfilled spot beams.
   for (const offer of state.offers) {
+    if (!regionOf(offer.nodeId).story) continue;
     if (offer.expiresDay !== state.day - 1 || !['rush', 'surplus'].includes(offer.kind)) continue;
     bid(offer.nodeId, `crossroads-${offer.nodeId}-${offer.cargo}`, offer.cargo, offer.quantity,
       offer.kind === 'rush' ? 'bridge crew order' : 'Lakeside fair order');

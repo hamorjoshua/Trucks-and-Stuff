@@ -35,15 +35,16 @@ export const CARGOS = { ...BASE_CARGOS, ...MAP.cargos };
 export const CARGO_IDS = Object.keys(CARGOS).filter(id => CARGOS[id].stocked);
 export const CARGO_ORDER = [...CARGO_IDS, ...Object.keys(CARGOS).filter(id => !CARGOS[id].stocked)];
 // Every cargo a road in this game carries (regions not yet open included).
-export const cargosInPlay = () => CARGO_ORDER.filter(id => allLanes.some(l => l.cargo === id));
+export const cargosInPlay = state => CARGO_ORDER.filter(id => allLanes.some(l => l.cargo === id && (!state || state.lanes[l.id])));
 // "12 food and 4 materials" (with commas when there are more than two cargos).
 export const listCargos = (counts) => {
-  const parts = CARGO_IDS.map(id => (counts?.[id] ?? 0) + ' ' + CARGOS[id].short.toLowerCase());
+  const parts = CARGO_IDS.filter(id => Object.hasOwn(counts ?? {}, id)).map(id => (counts?.[id] ?? 0) + ' ' + CARGOS[id].short.toLowerCase());
   return parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' and ' + parts.at(-1);
 };
 export const sumCargos = (counts) => CARGO_IDS.reduce((n, id) => n + (counts?.[id] ?? 0), 0);
 
 export const CONDITIONS = {
+  ...Object.assign({}, ...REGIONS.map(region => region.conditions)),
   clear: { name: 'Clear roads', detail: 'Normal travel and production across the network.', icon: 'sun' },
   rain: { name: 'Heavy rain', detail: 'Trucks carry 2 fewer pallets per run so they can finish their routes safely.', icon: 'cloud-rain' },
   'fuel-spike': { name: 'Fuel price spike', detail: 'Fuel costs 35% more per kilometre.', icon: 'fuel' },
@@ -96,6 +97,7 @@ const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, v
 const nodeName = (id) => allNodes.find((node) => node.id === id).name;
 
 export const TRUCK_TYPES = {
+  tanker: { premium: 950, label: 'Tanker', icon: 'fuel', food: 0, materials: 0, medicine: 0, beams: 0 },
   standard: { premium: 0, label: 'Standard', icon: 'truck', food: 12, materials: 14, beams: 0 },
   refrigerated: { premium: 800, label: 'Refrigerated', icon: 'snowflake', food: 10, materials: 10, beams: 0 },
   flatbed: { premium: 650, label: 'Flatbed', icon: 'flatbed', food: 8, materials: 18, beams: 1 },
@@ -123,20 +125,31 @@ function constructionOrder(state, market) {
 export const LONG_HAUL_KM = 100;
 
 export function iceSpaces(type, lane, weather) {
-  if (!CARGOS[lane.cargo]?.chilled || type === 'refrigerated') return 0;
+  if (CONDITIONS[weather]?.noIce || !CARGOS[lane.cargo]?.chilled || type === 'refrigerated') return 0;
   if (lane.km >= LONG_HAUL_KM) return 5;
   return weather === 'heatwave' ? 4 : 0;
 }
 
-export function truckPayload(type, lane, weather, loadingDock) {
+export function truckPayload(type, lane, weather, loadingDock, chains = false) {
   const base = truckCapacity(type, lane.cargo);
-  if (!CARGOS[lane.cargo].stocked) return base;
+  if (!base || !CARGOS[lane.cargo].stocked) return base;
   const dock = loadingDock && isDepot(lane.from) ? LOADING_DOCK_PALLETS : 0;
   const cooling = iceSpaces(type, lane, weather);
-  return base + dock - cooling - (weather === 'rain' ? 2 : 0);
+  const weatherLoss = weather === 'rain' ? 2 : CONDITIONS[weather]?.payloadLoss ?? 0;
+  const loss = chains && weather === 'snow' ? 0 : weatherLoss;
+  return Math.max(0, base + dock - cooling - loss);
 }
 
 export function migrateFleet(previous) {
+  // Backfill new suppliers and roads in saves that previewed the early region maps.
+  for (const region of AWAY_REGIONS) {
+    if (region.nodes.some(n => previous.nodes[n.id]) && region.nodes.some(n => !previous.nodes[n.id]))
+      previous = openRegion(previous, region.id);
+  }
+  if (Object.values(previous.nodes).some(n => CARGO_IDS.some(id => n.stock[id] === undefined))) {
+    previous = { ...previous, nodes: Object.fromEntries(Object.entries(previous.nodes).map(([id, n]) =>
+      [id, { ...n, stock: { ...cargoCounts(), ...n.stock }, demand: { ...cargoCounts(), ...n.demand } }])) };
+  }
   if (previous.fleet) return previous;
   const state = structuredClone(previous);
   state.fleet = Array.from({ length: state.trucks }, (_, i) => ({ id: i + 1, type: 'standard', km: 0 }));
@@ -171,6 +184,13 @@ export function moveTruck(state, id, to) {
   return { ...state, lanes };
 }
 
+export const CHAIN_COST = 340;
+export function fitChains(state, id) {
+  const truck = state.fleet.find(t => t.id === id);
+  if (!state.nodes.summit || !truck || truck.chains || state.cash < CHAIN_COST) return state;
+  return { ...state, cash: state.cash - CHAIN_COST, fleet: state.fleet.map(t => t === truck ? { ...t, chains: true } : t) };
+}
+
 export function truckPrice(state, type = 'standard') {
   return 2450 + TRUCK_TYPES[type].premium + Math.max(0, state.trucks - BASE_FLEET) * 225;
 }
@@ -203,8 +223,17 @@ function random(state) {
   return state.seed / 4294967296;
 }
 
-function weatherForDraw(draw) {
-  return MAP.weather.find(([below]) => draw < below)?.[1] ?? MAP.weather.at(-1)[1];
+export function weatherOf(state, nodeId) {
+  const region = regionOf(nodeId);
+  return region === HOME ? state.weather : state.regionWeather?.[region.id] ?? 'clear';
+}
+
+function regionalSeed(day, index) {
+  return Math.imul(day, 2654435761) ^ Math.imul(index + 1, 1597334677);
+}
+
+function weatherForDraw(draw, region = HOME) {
+  return region.weather.find(([below]) => draw < below)?.[1] ?? region.weather.at(-1)[1];
 }
 
 function event(state, type, title, detail, nodeId, laneId) {
@@ -223,7 +252,7 @@ export const DISRUPTIONS = !MAP.story ? {} : {
 // temporary intake, regardless of where the fleet happens to be assigned.
 if (MAP.story) for (const market of ['northmarket', 'lakeside']) {
   const other = market === 'northmarket' ? 'lakeside' : 'northmarket';
-  for (const cargo of CARGO_IDS) {
+  for (const cargo of Object.keys(ORDERS[market])) {
     const lane = `crossroads-${market}-${cargo}`;
     const bypassOpen = market === 'lakeside' && cargo === 'food';
     DISRUPTIONS['repairs-' + lane] = {
@@ -249,6 +278,11 @@ if (MAP.story) DISRUPTIONS['beam-limit'] = { name: 'Northmarket bridge weight li
   detail: 'Loaded steel beams cannot reach Northmarket. Flatbeds may still carry ordinary materials or deliver beams to Lakeside.' };
 const incidentPool = Object.keys(DISRUPTIONS).filter(kind => !['bridge', 'port'].includes(kind));
 
+if (REGIONS.some(r => r.id === 'front')) DISRUPTIONS['front-shift'] = {
+  name: 'The Front · West Dump relocation', closedDepot: 'dump-west',
+  detail: 'West Dump is packing for relocation. All arrivals and departures stop for two days.',
+};
+
 export function networkNotices(record) {
   return record.disruptions ?? (record.disruption ? [record.disruption] : []);
 }
@@ -257,7 +291,7 @@ function updateDisruptions(state, announce) {
   const notices = networkNotices(state).filter(n => n.end >= state.day);
   delete state.disruption;
   const earliest = state.nextNotice ?? 10;
-  if (announce && state.day >= earliest && notices.length < 2) {
+  if (announce && state.day >= earliest && notices.filter(n => n.kind !== 'front-shift').length < 2) {
     // Use a separate stream so changing fleet decisions cannot change the incident draw.
     const rng = { seed: state.incidentSeed ?? state.seed };
     const pick = n => Math.floor(random(rng) * n);
@@ -273,6 +307,10 @@ function updateDisruptions(state, announce) {
     const info = DISRUPTIONS[kind];
     event(state, 'operations', info.name, `Days ${start}–${end}. ${info.detail}`);
   }
+  if (state.nodes.railhead && state.day % 19 === 0) {
+    notices.push({ kind: 'front-shift', announced: state.day, start: state.day + 1, end: state.day + 2 });
+    event(state, 'operations', DISRUPTIONS['front-shift'].name, DISRUPTIONS['front-shift'].detail);
+  }
   state.disruptions = notices;
   state.report.disruptions = notices.filter(n => n.start <= state.day);
   return state.report.disruptions.map(n => DISRUPTIONS[n.kind]);
@@ -280,7 +318,7 @@ function updateDisruptions(state, announce) {
 
 // A six-week cycle ramps into and out of food and construction seasons.
 export function seasonalChange(day, market, cargo) {
-  if (day <= 14) return 0;
+  if (regionOf(market) !== HOME || day <= 14) return 0;
   const offset = market === 'lakeside' ? 14 : market === 'fairhaven' ? 7 : 0;
   const phase = ((day - 15 + offset) % 42) / 42;
   const wave = Math.sin(phase * 2 * Math.PI) * Math.min(1, (day - 14) / 7);
@@ -296,7 +334,7 @@ function marketTerms(node, day) {
 }
 
 function growthOrderTier(state, market) {
-  if (state.nodes[market].reputation < 80) return 0;
+  if (regionOf(market) !== HOME || state.nodes[market].reputation < 80) return 0;
   const sites = ['fairhaven', 'quarry', 'westbank'].filter(id => state.nodes[id]).length;
   return Math.max(0, sites - 1);
 }
@@ -314,7 +352,7 @@ function readyOrders(state) {
     if (terms !== (destination.terms ?? 'regular')) {
       const detail = terms === 'expanded' ? `High confidence adds 4 pallets to the standing ${market === 'westbank' ? 'materials' : 'food'} order.`
         : terms === 'paused' ? `Regular orders are suspended through day ${destination.pausedThrough}.`
-        : terms === 'at risk' ? 'Repeated short deliveries can move this freight to Tideway.'
+        : terms === 'at risk' ? (regionOf(market).story ? 'Repeated short deliveries can move this freight to Tideway.' : 'Missed deliveries have reduced the standing order.')
         : 'The customer returns to its regular standing order.';
       event(state, 'contract', nodeName(market) + ' changes its standing order', detail, market);
     }
@@ -326,7 +364,7 @@ function readyOrders(state) {
     }
     destination.orderTier = tier;
     for (const cargo of CARGO_IDS) {
-      if ((market === 'fairhaven' && cargo === 'materials') || (market === 'westbank' && cargo === 'food')) continue;
+      if ((market === 'fairhaven' && cargo !== 'food') || (market === 'westbank' && cargo === 'food')) continue;
       // A market orders only the cargos its map entry lists (Fairhaven's food order is set below).
       if (market !== 'fairhaven' && !Object.hasOwn(ORDERS[market] ?? {}, cargo)) continue;
       let baseline = market === 'fairhaven' ? 11 : ORDERS[market][cargo];
@@ -334,7 +372,8 @@ function readyOrders(state) {
       const weekday = (state.day + (market === 'northmarket' ? 0 : 2)) % 7;
       const localCycle = weekday === 6 ? 3 : weekday === 0 ? -2 : 0;
       const loyalCustomers = Math.floor((destination.reputation - 60) / 16);
-      const temperature = state.weather === 'heatwave' && cargo === 'food' ? 2 : 0;
+      if (cargo === 'heatingFuel' && weatherOf(state, market) === 'deep-freeze') baseline += 8;
+      const temperature = weatherOf(state, market) === 'heatwave' && cargo === 'food' ? 2 : 0;
       const standing = terms === 'expanded' && cargo === (market === 'westbank' ? 'materials' : 'food') ? 4 : 0;
       const usual = Math.max(4, seasonalChange(state.day, market, cargo) + standing + 3 * tier + baseline + localCycle + loyalCustomers + temperature);
       const demand = terms === 'paused' ? 0 : usual;
@@ -349,9 +388,9 @@ function readyOrders(state) {
 function pushSupply(state, projected, disruptions) {
   for (const [id, plant] of Object.entries(PRODUCERS)) {
     if (!state.nodes[id]) continue;
-    const weatherLoss = MAP.weatherSupplyLoss?.[state.weather]?.[id] ?? 0;
+    const weatherLoss = regionOf(id).weatherSupplyLoss?.[weatherOf(state, id)]?.[id] ?? 0;
     const node = state.nodes[id];
-    const variation = projected || id === 'quarry' ? 0 : Math.floor(random(state) * 5) - 2;
+    const variation = projected || id === 'quarry' ? 0 : Math.floor(random(regionOf(id) === HOME ? state : { seed: regionalSeed(state.day, allNodes.findIndex(n => n.id === id)) }) * 5) - 2;
     const diverted = disruptions.reduce((net, incident) =>
       net + (incident.relief === id ? incident.loss : 0) - (incident.supplier === id ? incident.loss : 0), 0);
     const amount = clamp(plant.amount + variation - weatherLoss + diverted, 0, plant.storage - node.stock[plant.cargo]);
@@ -388,7 +427,7 @@ function planService(state, lanes) {
       const job = lanes.find(l => l.id === home);
       for (const id of ['idle', ...queue.map(l => l.id)]) {
         if (id === home) break;
-        const eligible = working[id].filter(t => !loaned.has(t.id) && TRUCK_TYPES[t.type][job.cargo] > 0);
+        const eligible = working[id].filter(t => !loaned.has(t.id) && truckCapacity(t.type, job.cargo) > 0);
         cover = eligible.find(t => t.type === truck.type) ?? eligible[0];
         if (!cover) continue;
         release = id;
@@ -415,6 +454,12 @@ function liveBreakdownRoll(state) {
   return state.breakdownSeed / 4294967296;
 }
 
+export function depotLoadingLimit(state, id) {
+  const factor = CONDITIONS[weatherOf(state, id)]?.loadingRoom;
+  const room = MAP.depots[id]?.dailyLoading;
+  return room ? Math.floor(room * (factor ?? 1)) : Infinity;
+}
+
 function dispatch(state, order, disruptions, breakdownRoll) {
   // Stock at each stop once production is in and before the first truck loads.
   state.report.loadingStock = Object.fromEntries(Object.entries(state.nodes)
@@ -438,8 +483,8 @@ function dispatch(state, order, disruptions, breakdownRoll) {
   // Each depot unloads its own arrivals and has its own loading crew.
   const inbound = Object.fromEntries(DEPOT_IDS.map(id => [id, cargoCounts()]));
   let distance = 0;
-  const crewLimit = depot => Math.min(Infinity, ...disruptions.map(d => (d.depot ?? depot) === depot ? d.limit ?? Infinity : Infinity));
-  const loadingRoom = Object.fromEntries(DEPOT_IDS.map(id => [id, crewLimit(id)]));
+  const crewLimit = depot => Math.min(Infinity, ...disruptions.map(d => (d.depot ?? DEPOT_IDS[0]) === depot ? d.limit ?? Infinity : Infinity));
+  const loadingRoom = Object.fromEntries(DEPOT_IDS.map(id => [id, Math.min(crewLimit(id), depotLoadingLimit(state, id))]));
 
   for (const lane of laneOrder) {
     const { id, from, to, cargo, km } = lane;
@@ -447,8 +492,10 @@ function dispatch(state, order, disruptions, breakdownRoll) {
     const inShop = state.report.shop.filter(truck => truck.laneId === id).length;
     const beam = cargo === 'beams';
     const dockPallets = state.loadingDock && isDepot(from) ? LOADING_DOCK_PALLETS : 0;
+    const weather = weatherOf(state, from);
+    const condition = CONDITIONS[weather];
     const loads = working[id].map(truck => ({
-      truck, payload: truckPayload(truck.type, lane, state.weather, state.loadingDock),
+      truck, payload: truckPayload(truck.type, lane, weather, state.loadingDock, truck.chains),
     }));
     const truckCapacity = loads.reduce((n, load) => n + load.payload, 0);
     const source = CARGOS[cargo].madeFrom ?? cargo;
@@ -456,7 +503,7 @@ function dispatch(state, order, disruptions, breakdownRoll) {
     const stock = Math.floor(state.nodes[from].stock[source] / units);
     const remaining = beam ? state.report.beams[to].ordered : order[to]?.[cargo] ??
       Math.max(0, depotLimit(to, cargo) - state.nodes[to].stock[cargo] - inbound[to][cargo]);
-    const closed = disruptions.some(d => d.lane === id);
+    const closed = condition.closes?.includes(id) || disruptions.some(d => d.lane === id || d.closedDepot === from || d.closedDepot === to);
     const room = isDepot(from) ? loadingRoom[from] : Infinity;
     const capacity = closed ? 0 : Math.min(truckCapacity, room);
     const quantity = Math.min(capacity, stock, remaining);
@@ -475,13 +522,13 @@ function dispatch(state, order, disruptions, breakdownRoll) {
       dockExtra += Math.max(0, cargoLoaded - (payload - dockPallets));
     }
     const dispatched = drivers.length;
-    const price = FUEL_RATE * (state.weather === 'fuel-spike' ? FUEL_SPIKE : 1);
+    const price = FUEL_RATE * (weather === 'fuel-spike' ? FUEL_SPIKE : condition.fuel ?? 1);
     const fuel = Math.round(dispatched * km * 2 * price);
     const blocked = closed ? 'closed' : crewLimited ? 'crew' : quantity ? null : beam && remaining && !truckCapacity
       ? 'flatbed' : !assigned ? 'unassigned' : !working[id].length ? 'maintenance' : !stock ? 'stock' : 'demand';
     state.report.lanes[id] = { assigned, dispatched, truckCapacity, capacity, quantity, fuel, blocked, inShop, stock, remaining, drivers,
-      longHaulIce: Boolean(CARGOS[cargo].chilled) && km >= LONG_HAUL_KM,
-      coolingLoss: working[id].reduce((sum, t) => sum + iceSpaces(t.type, lane, state.weather), 0),
+      longHaulIce: !condition.noIce && Boolean(CARGOS[cargo].chilled) && km >= LONG_HAUL_KM,
+      coolingLoss: working[id].reduce((sum, t) => sum + iceSpaces(t.type, lane, weather), 0),
       trucks: manifest };
     state.report.dockExtraPallets += dockExtra;
     if (beam) {
@@ -503,11 +550,16 @@ function dispatch(state, order, disruptions, breakdownRoll) {
       order[to][cargo] -= quantity;
       state.report.marketDeliveries[to][cargo] += quantity;
       state.report.delivered[cargo] += quantity;
-      const premium = 0.85 + state.nodes[to].reputation / 400;
+      const premium = regionOf(to).tariff?.multiplier ?? (0.85 + state.nodes[to].reputation / 400);
       state.report.revenue += Math.round(quantity * CARGOS[cargo].rate * premium);
     }
   }
 
+  for (const region of AWAY_REGIONS) {
+    if (!region.tariff || !region.markets.some(id => sumCargos(state.report.marketDeliveries[id]) > 0)) continue;
+    state.report.revenue += region.tariff.daily;
+    event(state, 'shipment', region.name + ' · transport allowance', '$' + region.tariff.daily + ' paid for operating a customer delivery today.');
+  }
   for (const id of DEPOT_IDS) if (state.nodes[id]) for (const cargo of CARGO_IDS) state.nodes[id].stock[cargo] += inbound[id][cargo];
   state.odometer += distance;
   state.serviceDue = Math.min(state.trucks, Math.floor(state.odometer / SHOP_INTERVAL));
@@ -542,7 +594,8 @@ function settleMarkets(state) {
     if (node.terms === 'paused' || !total) continue;
     const reputation = node.reputation;
     const percent = filled / total;
-    state.nodes[market].reputation = clamp(reputation + serviceConfidence(percent), 10, 100);
+    const penalty = market === 'field-hospital' && requested.medicine > delivered.medicine ? 3 : 0;
+    node.reputation = clamp(reputation + serviceConfidence(percent) - penalty, 10, 100);
     requestedTotal += total;
     filledTotal += filled;
   }
@@ -591,7 +644,12 @@ function settleContracts(state) {
 
 function refreshOffers(state) {
   state.offers = state.offers.filter((offer) => offer.expiresDay >= state.day && !(state.nodes[offer.nodeId].pausedThrough >= state.day));
-  if (state.offers.length || state.day % 3 !== 1) return;
+  if (state.nodes.garrison && state.day % 9 === 0) {
+    state.offers.push({ id: 'requisition-' + state.day, nodeId: 'garrison', cargo: 'ammunition',
+      kind: 'rush', quantity: 10, reward: 820, penalty: 240, reputationReward: 4,
+      dueDay: state.day + 4, expiresDay: state.day + 1, delivered: 0, status: 'open' });
+  }
+  if (state.offers.some(o => regionOf(o.nodeId) === HOME) || state.day % 3 !== 1) return;
   const proposals = state.day % 2 === 1 ? [['northmarket', 'food'], ['lakeside', 'materials']] : [['northmarket', 'materials'], ['lakeside', 'food']];
   for (const [nodeId, cargo] of proposals) {
     if (state.nodes[nodeId].pausedThrough >= state.day) continue;
@@ -625,7 +683,8 @@ function closeDay(state, depotFoodLossFactor) {
     for (const cargo of CARGO_IDS) {
       const perishable = CARGOS[cargo].perishable;
       if (!perishable || !node.stock?.[cargo]) continue;
-      const lossRate = state.weather === 'heatwave' ? perishable.heat : perishable.rate;
+      const weather = weatherOf(state, id);
+      const lossRate = CONDITIONS[weather].noIce ? 0 : weather === 'heatwave' ? perishable.heat : perishable.rate;
       const waste = Math.floor(node.stock[cargo] * lossRate * (atDepot ? depotFoodLossFactor : 1));
       if (atDepot) state.report.depotFoodSpoiled += waste;
       node.stock[cargo] -= waste;
@@ -653,6 +712,12 @@ function closeDay(state, depotFoodLossFactor) {
     const condition = CONDITIONS[state.weather];
     event(state, 'weather', condition.name, condition.detail);
   }
+  for (const region of AWAY_REGIONS) {
+    const weather = state.regionWeather[region.id];
+    if (!weather || weather === 'clear') continue;
+    const condition = CONDITIONS[weather];
+    event(state, 'weather', region.name + ' · ' + condition.name, condition.detail);
+  }
   if (state.report.inService > 0) {
     const trucks = state.report.inService;
     event(state, 'service', `${trucks} ${trucks === 1 ? 'truck spends' : 'trucks spend'} the day in service`,
@@ -660,19 +725,28 @@ function closeDay(state, depotFoodLossFactor) {
   }
   state.report.profit = state.report.revenue - state.report.fuel - state.report.service + state.report.contracts;
   state.cash += state.report.profit;
+  for (const entry of state.report.events) {
+    const node = entry.nodeId ?? allLanes.find(l => l.id === entry.laneId)?.from;
+    if (node && regionOf(node) !== HOME) entry.title = regionOf(node).name + ' · ' + entry.title;
+  }
   state.history = [...state.report.events, ...state.history].slice(0, 64);
 }
 
-export function advanceDay(previous, { depotFoodLossFactor = 1, projectedWeather, announce = true, breakdownRoll = liveBreakdownRoll } = {}) {
+export function advanceDay(previous, { depotFoodLossFactor = 1, projectedWeather, projectedRegionWeather, announce = true, breakdownRoll = liveBreakdownRoll } = {}) {
   if (!Number.isFinite(depotFoodLossFactor) || depotFoodLossFactor < 0 || depotFoodLossFactor > 1) {
     throw new RangeError('Depot food loss factor must be a number between 0 and 1.');
   }
   const state = structuredClone(migrateFleet(previous));
   state.day++;
   state.weather = projectedWeather ?? weatherForDraw(random(state));
+  state.regionWeather = {};
+  AWAY_REGIONS.forEach((region, index) => {
+    if (state.nodes[region.nodes[0].id]) state.regionWeather[region.id] = projectedRegionWeather?.[region.id]
+      ?? weatherForDraw(random({ seed: regionalSeed(state.day, index) }), region);
+  });
   const inService = Math.min(state.serviceDue, state.fleet.filter(t => !t.shopDays).length);
   state.report = {
-    day: state.day, weather: state.weather, inService, breakdownRisks: {}, shipments: [], shortage: [], events: [],
+    day: state.day, weather: state.weather, regionWeather: state.regionWeather, inService, breakdownRisks: {}, shipments: [], shortage: [], events: [],
     revenue: 0, fuel: 0, service: DEPOT_PAYROLL + inService * SHOP_VISIT, contracts: 0, profit: 0,
     beams: Object.fromEntries((MAP.constructionMarkets ?? []).map(id => [id, constructionOrder(state, id)])),
     dockExtraPallets: 0,
@@ -717,7 +791,8 @@ export function advanceDay(previous, { depotFoodLossFactor = 1, projectedWeather
     const missed = sumCargos(demand) - regularPallets(state.report, market);
     const total = sumCargos(demand);
     const fill = total ? regularPallets(state.report, market) / total : null;
-    const serviceChange = fill === null ? 0 : clamp(previous.nodes[market].reputation + serviceConfidence(fill), 10, 100) - previous.nodes[market].reputation;
+    const penalty = market === 'field-hospital' && demand.medicine > state.report.marketDeliveries[market].medicine ? 3 : 0;
+    const serviceChange = fill === null ? 0 : clamp(previous.nodes[market].reputation + serviceConfidence(fill) - penalty, 10, 100) - previous.nodes[market].reputation;
     const entry = { day: state.day, rival: state.report.rival?.routes.filter(r => r.market === market), missed, demand, withheld: state.report.withheld[market], terms: state.nodes[market].terms, poorDays: state.nodes[market].poorDays, pausedThrough: state.nodes[market].pausedThrough, serviceChange, before: previous.nodes[market].reputation, after: state.nodes[market].reputation };
     state.marketHistory[market] = [...(state.marketHistory[market] ?? []).slice(-6), entry];
   }
@@ -733,6 +808,15 @@ export function advanceDay(previous, { depotFoodLossFactor = 1, projectedWeather
     day: state.day, shop: state.report.shop, beams: state.report.beams, lanes: state.report.lanes, disruptions: state.report.disruptions,
   }];
   closeDay(state, depotFoodLossFactor);
+  for (const region of AWAY_REGIONS) {
+    const offer = region.unlock;
+    if (!offer || state.nodes[region.nodes[0].id] || state.regionOffers?.[region.id] || state.cash < offer.cash) continue;
+    const prior = REGIONS.find(r => r.id === offer.after);
+    if (!prior || !state.nodes[prior.nodes[0].id]) continue;
+    (state.regionOffers ??= {})[region.id] = state.day;
+    event(state, 'contract', 'A letter from ' + region.name, 'Review the territory invitation in Letters.');
+    state.history = [state.report.events.at(-1), ...state.history].slice(0, 64);
+  }
   state.dispatchHistory.at(-1).profit=state.report.profit;
   return state;
 }
@@ -795,6 +879,18 @@ export function openRegion(state, id) {
   return { ...state, nodes, lanes };
 }
 
+export function buyRegion(state, id) {
+  const region = AWAY_REGIONS.find(r => r.id === id);
+  if (!region?.unlock || !state.regionOffers?.[id] || state.cash < region.unlock.cost) return state;
+  const next = openRegion(state, id);
+  if (next === state) return state;
+  const entry = { day: state.day, type: 'contract', title: region.name + ' opens',
+    detail: 'Depots are stocked. Assign trucks from the shared fleet to begin service.' };
+  next.cash -= region.unlock.cost;
+  next.history = [entry, ...state.history].slice(0, 64);
+  return next;
+}
+
 export const RELIEF_PRICE = 32;
 
 export function reliefLot(state) {
@@ -817,7 +913,7 @@ export function buyReliefFood(state) {
 }
 
 export function buyTruck(state, type = 'standard') {
-  if (!Object.hasOwn(TRUCK_TYPES, type)) return state;
+  if ((type === 'tanker' && !state.nodes.oilworks) || !Object.hasOwn(TRUCK_TYPES, type)) return state;
   const price = truckPrice(state, type);
   if (state.cash < price) return state;
   return { ...state, cash: state.cash - price, trucks: state.trucks + 1, fleet: [...state.fleet, { id: state.trucks + 1, type, km: 0 }] };
@@ -846,10 +942,10 @@ export function acceptContract(state, offerId) {
 // Stratify each projected day across the live weather probabilities, then shuffle
 // which path gets each draw. Neither the shuffle nor its jitter uses the live seed.
 const WEATHER_PATHS = 16;
-function weatherSamples(day) {
-  const rng = { seed: Math.imul(day, 2654435761) >>> 0 };
+function weatherSamples(day, region = HOME, index = 0) {
+  const rng = { seed: region === HOME ? Math.imul(day, 2654435761) >>> 0 : regionalSeed(day, index) };
   const samples = Array.from({ length: WEATHER_PATHS }, (_, i) =>
-    weatherForDraw((i + random(rng)) / WEATHER_PATHS));
+    weatherForDraw((i + random(rng)) / WEATHER_PATHS, region));
   for (let i = samples.length - 1; i > 0; i--) {
     const j = Math.floor(random(rng) * (i + 1));
     [samples[i], samples[j]] = [samples[j], samples[i]];
@@ -907,6 +1003,8 @@ function summarizeForecast(states, opening) {
   return { day: first.day,
     delivered: mean(s=>sumCargos(s.report.delivered)+Object.values(s.report.beams).reduce((v,b)=>v+STEEL_PER_BEAM*b.delivered,0)),
     operatingProfit: mean(s=>s.report.revenue-s.report.fuel-s.report.service),
+    regionWeather: Object.fromEntries(Object.entries(first.regionWeather).map(([id, weather]) =>
+      [id, states.every(s => s.regionWeather[id] === weather) ? weather : null])),
     weather: states.every(s=>s.weather===first.weather)?first.weather:null,
     deadlines: opening.contracts.filter(c=>c.status==='active' && c.dueDay===first.day).map(c=>c.nodeId),
     breakdownRisks, markets, beams, pickups, laneLoads, depotDemand, westbankRival: mean(s => Number(Boolean(s.growth?.tidewayFirst))), shop: Object.values(shop),
@@ -918,8 +1016,8 @@ function summarizeForecast(states, opening) {
 export function forecastWeek(state, daysAhead = 7) {
   // Each truck/day gets a stratified set of independent-of-live mechanical draws.
   // An odd stride permutes the 16 bins so a truck does not always fail on the same paths.
-  const simulate = (previous, index, projectedWeather) => advanceDay(previous, {
-    announce: false, projectedWeather,
+  const simulate = (previous, index, projectedWeather, projectedRegionWeather) => advanceDay(previous, {
+    announce: false, projectedWeather, projectedRegionWeather,
     breakdownRoll: (current, id) => {
       const rng = { seed: Math.imul(current.day, 2654435761) ^ Math.imul(id, 1597334677) };
       const offset = Math.floor(random(rng) * WEATHER_PATHS);
@@ -935,7 +1033,10 @@ export function forecastWeek(state, daysAhead = 7) {
   const days = [summarizeForecast(paths, state)];
   for (let offset = 2; offset <= Math.min(daysAhead, 7); offset++) {
     const samples = weatherSamples(state.day + offset);
-    paths = paths.map((previous, i) => simulate(previous, i, samples[i]));
+    const regional = AWAY_REGIONS.flatMap((region, index) => state.nodes[region.nodes[0].id]
+      ? [[region.id, weatherSamples(state.day + offset, region, index)]] : []);
+    paths = paths.map((previous, i) => simulate(previous, i, samples[i],
+      Object.fromEntries(regional.map(([id, draws]) => [id, draws[i]]))));
     days.push(summarizeForecast(paths, state));
   }
   return days;
@@ -959,14 +1060,14 @@ export function catchUp(previous, now) {
   const elapsed = (previous.awayElapsed ?? 0) + (awayEnabled ? Math.min(gap, OFFLINE_LIMIT) : 0);
   const blocks = awayEnabled ? Math.floor(elapsed / AWAY_BLOCK_MS) : 0;
   const state = { ...previous, savedAt: now, liveRate, awayEnabled, awayElapsed: elapsed % AWAY_BLOCK_MS };
-  const moved = cargoCounts();
+  const moved = Object.fromEntries(CARGO_IDS.filter(cargo => AWAY_LANES.some(l => l.cargo === cargo && state.lanes[l.id])).map(id => [id, 0]));
   const limits = {};
   if (blocks) {
     state.nodes = structuredClone(previous.nodes);
     for (let block = 0; block < blocks; block++) {
       for (const { id, from, to, cargo } of AWAY_LANES.filter(l => state.lanes[l.id])) {
         const stock = state.nodes[from].stock, depot = state.nodes[to].stock, limit = depotLimit(to, cargo);
-        const capacity = roster(state, id).reduce((n, t) => n + (CARGOS[cargo].away?.[t.type] ?? AWAY_PALLETS_PER_TRUCK), 0);
+        const capacity = roster(state, id).reduce((n, t) => n + (truckCapacity(t.type, cargo) ? CARGOS[cargo].away?.[t.type] ?? AWAY_PALLETS_PER_TRUCK : 0), 0);
         const pallets = Math.max(0, Math.min(stock[cargo], capacity, limit - depot[cargo]));
         if (pallets<capacity) limits[id]=depot[cargo]+pallets>=limit?'Depot full':'Supplier stock exhausted';
         stock[cargo] -= pallets;

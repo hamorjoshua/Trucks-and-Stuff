@@ -25,18 +25,19 @@ export function bottleneckText(lane, run, sourceName) {
     case 'supplied': return `Everything ${sourceName} has ready is shipping. The depot has room for more, but nothing is short.`;
     case 'order': return 'The order is covered. There is no more freight ordered on this run.';
     case 'trucks': return 'This lane is short of truck space.' + (run.inShop ? ' A truck is in service.' : '');
-    case 'crew': return 'The Crossroads loading crew is at capacity.';
+    case 'crew': return 'The ' + sourceName + ' loading crew is at capacity.';
     case 'stock': return `There is too little ${lane.cargo} at ${sourceName} to load the available trucks.`;
   }
 }
 
 // A word or two on why this truck carries more or less than its body's usual
 // load on this lane today.
-export function loadNote(type, lane, weather, dock) {
+export function loadNote(type, lane, weather, dock, chains = false) {
   if (!CARGOS[lane.cargo].stocked) return '';
   const parts = [];
   const ice = iceSpaces(type, lane, weather);
   if (ice) parts.push(`ice −${ice}${iceSpaces(type, lane, 'clear') ? ' on the long run' : ' in the heat'}`);
+  if (CONDITIONS[weather]?.payloadLoss && !(chains && weather === 'snow')) parts.push(CONDITIONS[weather].name + ' −' + CONDITIONS[weather].payloadLoss);
   if (weather === 'rain') parts.push('rain −2');
   if (dock && isDepot(lane.from)) parts.push('dock +2');
   return parts.join(', ');

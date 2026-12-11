@@ -29,3 +29,50 @@ test('an opened region runs on the shared fleet and cash alongside the valley', 
   const { away } = catchUp(state, state.savedAt + AWAY_BLOCK_MS * 3);
   assert.equal(away.blocks, 3);
 });
+
+test('invitations persist across low cash and each purchase charges once, in world order', async () => {
+  const { newGame, advanceDay, buyRegion } = await import('../src/sim.js');
+  let state = advanceDay({ ...newGame(0), cash: 70000 });
+  assert.equal(state.regionOffers.north, state.day);
+  assert.equal(state.regionOffers.front, undefined);
+  const broke = { ...state, cash: 0 };
+  assert.equal(buyRegion(broke, 'north'), broke);
+  const opened = buyRegion(state, 'north');
+  assert.equal(opened.cash, state.cash - 15000);
+  assert.equal(buyRegion(opened, 'north'), opened);
+  state = advanceDay(opened);
+  assert.equal(state.regionOffers.front, state.day);
+  assert.equal(buyRegion(state, 'front').cash, state.cash - 30000);
+});
+
+test('regional draws preserve the Valley stream and tomorrow agrees with the dispatch', async () => {
+  const sim = await import('../src/sim.js');
+  let valley = sim.newGame(0), world = sim.openRegion(sim.openRegion(valley, 'north'), 'front');
+  for (let i = 0; i < 45; i++) {
+    const prediction = sim.forecastDay(world);
+    valley = sim.advanceDay(valley);
+    world = sim.advanceDay(world);
+    assert.deepEqual(prediction.regionWeather, world.regionWeather);
+    assert.equal(world.seed, valley.seed);
+    assert.equal(world.weather, valley.weather);
+    assert.equal(world.nodes.frostport.tideway, undefined);
+  }
+});
+
+test('snow equipment, depot loading, closures and fuel costs follow the lane origin', async () => {
+  const sim = await import('../src/sim.js');
+  let state = sim.openRegion(sim.openRegion(sim.newGame(0), 'north'), 'front');
+  state = sim.moveTruck(state, 1, 'summit-frostport-food');
+  state = sim.moveTruck(state, 2, 'east-garrison-food');
+  const forecast = (north, front) => sim.forecastDay(state, { projectedWeather: 'clear', projectedRegionWeather: { north, front } });
+  const run = forecast('snow', 'shelling');
+  assert.equal(run.lanes['summit-frostport-food'].truckCapacity, 9);
+  assert.equal(run.lanes['east-garrison-food'].blocked, 'closed');
+  assert.equal(run.lanes['summit-frostport-food'].fuel, Math.round(62 * 2 * sim.FUEL_RATE * 1.2));
+  state = sim.fitChains(state, 1);
+  assert.equal(forecast('snow', 'clear').lanes['summit-frostport-food'].truckCapacity, 12);
+  assert.equal(sim.depotLoadingLimit(forecast('clear', 'air-raid'), 'dump-west'), 16);
+  assert.equal(sim.iceSpaces('standard', { km: 150, cargo: 'food' }, 'deep-freeze'), 0);
+  assert.ok(forecast('deep-freeze', 'clear').demand.frostport.heatingFuel > forecast('clear', 'clear').demand.frostport.heatingFuel);
+  assert.equal(sim.truckPayload('standard', { from: 'dump-east', cargo: 'ammunition' }, 'clear', true), 0);
+});
