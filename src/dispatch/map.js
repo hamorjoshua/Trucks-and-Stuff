@@ -151,12 +151,10 @@ const cargoBox = (cargo, inner, corner = '') =>
 const routeCaption = rows => rows ? `<div class="route-caption"><span>Routes</span><span>Ordered &amp; On-hand</span></div>${rows}` : '';
 const shortCargo = { food: 'Food', materials: 'Materials', beams: 'Beams' };
 
-// The figure to carry, marked ✓ when the route's trucks have room for all of it, ✕ when not.
+// The figure to carry, with the route's truck capacity beside it (red when it falls short).
 function routeTarget(lane, run) {
-  const need = Math.min(run.remaining, run.stock), enough = run.truckCapacity >= need;
-  const mark = enough ? '<span class="order-mark ok" role="img" aria-label="Enough truck capacity">✓</span>'
-    : '<span class="order-mark bad" role="img" aria-label="Not enough truck capacity">✕</span>';
-  return `<span class="route-target">${cargoAmount(lane.cargo, need)}${mark}</span>`;
+  const need = Math.min(run.remaining, run.stock), short = run.truckCapacity < need;
+  return `<span class="route-target">${cargoAmount(lane.cargo, need)}<small class="route-cap${short ? ' short' : ''}">(${run.truckCapacity} cap)</small></span>`;
 }
 
 function carryBar(run, lane) {
