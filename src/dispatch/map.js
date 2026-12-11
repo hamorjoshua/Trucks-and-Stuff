@@ -91,7 +91,7 @@ function atlas(state, forecast, selected) {
       const d = path(l);
       const crew=group.flatMap(lane => state.lanes[lane.id].ids).map(id=>state.fleet.find(t=>t.id===id));
       const tokens=crew.map((t,j)=>`<g transform="translate(${j*2.2} 0) scale(.11)">${truckMark(t.type)}</g>`).join('');
-      return `<g class="road ${l.cargo} ${kind} ${active ? 'selected' : ''} ${short ? 'shortage' : ''}"><path class="casing" d="${d}"/><path class="trace" d="${d}"/>${short?`<path class="short-end" d="${d}" pathLength="100" stroke-dasharray="0 78 22 100"/>`:''}<g class="assigned-tokens" transform="translate(${tokenAnchor(l)})">${tokens}${group.some(lane => lane.id === state.priority)?'<text font-size="3">⚑</text>':''}</g></g>`;
+      return `<g class="road ${l.cargo} ${kind} ${active ? 'selected' : ''} ${short ? 'shortage' : ''}"><path class="casing" d="${d}"/><path class="trace" d="${d}"/><g class="assigned-tokens" transform="translate(${tokenAnchor(l)})">${tokens}${group.some(lane => lane.id === state.priority)?'<text font-size="3">⚑</text>':''}</g></g>`;
     })
     .join('');
   const keys = groups

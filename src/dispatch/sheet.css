@@ -378,9 +378,7 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 .roads .road.selected .trace  { stroke: #ffffff; stroke-width: 3.6px; }
 
 /* Shortage & Closed: vermilion end-cap or dashed crimson closure */
-.roads .road.shortage .short-end { stroke: #b23a2e; stroke-width: 3px; }
-.roads .road.closed .casing { stroke: #8f2d24; stroke-dasharray: 5px 4px; }
-.roads .road.closed .trace  { stroke: #f6dcd9; }
+.roads .road.closed .casing { stroke-dasharray: 5px 4px; }
 
 /* Generous invisible tap target on mobile */
 .roads .road-hit { stroke: transparent; stroke-width: 24px; cursor: pointer; }
