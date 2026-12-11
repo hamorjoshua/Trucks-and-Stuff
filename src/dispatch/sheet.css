@@ -215,10 +215,37 @@ dialog .panel-body > :first-child { margin-top: 0; }
 .roster-row .wear-track i { top: -2px; width: 2px; height: 8px; background: var(--ink-900); }
 
 /* ---------- Route screen ---------- */
-dialog .panel-art { padding: 0; background: var(--paper-200); border-bottom: 1px solid var(--rule-hard); }
-dialog .panel-art .route-banner { display: block; width: 100%; height: auto; aspect-ratio: 4 / 1; }
+dialog .panel-body .sheet-banner {
+  position: relative;
+  margin: -14px calc(-1 * var(--gutter)) 14px;
+  width: calc(100% + 2 * var(--gutter));
+  aspect-ratio: 4 / 1;
+  overflow: hidden;
+  background: var(--paper-200);
+}
+.sheet-banner > img, .sheet-banner > .route-banner {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+dialog .route-sheet > .sheet-banner { margin-top: 0; }
+.sheet-banner.has-stock { min-height: 104px; }
+.sheet-banner.has-stock::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 54%;
+  background: linear-gradient(90deg, transparent, rgba(243,237,224,.82) 32%, rgba(243,237,224,.94));
+  pointer-events: none;
+}
+.banner-stock { position: absolute; inset: 4px 10px 4px auto; z-index: 1; display: grid; align-items: center; }
+.banner-stock .station-now { margin: 0; padding: 0; border: 0; background: none; gap: 2px; }
+.banner-stock .station-now > h3 {
+  margin: 0 !important; font: 700 9.5px/12px var(--sans) !important;
+  letter-spacing: .07em; text-transform: uppercase; text-align: right; color: #3f464c;
+}
 dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
-.route-sheet { display: block; padding-top: 20px; }
+.route-sheet { display: block; padding-top: 0; }
 .route-sheet > * + * { margin-top: 0; }
 .route-conditions { display: grid; gap: 4px; margin: 0 0 12px; padding: 0; border: 0; background: none; list-style: none; }
 .route-conditions li { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 6px 10px 6px 9px; border-left: 3px solid var(--status-amber);
@@ -274,22 +301,6 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 .truck-chips .truck-chip[aria-disabled=true]:not(.here) { opacity: .45; }
 
 /* ---------- Location hero ---------- */
-.town-hero { display: flex; gap: 14px; align-items: center; padding: 0 0 14px; border-bottom: 1px solid var(--rule-hard); }
-.town-hero > img, .town-hero > .engraving { flex: none; width: 84px; height: 84px; object-fit: contain; }
-.town-hero .station-now { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; background: none; }
-.town-hero .station-now > h3 { margin: 0 0 4px !important; font: 700 10.5px/14px var(--sans) !important; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-600); }
-.town-hero .station-now .terms { margin: 0; border: 0; }
-.town-hero .station-now .formline { min-height: 0; padding: 2px 0; border: 0; }
-.town-hero .station-now .formline dt { color: var(--ink-900); font-weight: 600; }
-.town-hero .station-now .warehouse { padding: 2px 0 6px; }
-.town-hero .station-now .warehouse-bar { height: 8px; border: 0; border-radius: 2px; background: var(--paper-200); }
-.town-hero .station-now .warehouse-bar i { background: var(--cargo-edge); }
-.town-hero .station-now small { font: 400 11px/14px var(--sans); color: var(--ink-600); }
-.town-hero .conf-block { flex: 1; display: grid; gap: 4px; }
-.town-hero .conf-block b { font: 700 22px/26px var(--sans); color: var(--ink-900); }
-.town-hero .conf-block b small { font: 600 13px var(--sans); color: var(--ink-600); }
-.town-hero .conf-bar { height: 6px; border-radius: 3px; background: var(--paper-200); overflow: hidden; }
-.town-hero .conf-bar i { display: block; height: 100%; background: var(--status-green); }
 .thresholds { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 10px; padding: 8px 12px; background: var(--paper-200); border-radius: 3px; }
 .thresholds div { display: grid; gap: 1px; text-align: center; }
 .thresholds div + div { border-left: 1px solid var(--rule-soft); }
@@ -468,7 +479,7 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 .status-pill { padding: 2px 9px; border-radius: 10px; background: #e3eee3; color: var(--status-green); font: 600 11.5px/18px var(--sans); }
 
 /* ---------- Fleet roster ---------- */
-.fleet-page { background: var(--paper-100); }
+.fleet-page { display: block; overflow-y: auto; background: var(--paper-100); }
 .fleet-page .fleet-mast { position: relative; display: block; min-height: 0; padding: 0; background: var(--chrome-900); border: 0; border-bottom: 1px solid var(--rule-hard); }
 .fleet-page .fleet-mast .paper-title { position: absolute; z-index: 1; left: 10px; top: 8px; padding: 3px 8px; border: 0; border-radius: 3px; background: rgba(31, 43, 52, .88); }
 .fleet-page .fleet-mast h1 { font: 700 15px/18px var(--display); color: #fff; }
@@ -486,7 +497,7 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
   font: 700 10px var(--sans); letter-spacing: .07em; text-transform: uppercase; }
 .fleet-page .roster-labels span:nth-child(2) { padding-left: 10px; }
 .fleet-page .roster-labels span:last-child { text-align: right; }
-.fleet-page .roster { padding: 0 var(--gutter) 20px; background: none; }
+.fleet-page .roster { overflow: visible; padding: 0 var(--gutter) 20px; background: none; }
 .fleet-page .roster .group-head { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0 0; padding: 0 0 4px; border: 0; border-bottom: 1px solid var(--rule-hard);
   background: none; font: 700 11px/14px var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-900); }
 .fleet-page .roster .group-head:first-child { margin-top: 4px; }
@@ -801,8 +812,6 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 .truck-chips .chip-cargo.this-route { box-shadow:inset 0 2px var(--cargo-edge); }
 .road-earnings { margin-top:14px !important; padding-top:10px; border-top:1px solid var(--rule-soft); font:500 12px/17px var(--sans); color:var(--ink-600); }
 .road-earnings .negative { color:var(--status-red); }
-.panel-art.town-art { display:grid; place-items:center; width:100%; aspect-ratio:4 / 1; overflow:hidden; }
-.town-art img { width:100%; height:100%; min-height:0; object-fit:contain; }
 .conf-card { margin:4px 0 12px; }
 .conf-head { display:flex; align-items:baseline; justify-content:space-between; }
 .conf-score { font:600 13px var(--sans); }.conf-score b { font-size:20px; }

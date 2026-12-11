@@ -1,6 +1,5 @@
 import { goals, contracts, commitments, memos, interruption, seasonDial, pausesFor } from './office.js';
 import { fleetMismatches, rankedMoves, decisionLens, reconcile } from './planning.js';
-import { engraving } from '../art.js';
 import {
   activeLanes,
   allLanes,
@@ -73,6 +72,17 @@ import {
   stamp,
   roadName,
 } from './paper.js';
+
+const locationBanners = import.meta.glob('../art/banners/locations/*.webp', { eager: true, import: 'default' });
+const routeBanners = import.meta.glob('../art/banners/routes/*.webp', { eager: true, import: 'default' });
+
+function sheetBanner(content, stock = '') {
+  return `<figure class="sheet-banner${stock ? ' has-stock' : ''}">${content}${stock ? `<div class="banner-stock">${stock}</div>` : ''}</figure>`;
+}
+
+function bannerImage(src, label) {
+  return `<img src="${src}" width="1600" height="400" alt="${label}">`;
+}
 
 let state, forecast, current, laneId, donorId, session;
 let alertKey;
@@ -346,7 +356,7 @@ function samples() {
 function render() {
   const active = document.activeElement;
   const focus = root.contains(active) ? active.closest('[data-act]') : null;
-  const scroller = root.querySelector('.roster, .ledger-content, .letter-well');
+  const scroller = root.querySelector('.fleet-page, .ledger-content, .letter-well');
   const scroll = scroller?.scrollTop ?? 0;
   const oldCash = root.querySelector('.cash b')?.textContent,
     oldDay = root.querySelector('.day b')?.textContent;
@@ -679,22 +689,26 @@ function panelContent(kind, key) {
   if (kind === 'route') {
     const lane = laneById(key), lanes = roadLanes(lane);
     const from = lane.from==='cedar'?'Cedar Farms':short[lane.from];
-    return [roadName(lane),`<div class="route-sheet"><div class="route-kicker"><span class="route-endpoints">${button('town',from,lane.from,'town-link')} <i aria-hidden="true">→</i> ${button('town',short[lane.to],lane.to,'town-link')}</span><small>${lane.km} km</small></div>
+    const url = routeBanners[`../art/banners/routes/${lane.from}-${lane.to}.webp`];
+    const banner = sheetBanner(url ? bannerImage(url, roadName(lane)) : routeBanner(lane, roadName(lane)));
+    return [roadName(lane),`<div class="route-sheet">${banner}<div class="route-kicker"><span class="route-endpoints">${button('town',from,lane.from,'town-link')} <i aria-hidden="true">→</i> ${button('town',short[lane.to],lane.to,'town-link')}</span><small>${lane.km} km</small></div>
       ${roadForecast(lanes)}${truckChips(lane)}${routeMoney(lanes)}</div>`];
   }
   if (kind === 'town') {
     const rep = state.nodes[key].reputation;
     const milestone = (level,name,at) => `<div class="${rep>=at?'cleared':''}"><b>${rep>=at?'✓ ':''}${level}</b><small>${name}</small></div>`;
-    const hero = forecast.demand[key]
+    const art = bannerImage(locationBanners[`../art/banners/locations/${key}.webp`], names[key]);
+    const banner = sheetBanner(art, stationNow(state,forecast,key));
+    const confidence = forecast.demand[key]
       ? `<section class="conf-card" aria-label="Customer confidence and unlocks"><div class="conf-head"><span class="kicker">Confidence</span><span class="conf-score"><b>${rep}</b> / 100</span></div><div class="conf-bar" aria-hidden="true"><i style="width:${rep}%"></i></div><div class="thresholds" aria-label="Confidence unlocks">${milestone('40/70','Beams',70)}${milestone(65,'Westbank',65)}${milestone(80,'Site orders',80)}${milestone(82,'Expansion',82)}</div></section>`
-      : `<div class="town-hero">${engraving(key)}${stationNow(state,forecast,key)}</div>`;
+      : '';
     const shortfalls=forecast.shortage.filter(g=>g.nodeId===key).map(g=>button('focus-gap','<span>'+icon('circle-alert')+cargoName[g.cargo]+' shortage</span><b>Inspect route ›</b>',gapKey(g),'alert-foot short')).join('');
     const notice=forecast.disruptions.map(d=>DISRUPTIONS[d.kind]).find(d=>d.supplier===key);
     const noticeFoot=notice?'<p class="alert-foot notice"><span>'+icon('circle-alert')+notice.name+'</span></p>':'';
     const depot = key==='crossroads';
     const projection = stationDetails(state,forecast,key)+(depot?depotOutlook():'')+shortfalls+noticeFoot;
     const direction = depot ? '' : forecast.demand[key] ? 'receiving' : 'dispatch';
-    return [names[key],hero+forecastBox(forecast.day,projection,'',direction)+(depot?depotSettings():'')];
+    return [names[key],banner+confidence+forecastBox(forecast.day,projection,'',direction)+(depot?depotSettings():'')];
   }
   if (kind === 'truck') {
     const truck = truckById(key),
@@ -822,9 +836,6 @@ function openPanel(kind, key) {
   refreshPanel(true);
   if (!dialog.open) dialog.showModal();
 }
-function townBanner(key) {
-  return `<div class="panel-art town-art">${engraving(key)}</div>`;
-}
 function refreshPanel(reset = false) {
   const { kind, key } = details;
   const scroll = reset ? 0 : (dialog.querySelector('.panel-body')?.scrollTop ?? 0);
@@ -832,10 +843,7 @@ function refreshPanel(reset = false) {
   const focused = document.activeElement?.closest('[data-act]');
   let [heading, body] = panelContent(kind, key);
   if(kind==='rules') body=pick('clock-settings','','Clock and board','Settings')+'<details><summary>Office memos</summary>'+memos.filter(([id])=>state.readMemos?.includes(id)).map(([,name,copy])=>'<h3>'+name+'</h3><p>'+copy+'</p>').join('')+'</details>'+body;
-  const routeLane = kind === 'route' && laneById(key);
-  const art = routeLane ? `<div class="panel-art">${routeBanner(routeLane, roadName(routeLane))}</div>` :
-    kind==='town' && forecast.demand[key] ? townBanner(key) : '';
-  dialog.innerHTML = `<div class="modal-head"><h2 id="panel-title">${heading}</h2>${closeButton()}</div>${art}<div class="panel-status" role="status" aria-live="polite"></div><div class="panel-body">${body}</div>`;
+  dialog.innerHTML = `<div class="modal-head"><h2 id="panel-title">${heading}</h2>${closeButton()}</div><div class="panel-status" role="status" aria-live="polite"></div><div class="panel-body">${body}</div>`;
   for (const el of dialog.querySelectorAll('details'))
     if (opened.includes(el.querySelector('summary').textContent)) el.open = true;
   if (focused)
