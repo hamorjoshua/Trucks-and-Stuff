@@ -863,10 +863,7 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 .station-detail .load-head { display: flex; justify-content: flex-end; align-items: baseline; gap: 6px; }
 
 /* Town route rows: the name line opens the route, the trucks line opens assignment. */
-.station-detail .route-link { width: 100%; min-height: 32px; margin: 0; padding: 4px 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: left; cursor: pointer; color: var(--ink-900); }
 .station-detail .route-link::before, .station-detail .route-link::after { content: none !important; }
-.station-detail .route-link:active { background: rgba(29, 35, 40, .06); }
-.station-detail .route-row .load-open { margin: 0 -8px; padding: 2px 8px 6px; }
 .station-detail .route-row .load-open .carry { padding-top: 2px; }
 
 /* Route sheet forecast: tighter around the load line. */
@@ -887,3 +884,13 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 .roster-item .roster-row .mileage { align-self: start; padding-top: 2px; }
 /* Fleet screen: the truck you came to see. */
 .roster-row.focus-truck { background: var(--status-amber-tint) !important; box-shadow: inset 3px 0 0 var(--status-amber); }
+
+/* Tap feedback hugs what was tapped: the route name's text, or the trucks box itself. */
+.station-detail .route-row > .route-head { min-height: 32px; align-items: center; }
+.station-detail .route-link { display: inline-flex; width: auto; min-height: 0; height: auto; margin: 0 0 0 -5px; padding: 3px 5px; border: 0; border-radius: 4px; background: none; box-shadow: none;
+  text-align: left; cursor: pointer; color: var(--ink-900); font: inherit; -webkit-tap-highlight-color: transparent; }
+.station-detail .route-link:active { background: rgba(29, 35, 40, .1); }
+.station-detail .route-row .load-open { margin: 0 0 6px; padding: 0; border-radius: 3px; -webkit-tap-highlight-color: transparent; }
+.station-detail .route-row .load-open:active, .station-detail .route-row .load-open:focus-visible { background: rgba(29, 35, 40, .1); filter: brightness(.93); }
+.station-detail .route-row .load-open .carry { padding: 0; margin: 0; }
+.station-detail .route-row:active { background: none; }
