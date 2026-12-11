@@ -894,3 +894,6 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 .station-detail .route-row .load-open:active, .station-detail .route-row .load-open:focus-visible { background: rgba(29, 35, 40, .1); filter: brightness(.93); }
 .station-detail .route-row .load-open .carry { padding: 0; margin: 0; }
 .station-detail .route-row:active { background: none; }
+
+/* Every popup opens at the same height, just below the top of the map; growing only adds length. */
+dialog[open] { top: calc(var(--map-top, 112px) + 8px); bottom: auto; margin: 0 auto; }
