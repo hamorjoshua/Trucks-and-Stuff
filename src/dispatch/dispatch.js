@@ -314,9 +314,10 @@ function roadForecast(lanes) {
   }).join('');
   return forecastBox(forecast.day,pillRow(sharedPills)+list(shared)+boxes,'road-forecast');
 }
-// Debug mode: ?debug turns on a Debug button on the atlas (remembered on this device);
-// ?debug=off turns it off again.
-const debugMode = (() => {
+// Debug mode: the red Debug button beside Board, shown in every copy of the game while it is in
+// development. Set SHOW_DEBUG to false before release; ?debug still turns it on for one device.
+const SHOW_DEBUG = true;
+const debugMode = SHOW_DEBUG || (() => {
   const flag = new URLSearchParams(location.search).get('debug');
   try {
     if (flag === 'off') localStorage.removeItem('trucks-debug');
