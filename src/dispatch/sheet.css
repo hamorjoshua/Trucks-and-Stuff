@@ -833,8 +833,8 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 /* Route sheet: the load area is one tap target that opens the assignment popup. */
 .load-open { display: block; margin: 0 -8px; padding: 6px 8px 8px; border-radius: 4px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .load-open:active, .load-open:focus-visible { outline: none; }
-/* Pressing a load shades only its truck boxes (or the empty "No trucks" box), not the heading above. */
-.load-open:active .haul-slots > *, .load-open:focus-visible .haul-slots > * { background-color: rgba(29, 35, 40, .1); }
+/* Pressing a load shades only its truck boxes (or the empty "No trucks" box), a little past their edges, not the heading above. */
+.load-open:active .haul-slots, .load-open:focus-visible .haul-slots { border-radius: 5px; background: rgba(29, 35, 40, .1); box-shadow: 0 0 0 4px rgba(29, 35, 40, .1); }
 
 /* Assignment popup: the commodity forecast pinned on top, the truck chips scroll beneath. */
 #assign[open] { z-index: 2; }
