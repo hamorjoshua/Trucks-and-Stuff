@@ -4,12 +4,14 @@
 // Tests may hand in a home region of their own through globalThis.__TRUCKS_MAP__ before importing.
 import valley from './valley.js';
 import north from './north.js';
+import front from './front.js';
 
-export const MAPS = { valley, north };
+export const MAPS = { valley, north, front };
 export const DEFAULT_MAP = 'valley';
 export const SAVE_KEY = 'trucks-and-stuff-v1';
 // The order regions sit in, left to right, when flipping the atlas.
-const WORLD = { valley: [valley, north] };
+// Every game: home region, then a snowy region, then a war-torn one.
+const WORLD = { valley: [valley, north, front] };
 
 function savedMapId() {
   try {

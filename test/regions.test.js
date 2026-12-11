@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { newGame, advanceDay, openRegion, moveTruck, roster, forecastWeek, catchUp, AWAY_BLOCK_MS, REGIONS, regionOf } from '../src/sim.js';
 
 test('the valley is home and the north waits to be opened', () => {
-  assert.deepEqual(REGIONS.map(r => r.id), ['valley', 'north']);
+  assert.deepEqual(REGIONS.map(r => r.id), ['valley', 'north', 'front']);
   const state = newGame(0);
   assert.ok(state.nodes.crossroads && !state.nodes.summit);
   assert.equal(regionOf('hollow').id, 'north');
