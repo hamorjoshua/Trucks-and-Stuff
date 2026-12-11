@@ -1756,8 +1756,6 @@ dialog[open] {
 .cargo-pop { position:fixed; z-index:50; padding:6px 10px; white-space:nowrap; background:#fbf5e6; border:1.5px solid var(--cargo-edge); box-shadow:0 4px 10px #0003; font:700 14px var(--label); color:#2c3a3f; }
 .cargo-pop::before { content:''; position:absolute; top:-6px; left:var(--arrow, calc(50% - 5px)); width:8px; height:8px; background:inherit; border:inherit; border-right:0; border-bottom:0; transform:rotate(45deg); }
 .route-roster { flex:none; overflow:visible; border-top:1px solid #b9af98; background:#fbf5e6; }
-.roster-row.came-from { background:#f3e4bd; box-shadow:inset 4px 0 0 #ad702c; animation:came-from 1.2s ease-out; }
-@keyframes came-from { from { background:#e8c77a; } }
 
 /* Route conditions: a bar at the top of the route screen, one line per condition. */
 .route-conditions { list-style:none; margin:0; padding:6px 10px; display:grid; gap:4px; background:#e3e6e1; border-left:4px solid #4f6672; }

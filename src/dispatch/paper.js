@@ -100,10 +100,11 @@ function row(truck, state, action = 'truck', forecast, suggestion) {
   return button(
     action,
     `<span class="unit">${truckArt(truck.type)}<b>${no(truck.id)}</b></span>
-    <span class="assignment"><strong>${lane ? short[lane.from] + ' → ' + short[lane.to] : 'Reserve'}</strong><small>${TRUCK_TYPES[truck.type].label}${lane ? ' · ' + cargoName[lane.cargo] : ''}</small><span class="slot">${slot}</span></span>
+    <span class="assignment"><strong>${lane ? short[lane.from] + ' → ' + short[lane.to] : 'Reserve'}</strong><small>${TRUCK_TYPES[truck.type].label}${lane ? ' · ' + cargoName[lane.cargo] : ''}</small><span class="slot">${slot}${action === 'unassign-truck' ? '<small>To Reserve</small>' : ''}</span></span>
     <span class="mileage ${risk}"><b>${number(km)} km</b><span class="wear-track"><i style="left:${Math.min(100,km/70)}%"></i></span></span>`,
     truck.id,
     'roster-row',
+    action === 'unassign-truck' ? `aria-label="Remove No. ${no(truck.id)} from ${roadName(lane)} to Reserve"` :
     `aria-label="Assign truck ${truck.id}, ${TRUCK_TYPES[truck.type].label}, ${lane ? laneLabel(lane) : 'idle'}, ${number(km)} kilometres, ${condition(truck)}"`,
   );
 }

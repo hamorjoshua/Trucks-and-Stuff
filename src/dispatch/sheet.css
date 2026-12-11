@@ -502,7 +502,6 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
   background: none; font: 700 11px/14px var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-900); }
 .fleet-page .roster .group-head:first-child { margin-top: 4px; }
 .fleet-page .roster .group-head b { font: 600 11px var(--sans); color: var(--ink-600); }
-.fleet-page .roster-row.came-from { box-shadow: inset 3px 0 0 var(--cargo-food); background: var(--cargo-food-tint) !important; }
 .notice-entry { border-top: 0 !important; }
 
 /* ---------- Truck screen ---------- */

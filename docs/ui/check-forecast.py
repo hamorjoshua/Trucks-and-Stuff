@@ -36,6 +36,17 @@ def check(page):
         pin.click()
         expect(dialog.locator(".is-pinned")).to_have_count(0)
 
+    assigned = dialog.locator('.route-roster [data-act="unassign-truck"]').first
+    unit = assigned.get_attribute("data-key")
+    assigned.evaluate("el => el.scrollIntoView({block: 'center'})")
+    scroll = body.evaluate("el => el.scrollTop")
+    assigned.click()
+    expect(dialog.locator("#panel-title")).to_have_text("US 36")
+    expect(dialog.locator(".panel-status")).to_contain_text("→ Reserve")
+    expect(dialog.locator(f'.reserve .truck-chip[data-truck="{unit}"]')).to_have_count(1)
+    expect(dialog.locator(f'.route-roster [data-key="{unit}"]')).to_have_count(0)
+    assert abs(body.evaluate("el => el.scrollTop") - scroll) < 1
+
     dialog.get_by_role("button", name="Northmarket", exact=True).click()
     expect(dialog.locator(".forecast-box h3").first).to_contain_text("receiving forecast")
     dialog.locator('.route-row[data-key="crossroads-northmarket-food"]').click()
@@ -51,6 +62,11 @@ def check(page):
           return sheet.top >= map.top + 7.9 && sheet.bottom <= map.bottom - 7.9 &&
             sheet.left >= map.left + 7.9 && sheet.right <= map.right - 7.9;
         }""")
+
+    dialog.locator(".close").click()
+    page.locator('[data-act="tab"][data-key="fleet"]').click()
+    page.locator(f'.fleet-page .roster-row[data-key="{unit}"]').click()
+    expect(dialog.locator("#panel-title")).to_contain_text(f"No. {int(unit):02d}")
 
 
 if __name__ == "__main__":
