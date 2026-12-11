@@ -930,3 +930,6 @@ dialog .route-sheet > .sheet-banner { margin-bottom: 6px; }
 /* Condition pills inside a forecast: dark, tappable, each opens an anchored note. */
 .cond-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
 .long-pill.cond-pill { min-height: 0; min-width: 0; height: auto; box-shadow: none; white-space: nowrap; }
+/* Even 10px either side of a pill row, at the top of a forecast or inside a cargo box. */
+.forecast-box > .cond-pills { margin: -2px 0 6px; }
+.cargo-box > .cond-pills { margin-top: 10px; margin-bottom: 0; }
