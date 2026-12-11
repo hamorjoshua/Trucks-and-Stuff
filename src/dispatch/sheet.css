@@ -923,3 +923,5 @@ dialog .route-sheet > .sheet-banner { margin-bottom: 6px; }
 .station-detail .expected-demand { border: 0 !important; padding: 6px 0 2px; }
 .station-detail .expected-demand dt { font: 500 12.5px/16px var(--sans) !important; color: var(--ink-600) !important; text-transform: uppercase; letter-spacing: .05em; }
 .station-detail .expected-demand dd { font: 600 13px/16px var(--sans) !important; color: var(--ink-900); }
+.route-target > .order-mark { margin-left: 0; }
+.route-target { flex-wrap: nowrap; white-space: nowrap; }
