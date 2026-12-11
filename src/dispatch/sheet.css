@@ -803,6 +803,9 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 .road-earnings { margin-top:14px !important; padding-top:10px; border-top:1px solid var(--rule-soft); font:500 12px/17px var(--sans); color:var(--ink-600); }
 .road-earnings .negative { color:var(--status-red); }
 .conf-card { margin:4px 0 12px; }
+/* Right under a banner, the confidence row sits close to the art. */
+.sheet-banner + .conf-card { margin-top:-6px; }
+.conf-head, .conf-head .kicker, .conf-score, .conf-score b { line-height:1; }
 .conf-head { display:flex; align-items:baseline; justify-content:space-between; }
 .conf-score { font:600 13px var(--sans); }.conf-score b { font-size:20px; }
 .conf-card .conf-bar { height:6px; margin:3px 0; overflow:hidden; background:var(--paper-200); border-radius:3px; }
