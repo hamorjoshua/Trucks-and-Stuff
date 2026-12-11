@@ -1513,9 +1513,9 @@ dialog[open] { bottom: max(7px, env(safe-area-inset-bottom)); }
 .streak {letter-spacing:-1px;font-size:9px}
 .report-table small {display:block}.service-charts {display:flex;gap:12px;flex-wrap:wrap}
 .quiet-board .confidence {display:none}
-/* All map layers share the portrait canvas. Align the existing shorter plate with the valley until the full-height art is installed. */
+/* The painting, route traces and station anchors share the same 9:16 canvas. */
 .survey {container-type:size}
-.map-surface {position:absolute;left:50%;top:50%;width:max(100cqw,100cqh*9/16);aspect-ratio:9/16;transform:translate(-50%,-50%);background:#d4cfab url('../art/print/atlas.webp') center 61.6%/100% auto no-repeat}
+.map-surface {position:absolute;left:50%;top:50%;width:max(100cqw,100cqh*9/16);aspect-ratio:9/16;transform:translate(-50%,-50%);background:#d4cfab url('../art/print/atlas.webp') center/100% 100% no-repeat}
 .survey.zoomed {overflow:auto}.survey.zoomed .map-surface {position:relative;left:0;top:0;transform:none;width:calc(1.6*max(100cqw,100cqh*9/16))}
 .map-zoom {min-width:32px;font-weight:800;border:1px solid var(--rule)}
 .assigned-tokens {fill:#273b43;pointer-events:none}.assigned-tokens path {stroke:none;fill:currentColor}
