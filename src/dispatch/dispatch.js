@@ -335,9 +335,9 @@ let regionIndex = 0;
 const openRegions = () => REGIONS.filter(r => r.nodes.some(n => state.nodes[n.id]));
 function regionArrows(list, i) {
   if (list.length < 2) return '';
-  const arrow = (dir, to, glyph) => to ? button('flip-region', `<span aria-hidden="true">${glyph}</span>`, String(i + dir),
+  const arrow = (dir, to, glyph) => to ? button('flip-region', `<svg aria-hidden="true" viewBox="0 0 12 20" width="12" height="20"><path d="${glyph}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`, String(i + dir),
     'region-arrow ' + (dir < 0 ? 'prev' : 'next'), `aria-label="Show ${to.name}"`) : '';
-  return arrow(-1, list[i - 1], '‹') + arrow(1, list[i + 1], '›');
+  return arrow(-1, list[i - 1], 'M9 2 L3 10 L9 18') + arrow(1, list[i + 1], 'M3 2 L9 10 L3 18');
 }
 function mapScreen() {
   const regions = openRegions();
