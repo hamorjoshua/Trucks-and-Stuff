@@ -181,7 +181,7 @@ function truckChips(lane) {
   const clumps = ordered.map(group => {
     const lanes = group.sort((a,b)=>Number(b.id===lane.id)-Number(a.id===lane.id));
     const first = lanes[0];
-    const blocks = lanes.map(l => `<div class="chip-cargo cargo-${l.cargo}${l.id===lane.id?' this-route':''}"><button type="button" class="cargo-peek" data-lane="${l.id}" aria-haspopup="dialog"><i class="dot"></i>${{food:'Food',materials:'Materials',beams:'Beams'}[l.cargo]}</button>${tray(byLane.get(l.id))}</div>`).join('');
+    const blocks = lanes.map(l => `<div class="chip-cargo cargo-${l.cargo}${l.id===lane.id?' this-route':''}"><button type="button" class="cargo-peek" data-lane="${l.id}" aria-haspopup="dialog"><i class="dot"></i>${CARGOS[l.cargo].short}</button>${tray(byLane.get(l.id))}</div>`).join('');
     return `<div class="chip-road"><div class="chip-road-head">${button('route',roadName(first),first.id,'road-link shelf-road')}</div><div class="chip-road-cargos">${blocks}</div></div>`;
   });
   return `<section class="truck-chips"><div class="chips-head"><span class="kicker">Fleet assignment</span><small>Tap or drag onto the forecast</small></div><div class="chip-grid">${reserveClump}${clumps.join('')}</div></section>`;

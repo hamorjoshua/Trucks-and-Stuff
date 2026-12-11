@@ -284,6 +284,9 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 .truck-chips .chip-cargo.this-route { background:var(--cargo-tint); border-top-color:var(--cargo-edge); }
 .chip-cargo .cargo-peek,.chip-cargo .cargo-tag { display:inline-flex; align-items:center; gap:4px; padding:1px 4px; border-radius:3px; font:600 10.5px/15px var(--sans); }
 .chip-cargo .cargo-peek { text-decoration:underline dotted; text-underline-offset:2px; }
+/* Road and cargo titles sit centred over their boxes. */
+.chip-road-head { text-align:center; }
+.chip-cargo .cargo-peek, .chip-cargo .cargo-tag { align-self:center; }
 .chip-cargo .dot { width:7px; height:7px; background:var(--cargo-edge); border-radius:50%; }
 .chip-cargo .chip-tray { display:flex; flex-wrap:wrap; gap:4px; }
 .truck-chip.chip-ghost { border-top:3px solid var(--cargo-edge,var(--ink-600)); background:var(--paper-050); }
