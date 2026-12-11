@@ -711,9 +711,9 @@ function panelContent(kind, key) {
     const notice=forecast.disruptions.map(d=>DISRUPTIONS[d.kind]).find(d=>d.supplier===key);
     const noticeFoot=notice?'<p class="alert-foot notice"><span>'+icon('circle-alert')+notice.name+'</span></p>':'';
     const depot = key==='crossroads';
-    const projection = stationDetails(state,forecast,key)+(depot?depotOutlook():'')+shortfalls+noticeFoot;
+    const projection = stationDetails(state,forecast,key)+shortfalls+noticeFoot;
     const direction = depot ? '' : forecast.demand[key] ? 'receiving' : 'dispatch';
-    return [names[key],banner+confidence+forecastBox(forecast.day,projection,'',direction)+(depot?depotSettings():'')];
+    return [names[key],banner+confidence+forecastBox(forecast.day,projection,'',direction)+(depot?depotSettings()+depotOutlook():'')];
   }
   if (kind === 'truck') {
     const truck = truckById(key),
