@@ -820,13 +820,7 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
   text-decoration-thickness: 1.5px;
 }
 .town-link:hover, .town-link:focus-visible { text-decoration-color: currentColor; }
-/* Keep the road cards in the sheet's scroll context, including the truck shelves below. */
-.route-sheet .road-forecast { display: contents; }
-.route-sheet .road-forecast > h3 { margin: 10px 0 0 !important; border-radius: 6px 6px 0 0; }
-.route-sheet .road-forecast > .cargo-box {
-  margin: 8px 8px 10px;
-  box-shadow: 0 0 0 8px var(--forecast-tray);
-}
+/* Route forecasts use the same framed tray as town forecasts: square join under the heading, one rounded outline. */
 
 /* Pinch zoom: the map scales, the town tags keep their reading size. */
 .survey .station { transform: translate(-50%, -50%) scale(calc(1 / var(--zs, 1))); }
