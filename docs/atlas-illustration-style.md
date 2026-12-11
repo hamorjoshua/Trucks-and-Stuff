@@ -19,3 +19,9 @@ Every playable road serving a destination must visibly meet at **one shared poin
 ## The North
 
 The approved winter style reference is **Winter Atlas: Spruce, Ice, and Stone.png**. Match the Valley’s high oblique viewpoint. Show elevation through bare alpine peaks, a sheltered farm basin, stepped mill terraces, exposed rock shelves, and a low icy harbor. Use dark spruce as the dominant tree, with density changing according to shelter and elevation. Give snow blue shadows, open water a mineral teal, and buildings warm brick and timber. Place bends and crossings where the terrain gives them a visible purpose.
+
+## The Front
+
+The approved visual reference is **Rural Atlas with a Ruined Rail Town.png**. Keep the Valley’s high oblique perspective and hand-tinted engraving. Open Midwestern farm country dominates the sheet. Concentrate the densest destruction in one compact rail town: a roofless Art Deco theater, brick storefronts, burned factory shells, and a broken river span. Within a few blocks, porches give way to silos and harvested fields.
+
+Use autumn gold, sage, dusty blue water, russet brick, and charcoal around the ruins. Let scattered damage carry the invasion into the countryside: a collapsed barn beside standing silos, a shattered orchard, shell holes holding rainwater. Keep the long freight roads legible between settlements, with a visible shared junction at each destination.
