@@ -244,30 +244,41 @@ function expectedSum(id, storage, ready) {
 }
 
 
-// What the depot holds overnight, worked like a sum: what stays stored through loading, plus arrivals, less spoilage.
+// What the depot holds overnight, worked like a sum: what stays stored through loading, plus
+// arrivals, less spoilage. The total shows first; tapping it opens the parts beneath it.
 function storedSum(forecast, id, cargo, received, shipped) {
   const stored = forecast.closingStock?.[id]?.[cargo];
   if (stored == null) return '';
   const left = (forecast.loadingStock?.[id]?.[cargo] ?? 0) - shipped;
   const spoiled = left + received - stored;
   const parts = [['Storage', left], ['Received', received], ['Spoiled', -spoiled]].filter(([, n], i) => n || i === 0);
-  return `<dl class="sum stored-sum">${parts.map(([label, n], i) =>
-    `<div class="formline part"><dt>${label}</dt><dd>${i ? (n < 0 ? '−&nbsp;' : '+&nbsp;') : ''}${pallets(Math.abs(n))}</dd></div>`).join('')}${
-    `<div class="formline total stored-box"><dt>Ready for Day ${forecast.day + 1}</dt><dd>${pallets(stored)}</dd></div>`}</dl>`;
+  return `<details class="sum expected-sum"><summary class="formline total"><span class="sum-label">Expected On-hand</span><b>${pallets(stored)}</b></summary><dl class="sum-parts">${parts.map(([label, n]) =>
+    `<div class="formline part"><dt>${label}</dt><dd>${n < 0 ? '−' : '+'}&nbsp;${pallets(Math.abs(n))}</dd></div>`).join('')}</dl></details>`;
+}
+
+// The depot's next day: for each cargo, what it expects to hold and what it expects to send out,
+// marked met or short.
+export function depotNextDay(state, forecast) {
+  const id = 'crossroads', lanes = activeLanes(state);
+  const [, next] = forecastWeek(state, 2);
+  const total = routes => routes.reduce((n, l) => n + forecast.lanes[l.id].quantity, 0);
+  const boxes = Object.keys(DEPOT_LIMIT).map(c => {
+    const received = total(lanes.filter(l => l.to === id && l.cargo === c));
+    const shipped = total(lanes.filter(l => l.from === id && l.cargo === c));
+    const stored = forecast.closingStock?.[id]?.[c] ?? 0;
+    const demand = Math.ceil(next.depotDemand[c] ?? 0);
+    const met = stored >= demand;
+    const mark = met ? '<span class="order-mark ok" role="img" aria-label="Demand met">✓</span>'
+      : '<span class="order-mark bad" role="img" aria-label="Demand short">✕</span>';
+    const demandLine = `<div class="formline total expected-demand"><dt>Expected Demand</dt><dd>${pallets(demand)}${mark}</dd></div>`;
+    return cargoBox(c, storedSum(forecast, id, c, received, shipped) + `<dl class="sum">${demandLine}</dl>`);
+  }).join('');
+  return forecastBox(next.day, boxes, 'next-day');
 }
 
 function hubLeg(routes, forecast, outbound, footer = '') {
   return `<div class="hub-leg ${outbound ? 'out' : 'in'}"><div class="hub-leg-band">${outbound ? 'Outbound' : 'Inbound'}</div>
     ${routeCaption(routeRows(routes, forecast, outbound))}${footer}</div>`;
-}
-
-function coverage(day, demand, stored) {
-  // Stage whole pallets to cover the projected order.
-  const estimate = Math.ceil(demand);
-  if (!estimate) return '';
-  const shortfall = estimate - stored;
-  return `<div class="coverage"><span>Day ${day} outbound est. · ${plt(estimate)}</span>
-    ${shortfall > 0 ? `<strong class="short">−${shortfall} short</strong>` : '<strong>✓ Covered</strong>'}</div>`;
 }
 
 function marketCargo(cargo, ordered, inbound, forecast, extra = '') {
@@ -291,14 +302,10 @@ export function stationDetails(state,forecast,id) {
   const day = forecast.day;
 
   if (id === 'crossroads') {
-    const [, next] = forecastWeek(state, 2);
     return Object.keys(DEPOT_LIMIT).map(c => {
       const arrivals = inbound.filter(l => l.cargo === c), departures = outbound.filter(l => l.cargo === c);
       const total = routes => routes.reduce((n,l) => n+forecast.lanes[l.id].quantity,0);
-      const received = total(arrivals), shipped = total(departures);
-      const closing = storedSum(forecast,id,c,received,shipped);
-      const check = coverage(next.day, next.depotDemand[c], forecast.closingStock[id][c]);
-      return cargoBox(c, hubLeg(departures, forecast, true) + hubLeg(arrivals, forecast, false, closing + check));
+      return cargoBox(c, hubLeg(departures, forecast, true) + hubLeg(arrivals, forecast, false));
     }).join('');
   }
 

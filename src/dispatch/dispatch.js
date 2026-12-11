@@ -53,7 +53,7 @@ import {
   rivalDispatch,
 } from './reports.js';
 import fleetPoster from '../art/print/fleet-poster.webp';
-import { atlas, stationDetails, stationNow, forecastBox, routeLoadCargo, marker, shortageAlert } from './map.js';
+import { atlas, stationDetails, depotNextDay, stationNow, forecastBox, routeLoadCargo, marker, shortageAlert } from './map.js';
 import { mail, correspondence, line } from './mail.js';
 import {
   number,
@@ -712,7 +712,7 @@ function panelContent(kind, key) {
     const depot = key==='crossroads';
     const projection = stationDetails(state,forecast,key)+shortfalls+noticeFoot;
     const direction = depot ? '' : forecast.demand[key] ? 'receiving' : 'dispatch';
-    return [names[key],banner+confidence+forecastBox(forecast.day,projection,'',direction)+(depot?depotOps():'')];
+    return [names[key],banner+confidence+forecastBox(forecast.day,projection,'',direction)+(depot?depotNextDay(state,forecast)+depotOps():'')];
   }
   if (kind === 'truck') {
     const truck = truckById(key),
