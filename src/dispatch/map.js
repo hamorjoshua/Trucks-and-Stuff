@@ -220,8 +220,8 @@ export function forecastBox(day,content,cls='',direction='') {
   return `<section class="forecast-box station-detail ${cls}"><h3>Day ${day}${direction ? ' '+direction : ''} forecast</h3>${content}</section>`;
 }
 
-// Expected, worked like a sum: production, storage and received above a rule, the total beneath.
-// Only the parts that apply are listed; every part after the first carries a plus sign.
+// Expected, worked like a sum: the total, with production, storage and received listed under it
+// on request. Only the parts that apply are listed; every part carries a plus sign.
 function expectedSum(id, storage, ready) {
   const added = ready - storage;
   const producer = id !== 'crossroads';
@@ -231,8 +231,10 @@ function expectedSum(id, storage, ready) {
     ['Received', producer ? 0 : added],
   ].filter(([, n]) => n > 0);
   if (!parts.length) parts.push(['Storage', storage]);
-  return `<dl class="sum">${parts.map(([label, n], i) =>
-    `<div class="formline part"><dt>${label}</dt><dd>${i ? '+&nbsp;' : ''}${pallets(n)}</dd></div>`).join('')}<div class="formline total"><dt>Expected On-hand</dt><dd>${pallets(ready)}</dd></div></dl>`;
+  // The total first; tapping it opens the parts beneath it, each as an added amount. The rule
+  // closes the block, so it sits under the parts when they are open.
+  return `<details class="sum expected-sum"><summary class="formline total"><span class="sum-label">Expected On-hand</span><b>${pallets(ready)}</b></summary><dl class="sum-parts">${parts.map(([label, n]) =>
+    `<div class="formline part"><dt>${label}</dt><dd>+&nbsp;${pallets(n)}</dd></div>`).join('')}</dl></details>`;
 }
 
 

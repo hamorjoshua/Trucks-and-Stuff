@@ -848,3 +848,14 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 #assign .assign-pinned .cargo-box { margin: 0; }
 #assign .panel-body { padding-top: 12px; }
 #assign .truck-chips { margin-top: 0; }
+
+/* Expected On-hand: the total is the tap target; its parts open beneath it, above the closing rule. */
+.station-detail .expected-sum { margin: 0 0 4px; border-bottom: 1.5px solid var(--rule-hard); }
+.station-detail .expected-sum > summary { list-style: none; cursor: pointer; border-top: 0 !important; padding: 5px 0 6px; -webkit-tap-highlight-color: transparent; }
+.station-detail .expected-sum > summary::-webkit-details-marker { display: none; }
+.station-detail .expected-sum > summary .sum-label { display: inline-flex; align-items: center; gap: 6px; font: 700 14px/18px var(--sans); color: var(--ink-900); }
+.station-detail .expected-sum > summary .sum-label::after { content: '›'; font: 400 17px/1 var(--sans); color: var(--ink-600); transition: transform .15s; }
+.station-detail .expected-sum[open] > summary .sum-label::after { transform: rotate(90deg); }
+.station-detail .expected-sum > summary b { font: 700 14px/18px var(--sans); color: var(--ink-900); white-space: nowrap; }
+.station-detail .expected-sum .sum-parts { margin: 0 0 6px; padding: 0; }
+.station-detail .expected-sum .part { padding: 2px 0; min-height: 0; }
