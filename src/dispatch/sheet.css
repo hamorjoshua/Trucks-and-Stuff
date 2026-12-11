@@ -840,7 +840,7 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 /* Pinch zoom: the map scales, the town tags keep their reading size. */
 .survey .station { transform: translate(-50%, -50%) scale(calc(1 / var(--zs, 1))); }
 
-/* Moving trucks: solid black, never faded, a little wider than the road at any zoom. */
+/* Moving trucks: solid dark brown-charcoal, never faded, a little wider than the road at any zoom. */
 .lorries { pointer-events: none; }
-.lorries .moving-lorry { fill: #000; stroke: none; opacity: 1; }
+.lorries .moving-lorry { fill: #3b3029; stroke: none; opacity: 1; }
 .lorries .lorry-size { transform: scale(calc(var(--lorry-unit, 2.4) / var(--zs, 1))); }

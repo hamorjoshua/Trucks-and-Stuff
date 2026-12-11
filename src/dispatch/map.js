@@ -1,6 +1,6 @@
 import { laneTarget } from './docket.js';
 import { daysUntilTransfer } from '../rival.js';
-import { mark, truckMark } from './marks.js';
+import { mark } from './marks.js';
 import { activeLanes, allNodes, DEPOT_LIMIT, forecastWeek, warehouseCapacity } from '../sim.js';
 import { icon } from '../icons.js';
 import { button, short as townName, roadName, no } from './paper.js';
@@ -66,7 +66,7 @@ function path(lane, sx = 1, sy = 1) {
   return d;
 }
 
-// The assigned-truck tokens sit part way along the road itself.
+// The priority flag sits part way along the road itself.
 function tokenAnchor(lane) {
   const p = track(lane.id);
   const legs = p.slice(1).map((q, i) => Math.hypot(q[0] - p[i][0], q[1] - p[i][1]));
@@ -99,11 +99,9 @@ function atlas(state, forecast, selected) {
       const kind = runs.every(run => run.blocked === 'closed') ? 'closed' : runs.some(run => run.dispatched) ? 'running' : 'reserve';
       const short = forecast.shortage.some((s) => s.nodeId === l.to && group.some(lane => lane.cargo === s.cargo));
       const d = path(l);
-      const crew=group.flatMap(lane => state.lanes[lane.id].ids).map(id=>state.fleet.find(t=>t.id===id));
-      const tokens=crew.map((t,j)=>`<g transform="translate(${j*2.2} 0) scale(.11)">${truckMark(t.type)}</g>`).join('');
       const cls = `road ${l.cargo} ${kind} ${active ? 'selected' : ''} ${short ? 'shortage' : ''}`;
       return { active, casing: `<g class="${cls}"><path class="casing" d="${d}"/></g>`,
-        trace: `<g class="${cls}"><path class="trace" d="${d}"/><g class="assigned-tokens" transform="translate(${tokenAnchor(l)})">${tokens}${group.some(lane => lane.id === state.priority)?'<text font-size="3">⚑</text>':''}</g></g>` };
+        trace: `<g class="${cls}"><path class="trace" d="${d}"/>${group.some(lane => lane.id === state.priority)?`<g class="assigned-tokens" transform="translate(${tokenAnchor(l)})"><text font-size="3">⚑</text></g>`:''}</g>` };
     });
   // All dark edges first, then all white centres, so roads that share a town join into one
   // white junction instead of each edge cutting across the others. The selected road sits on top.
