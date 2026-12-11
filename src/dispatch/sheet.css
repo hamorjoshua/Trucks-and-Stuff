@@ -138,9 +138,6 @@ dialog .panel-body > :first-child { margin-top: 0; }
   font: 700 10.5px/14px var(--sans); letter-spacing: .07em; text-transform: uppercase; }
 .station-detail .cargo-box h4 .band-figure { font: 700 13px var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink-900); }
 .station-detail .cargo-box h4 .band-figure small { font: 400 11.5px var(--sans); color: var(--ink-600); margin-right: 2px; }
-.station-detail .cargo-box h4 .pin-forecast { width: 28px; height: 28px; min-height: 28px; margin-right: -6px; padding: 0; border: 0; background: none; color: var(--cargo-edge); }
-.station-detail .cargo-box h4 .pin-forecast svg { width: 15px; height: 15px; }
-.station-detail .cargo-box h4 .pin-forecast[aria-pressed='true'] { color: var(--ink-900); }
 .station-detail .sum { margin: 0; padding: 0; border: 0; }
 .station-detail .sum .formline { border-bottom: 0; }
 .station-detail .sum .part { padding: 3px 0; }
@@ -830,12 +827,6 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
   margin: 8px 8px 10px;
   box-shadow: 0 0 0 8px var(--forecast-tray);
 }
-.route-sheet .cargo-box.is-pinned {
-  position: sticky;
-  top: var(--pin-top);
-  z-index: 4;
-  box-shadow: 0 6px 14px -4px rgba(29, 34, 38, .22);
-}
 
 /* Pinch zoom: the map scales, the town tags keep their reading size. */
 .survey .station { transform: translate(-50%, -50%) scale(calc(1 / var(--zs, 1))); }
@@ -844,3 +835,16 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 .lorries { pointer-events: none; }
 .lorries .moving-lorry { fill: #3b3029; stroke: none; opacity: 1; }
 .lorries .lorry-size { transform: scale(calc(var(--lorry-unit, 2.4) / var(--zs, 1))); }
+
+/* Route sheet: the load area is one tap target that opens the assignment popup. */
+.load-open { display: block; margin: 0 -8px; padding: 6px 8px 8px; border-radius: 4px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.load-open:active, .load-open:focus-visible { background: rgba(29, 35, 40, .06); outline: none; }
+.load-open-hint { display: block; margin-top: 6px; text-align: right; font: 600 12px var(--sans); color: var(--cargo-edge, var(--ink-600)); }
+
+/* Assignment popup: the commodity forecast pinned on top, the truck chips scroll beneath. */
+#assign[open] { z-index: 2; }
+#assign .assign-pinned { flex: none; padding: 12px var(--gutter); background: var(--paper-050); border-bottom: 1px solid var(--rule-hard); box-shadow: 0 6px 12px -8px rgba(29, 34, 38, .35); position: relative; z-index: 1; }
+#assign .assign-pinned .station-detail { margin: 0; }
+#assign .assign-pinned .cargo-box { margin: 0; }
+#assign .panel-body { padding-top: 12px; }
+#assign .truck-chips { margin-top: 0; }

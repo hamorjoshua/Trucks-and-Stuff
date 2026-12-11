@@ -204,13 +204,17 @@ function routeRow(lane, forecast, outbound) {
 }
 
 // Each commodity card addresses its own simulation lane.
-export function routeLoadCargo(lane, forecast, { focused, priority, pinned, pinTop, content = '' }) {
+// On the route sheet the load area opens the assignment popup; inside that popup (sheet false)
+// it is the drop target for truck chips, with no header actions.
+export function routeLoadCargo(lane, forecast, { focused, priority, content = '', sheet = true }) {
   const run = forecast.lanes[lane.id];
-  const focus = button('focus-cargo',bandName[lane.cargo],lane.id,'band-focus',`aria-pressed="${focused}"`);
-  const first = button('dispatch-order',priority?'First dispatch':'Priority',lane.id,'priority-link'+(priority?' on':''));
-  const pin = button('pin-forecast',icon('pin'),lane.id,'pin-forecast',`aria-label="${pinned?'Unpin':'Pin'} ${bandName[lane.cargo]} forecast" aria-pressed="${pinned}"`);
-  return `<section class="cargo-box cargo-${lane.cargo} route-drop${focused?' focused':''}${pinned?' is-pinned':''}" data-lane="${lane.id}"${pinned ? ` style="--pin-top:${pinTop}px"` : ''}><h4>${focus}${first}${pin}</h4>${content}
-    <div class="route-head load-head"><b>Ordered &amp; On-hand</b>${routeTarget(lane, run)}</div>${carryBar(run,lane)}</section>`;
+  const focus = sheet ? button('focus-cargo',bandName[lane.cargo],lane.id,'band-focus',`aria-pressed="${focused}"`) : `<span class="band-name">${bandName[lane.cargo]}</span>`;
+  const first = sheet ? button('dispatch-order',priority?'First dispatch':'Priority',lane.id,'priority-link'+(priority?' on':'')) : '';
+  const load = `<div class="route-head load-head"><b>Ordered &amp; On-hand</b>${routeTarget(lane, run)}</div>${carryBar(run,lane)}`;
+  const body = sheet
+    ? `<div class="load-open" data-act="assign" data-key="${lane.id}" role="button" tabindex="0" aria-label="Assign trucks to ${bandName[lane.cargo]}">${load}<span class="load-open-hint">Assign trucks ›</span></div>`
+    : load;
+  return `<section class="cargo-box cargo-${lane.cargo}${sheet ? '' : ' route-drop'}${focused?' focused':''}" data-lane="${lane.id}"><h4>${focus}${first}</h4>${content}${body}</section>`;
 }
 export function forecastBox(day,content,cls='',direction='') {
   return `<section class="forecast-box station-detail ${cls}"><h3>Day ${day}${direction ? ' '+direction : ''} forecast</h3>${content}</section>`;

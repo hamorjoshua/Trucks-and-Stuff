@@ -99,6 +99,7 @@ const views = ['map', 'contract', 'fleet', 'ledger'];
 let context;
 const root = document.querySelector('#dispatch');
 const dialog = document.querySelector('#panel');
+const assignDialog = document.querySelector('#assign');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const laneById = (id) => allLanes.find((l) => l.id === id);
 const truckById = (id) => state.fleet.find((t) => t.id === Number(id));
@@ -166,7 +167,7 @@ function truckChips(lane) {
     const blocks = lanes.map(l => `<div class="chip-cargo cargo-${l.cargo}${l.id===lane.id?' this-route':''}"><button type="button" class="cargo-peek" data-lane="${l.id}" aria-haspopup="dialog"><i class="dot"></i>${{food:'Food',materials:'Materials',beams:'Beams'}[l.cargo]}</button>${tray(byLane.get(l.id))}</div>`).join('');
     return `<div class="chip-road"><div class="chip-road-head">${button('route',roadName(first),first.id,'road-link shelf-road')}</div><div class="chip-road-cargos">${blocks}</div></div>`;
   });
-  return `<section class="truck-chips"><div class="chips-head"><span class="kicker">Fleet assignment</span><small>Drag chip to move · tap cargo to inspect</small></div><div class="chip-grid">${reserveClump}${clumps.join('')}</div></section>`;
+  return `<section class="truck-chips"><div class="chips-head"><span class="kicker">Fleet assignment</span><small>Tap or drag a truck onto the forecast · tap again to reserve</small></div><div class="chip-grid">${reserveClump}${clumps.join('')}</div></section>`;
 }
 function routeRoster(lane) {
   const trucks = state.fleet.filter(t => truckLane(state, t.id) === lane.id);
@@ -260,7 +261,7 @@ function roadForecast(lanes) {
   const boxes = lanes.map((l,i)=>{
     const chain = cause?.lane.id===l.id ? `<p class="alert-chain">${alertChain(gap,l)}</p>` : '';
     return routeLoadCargo(l,forecast,{
-      focused: l.id===laneId, priority: state.priority===l.id, pinned:pinnedLaneId === l.id, pinTop:forecastPinTop,
+      focused: l.id===laneId, priority: state.priority===l.id,
       content: list(notices[i].filter(item=>!shared.includes(item)))+chain,
     }) + routeRoster(l);
   }).join('');
@@ -396,7 +397,7 @@ function announce(message, frequency = 1400, volume = .08) {
   const notice = document.querySelector('#notice');
   notice.classList.remove('visible');
   notice.tabIndex = -1;
-  const panelStatus = dialog.open && dialog.querySelector('.panel-status');
+  const panelStatus = (assignDialog.open && assignDialog.querySelector('.panel-status')) || (dialog.open && dialog.querySelector('.panel-status'));
   const target = panelStatus || notice;
   target.textContent = message;
   if (!panelStatus) {
@@ -468,8 +469,8 @@ let receiptTimer;
 // True while a route popup is open: the route stays highlighted on the map without its docket.
 let routeView = false;
 // Whether the route popup holds its forecast at the top; kept from one route to the next.
-let pinnedLaneId = null;
-let forecastPinTop = 0;
+// The assignment popup over a route sheet: one commodity's forecast pinned on top, the fleet's chips below.
+let assignLane = null;
 const delta = n => (n > 0 ? '+' : '') + number(n);
 function lensRow(before, after) {
   return '<small>' + delta(after.pallets-before.pallets) + ' pallets · ' + money(after.profit-before.profit) + ' profit</small>';
@@ -687,7 +688,7 @@ function panelContent(kind, key) {
     const url = routeBanners[`../art/banners/routes/${lane.from}-${lane.to}.webp`];
     const banner = sheetBanner(url ? bannerImage(url, roadName(lane)) : routeBanner(lane, roadName(lane)));
     return [roadName(lane),`<div class="route-sheet">${banner}<div class="route-kicker"><span class="route-endpoints">${button('town',from,lane.from,'town-link')} <i aria-hidden="true">→</i> ${button('town',short[lane.to],lane.to,'town-link')}</span><small>${lane.km} km</small></div>
-      ${roadForecast(lanes)}${truckChips(lane)}${routeMoney(lanes)}</div>`];
+      ${roadForecast(lanes)}${routeMoney(lanes)}</div>`];
   }
   if (kind === 'town') {
     const rep = state.nodes[key].reputation;
@@ -822,10 +823,35 @@ function syncDialogBounds() {
   dialog.style.setProperty('--map-bottom', (innerHeight - stage.bottom) + 'px');
   dialog.style.setProperty('--map-left', stage.left + 'px');
   dialog.style.setProperty('--map-right', (innerWidth - stage.right) + 'px');
+  for (const v of ['--map-top', '--map-bottom', '--map-left', '--map-right']) assignDialog?.style.setProperty(v, dialog.style.getPropertyValue(v));
+}
+function openAssign(id) {
+  assignLane = laneId = id;
+  if (details) details.key = details.lane = id;
+  syncDialogBounds();
+  refreshAssign(true);
+  if (!assignDialog.open) assignDialog.showModal();
+}
+function refreshAssign(reset = false) {
+  if (!assignLane) return;
+  const lane = laneById(assignLane);
+  if (!lane || !state.lanes[lane.id]) { closeAssign(); return; }
+  const scroll = reset ? 0 : (assignDialog.querySelector('.panel-body')?.scrollTop ?? 0);
+  assignDialog.innerHTML = `<div class="modal-head"><h2 id="assign-title">${roadName(lane)} · ${cargoName[lane.cargo]}</h2>${closeButton('close-assign')}</div>
+    <div class="panel-status" role="status" aria-live="polite"></div>
+    <div class="assign-pinned"><div class="station-detail">${routeLoadCargo(lane, forecast, { focused: true, sheet: false })}</div></div>
+    <div class="panel-body">${truckChips(lane)}</div>`;
+  assignDialog.querySelector('.panel-body').scrollTop = scroll;
+}
+function closeAssign(refresh = true) {
+  if (!assignLane) return;
+  assignLane = null;
+  if (assignDialog.open) assignDialog.close();
+  if (refresh && details && dialog.open) refreshPanel();
 }
 window.addEventListener('resize', syncDialogBounds);
 function openPanel(kind, key) {
-  pinnedLaneId = null;
+  closeAssign(false);
   syncDialogBounds();
   details = { kind, key, lane:laneId, day:state.day };
   refreshPanel(true);
@@ -846,9 +872,10 @@ function refreshPanel(reset = false) {
       .find((el) => el.dataset.act === focused.dataset.act && el.dataset.key === focused.dataset.key)
       ?.focus({ preventScroll: true });
   dialog.querySelector('.panel-body').scrollTop = scroll;
+  refreshAssign();
 }
 function close() {
-  pinnedLaneId = null;
+  closeAssign(false);
   if (dialog.open) dialog.close();
   details = null;
   if (routeView) {
@@ -895,19 +922,12 @@ function directFeedback(action,label,cost) {
   else announce(message);
 }
 function take(a, k) {
-  if (['focus-cargo','pin-forecast','dispatch-order'].includes(a) && details?.kind==='route') {
+  if (['focus-cargo','dispatch-order'].includes(a) && details?.kind==='route') {
     laneId = details.key = details.lane = k;
     if (a==='focus-cargo') { refreshPanel(); return; }
   }
-  if (a === 'pin-forecast') {
-    const box = dialog.querySelector(`.cargo-box[data-lane="${CSS.escape(k)}"]`);
-    if (!box) return;
-    const body = dialog.querySelector('.panel-body');
-    forecastPinTop = Math.max(0, box.getBoundingClientRect().top - body.getBoundingClientRect().top - body.clientTop);
-    pinnedLaneId = pinnedLaneId === k ? null : k;
-    refreshPanel();
-    return;
-  }
+  if (a === 'assign' && details?.kind === 'route') { openAssign(k); return; }
+  if (a === 'close-assign') { closeAssign(); return; }
   const pending = details;
   if (a === 'unassign-truck' && pending?.kind === 'route') {
     const id = Number(k);
@@ -1259,6 +1279,7 @@ function endChipDrag(e) {
 }
 function tapAssign(id) {
   const lane = currentLane();
+  if (assignLane && truckLane(state, id) === assignLane) { take('unassign-truck', String(id)); return; }
   const target = tapDestination(truckById(id),lane,roadLanes(lane));
   assignToRoute(id,target.id);
 }
@@ -1319,7 +1340,7 @@ document.addEventListener('touchend',e=>{
 },{passive:true});
 document.addEventListener('keydown', (e) => {
   if(e.target.id==='notice' && ['Enter',' '].includes(e.key)){e.preventDefault();take('receipt');return;}
-  if (e.target.matches('.road-hit') && ['Enter', ' '].includes(e.key)) {
+  if (e.target.matches('.road-hit, .load-open') && ['Enter', ' '].includes(e.key)) {
     e.preventDefault();
     take(e.target.dataset.act, e.target.dataset.key);
   }
@@ -1327,6 +1348,9 @@ document.addEventListener('keydown', (e) => {
 dialog.addEventListener('click', (e) => {
   if (e.target === dialog) take('close');
 });
+assignDialog.addEventListener('click', e => { if (e.target === assignDialog) closeAssign(); });
+assignDialog.addEventListener('cancel', e => { e.preventDefault(); closeAssign(); });
+assignDialog.addEventListener('close', closeCargoPeek);
 dialog.addEventListener('cancel', e => {
   // All dismissals go through take(). Changing the presentation can safely
   // close and reopen the native dialog safely.

@@ -1745,10 +1745,6 @@ dialog[open] {
 .truck-chips .chip-cargo h5 { margin:0 0 4px; font:700 10px var(--label); letter-spacing:.06em; text-transform:uppercase; color:var(--cargo-edge); }
 .chip-none { margin:0; font:500 13px var(--label); opacity:.7; }
 .truck-chips .road-link { display:inline; min-height:0; padding:0; text-align:left; line-height:1.15; border:0; background:none; font:inherit; color:inherit; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; cursor:pointer; }
-.pin-forecast { display:grid; place-items:center; min-height:0; width:40px; height:30px; margin:-6px -10px -6px 0; color:inherit; opacity:.6; }
-.pin-forecast svg { width:15px; height:15px; }
-.pin-forecast[aria-pressed=true] { opacity:1; }
-.pin-forecast[aria-pressed=true] svg { fill:currentColor; transform:rotate(-30deg); }
 .truck-chips .chip-cargo h5 { text-align:center; }
 .cargo-peek { min-height:0; padding:0; font:inherit; color:inherit; letter-spacing:inherit; text-transform:inherit; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:2px; }
 .cargo-pop { position:fixed; z-index:50; padding:6px 10px; white-space:nowrap; background:#fbf5e6; border:1.5px solid var(--cargo-edge); box-shadow:0 4px 10px #0003; font:700 14px var(--label); color:#2c3a3f; }
