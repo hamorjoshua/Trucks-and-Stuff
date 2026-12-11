@@ -305,8 +305,15 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 
 /* ---------- Location hero ---------- */
 .thresholds { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 10px; padding: 8px 12px; background: var(--paper-200); border-radius: 3px; }
-.thresholds div { display: grid; gap: 1px; text-align: center; }
-.thresholds div + div { border-left: 1px solid var(--rule-soft); }
+.thresholds > * { display: grid; gap: 1px; text-align: center; }
+.thresholds > * + * { border-left: 1px solid var(--rule-soft); }
+.thresholds > button { appearance: none; min-height: 0; margin: 0; padding: 0; border-top: 0; border-right: 0; border-bottom: 0; border-radius: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.thresholds > button:first-child { border-left: 0; }
+/* The downside row: red when this customer is in that zone. */
+.thresholds.risks { grid-template-columns: repeat(2, 1fr); margin-top: 6px; background: #f1e3dc; }
+.thresholds.risks b { color: #7a3b2e; }
+.thresholds.risks .active b { color: #b0332a; }
+.thresholds.risks .active small { color: #8a3a30; }
 .thresholds b { font: 700 13px var(--sans); color: var(--ink-900); }
 .thresholds small { font: 400 10.5px var(--sans); color: var(--ink-600); }
 .thresholds .cleared b { color: var(--status-green); }

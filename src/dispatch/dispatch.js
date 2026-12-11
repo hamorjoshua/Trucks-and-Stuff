@@ -763,11 +763,23 @@ function panelContent(kind, key) {
   }
   if (kind === 'town') {
     const rep = state.nodes[key].reputation;
-    const milestone = (level,name,at) => `<div class="${rep>=at?'cleared':''}"><b>${rep>=at?'✓ ':''}${level}</b><small>${name}</small></div>`;
+    // Each confidence threshold is a button; tapping it opens an anchored note on what it does.
+    const milestone = (level,name,at,note) => `<button type="button" class="stock-peek ${rep>=at?'cleared':''}" data-note="${escapeText(note)}" aria-label="${escapeText(name+' at '+level+' confidence. '+note)}"><b>${rep>=at?'✓ ':''}${level}</b><small>${name}</small></button>`;
+    const risk = (level,name,active,note) => `<button type="button" class="stock-peek${active?' active':''}" data-note="${escapeText(note)}" aria-label="${escapeText(name+', '+level+' confidence. '+note)}"><b>${active?'⚠ ':''}${level}</b><small>${name}</small></button>`;
+    const pay = r => (0.85 + r / 400).toFixed(2);
+    const fewer = r => -Math.floor((r - 60) / 16);
+    const tideway = MAP.story ? ' Once Tideway is bidding, it takes this freight after 3 short days instead of 5.' : '';
+    const risks = `<div class="thresholds risks" aria-label="Confidence risks">${
+      risk('Below 60','Wary',rep<60,`Below 60 confidence this customer orders 1 pallet less of each cargo for every 16 points down, and pays less per pallet: ×1.00 at 60, ×${pay(40)} at 40${rep<60?`, ×${pay(rep)} now (${fewer(rep)} fewer pallets)`:''}.${tideway}`)}${
+      risk('25','At risk',rep<=25,`At 25 or below the customer is at risk: it orders ${fewer(25)} fewer pallets of each cargo and pays ×${pay(25)} per pallet. A full day of deliveries earns back 3 confidence.`)}</div>`;
     const art = bannerImage(locationBanners[`../art/banners/locations/${key}.webp`], names[key]);
     const banner = sheetBanner(art, stationNow(state,forecast,key));
     const confidence = forecast.demand[key]
-      ? `<section class="conf-card" aria-label="Customer confidence and unlocks"><div class="conf-head"><span class="kicker">Confidence</span><span class="conf-score"><b>${rep}</b> / 100</span></div><div class="conf-bar" aria-hidden="true"><i style="width:${rep}%"></i></div><div class="thresholds" aria-label="Confidence unlocks">${milestone('40/70','Beams',70)}${milestone(65,'Westbank',65)}${milestone(80,'Site orders',80)}${milestone(82,'Expansion',82)}</div></section>`
+      ? `<section class="conf-card" aria-label="Customer confidence and unlocks"><div class="conf-head"><span class="kicker">Confidence</span><span class="conf-score"><b>${rep}</b> / 100</span></div><div class="conf-bar" aria-hidden="true"><i style="width:${rep}%"></i></div><div class="thresholds" aria-label="Confidence unlocks">${
+      milestone('40/70','Beams',70,'From day 15, at 40 confidence this market orders a steel beam after receiving 18 materials over three days. At 70 it orders two after 33 (27 in a strong materials season).')}${
+      milestone(65,'Westbank',65,'Westbank’s route invitation needs Lakeside at 65 confidence and 620 materials delivered to Northmarket and Lakeside.')}${
+      milestone(80,'Site orders',80,'At 80 confidence, with two or three optional sites open, this market adds 3 or 6 daily pallets of each cargo it orders, and new special bookings grow.')}${
+      milestone(82,'Expansion',82,'At 82 confidence this market adds 4 daily food pallets (materials at Westbank) until its confidence falls below 70.')}</div>${risks}</section>`
       : '';
     const shortfalls=forecast.shortage.filter(g=>g.nodeId===key).map(g=>button('focus-gap','<span>'+icon('circle-alert')+cargoName[g.cargo]+' shortage</span><b>Inspect route ›</b>',gapKey(g),'alert-foot short')).join('');
     const notice=forecast.disruptions.map(d=>DISRUPTIONS[d.kind]).find(d=>d.supplier===key);
