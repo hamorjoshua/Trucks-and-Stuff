@@ -70,12 +70,85 @@ The order lives in `WORLD` in `src/maps/index.js`. `src/maps/README.md` explains
 - Snow-specific: chains or snow tires as a truck upgrade that reduces `payloadLoss`. Food keeps without ice in deep freeze.
 - The shuttles between Summit and Hollow are the core puzzle: balance two depots.
 
-### 5. Art and placeholders
-- Each region may have `atlas.image`, plus `points`/`hubs`/`tracks` for painted roads (see the README). Banners fall back to `.banner-blank`.
-- Add a `.warzone` background, styled like `.snowfield` (sheet.css), keyed on `theme: 'war'`. Today the atlas checks `region.snow`; switch that to `theme`.
-- Placeholder art is acceptable.
+### 5. Art: making a region's map, banners and plates
 
-### 6. Balance (open)
+Every piece of art is optional. Missing art falls back to a placeholder, so a region plays before it is painted. Images go in `src/art/...` and are picked up by filename through `import.meta.glob`, so no code registers them. Use **webp** format. The valley's existing art sets the style (engraved, printed-paper look). Match it, with a palette for each region:
+- **North:** cold whites, slate blue, pine green.
+- **Front:** olive drab, rust, smoke grey, muted khaki. It should be wartime but not gory: craters, sandbags, broken bridges, a requisitioned town.
+
+**Atlas (the region's map)**
+- **File:** `src/art/print/<region>.webp`, e.g. `north.webp`, `front.webp`.
+  - **1530 × 2720 px, portrait 9:16**, the same as `atlas.webp`.
+  - Paint the land, the roads and every place. Leave space beside each town for the game's tag.
+- **Register it:** set `atlas.image: 'north.webp'` in the region file.
+- **Fill in three coordinate tables** in the region file's `atlas`. All values are **percentages** of the image (x from the left, y from the top). Copy the valley's shapes from `src/maps/valley.js`:
+  - `points[nodeId] = [x, y]`: where the town's tag sits, beside the painted town so the drawing still shows.
+  - `hubs[nodeId] = [x, y]`: the single junction point where every road into that town ends.
+  - `tracks[laneId] = [[x,y], ...]`: the road traced point by point along the painted road, starting at the `from` hub and ending at the `to` hub. Two lanes on the same road (food and materials) share one track constant.
+  - Track endpoints snap to hubs automatically.
+- **How to trace:**
+  - Open the image in any editor that shows pixel coordinates. Divide by the image size and multiply by 100.
+  - Then load `?debug` → "Unlock everything", flip to the region and check the tags and moving trucks against the painting.
+  - Run screenshot scripts with the scratchpad as cwd.
+- **Placeholder until painted:**
+  - Places sit at their node `x, y` (also percentages).
+  - Roads are straight lines between them.
+  - The background is `.snowfield` (North) or `.unpainted` (Front). Add a `.warzone` background keyed on `theme: 'war'`; the atlas currently checks `region.snow`, so switch that check to `theme`.
+
+**Location banners** (top of a town/depot/supplier sheet)
+- **File:** `src/art/banners/locations/<nodeId>.webp`, **1600 × 400 px (4:1)**.
+- **Composition:** a wide street-level view of the place. Keep the lower left fairly quiet, because the stock silos overlay the banner there.
+- **Fallback:** `.banner-blank`.
+
+**Route banners** (top of a route sheet)
+- **File:** `src/art/banners/routes/<from>-<to>.webp`, **1600 × 400 px**.
+- **Composition:** the road between the two places, seen from the cab or the roadside. One image serves both the food and the materials lane on the same pair.
+- **Fallback:** the generated `routeBanner()` drawing in `src/dispatch/route-art.js`.
+
+**Letter billboards** (letterhead art on customer letters)
+- **File:** `src/art/billboards/<id>.webp`, **768 × 341 px**. Make one for each customer that sends letters, plus one for each region's unlock letter (e.g. `region-north.webp`, `region-front.webp`).
+- **Tagline:** add each billboard's tagline to `headlines` in `src/dispatch/mail.js`.
+- **Front unlock letter:** should look like a government requisition notice or wartime poster.
+
+**Plates** (small engraved vignettes)
+- **File:** `src/art/plates/<nodeId>.webp`, about **290 × 290 px**. Optional, used by the print compositions.
+
+**Atlas marks** (tiny map symbols)
+- Drawn as SVG in `src/dispatch/marks.js` and keyed by node id, with a fallback by node `kind` (farm, mill, port, depot, market).
+- New kinds (railhead, garrison, hospital) can get their own `shapes` entry.
+
+**Icons**
+- The region files use existing icon names from `src/icons.js`: `snowflake`, `train-front`, `shield-check`, `package`, `circle-alert`.
+- Add new icons there if needed (e.g. a red cross for the hospital, a tank, ammunition).
+
+**Fonts and paper:** shared. No per-region fonts.
+
+**Art checklist for each region:**
+- 1 atlas
+- 1 location banner per node: North 6, Front 8
+- 1 route banner per from-to pair: North 6, Front 7
+- billboards for letter senders
+- optional plates
+- optional new marks and icons
+
+### 6. Other resources (cargo) — recommendation, not decided
+
+Today the game moves **food** and **materials** everywhere. The valley also moves **steel beams**, which need a flatbed and cost 8 materials each. The North and the Front reuse food and materials as placeholders. Each region should add **one** signature cargo of its own:
+- **North: heating fuel.** Demand jumps in Deep Freeze. It needs a tanker truck type, so it creates a purchase decision and shuttle balancing between the two depots.
+- **Front: medical supplies.** Small loads, urgent, high pay. Only the field hospital orders them, and missed loads hit reputation hard. Refrigerated trucks carry more of them, so the existing reefer has a reason to exist there.
+- **Front alternative or addition: ammunition.** Heavy, flatbed only like beams. The garrison orders it, and Shelling raises its demand.
+
+**What adding a cargo touches:**
+- In `src/sim.js`:
+  - `CARGOS`: name, icon, colour, rate;
+  - `TRUCK_TYPES`: capacity for every type, 0 where it can't carry it;
+  - `cargoCounts()`, which today hardcodes `{ food, materials }` and must become driven by the cargos in play;
+  - depot `limit`/`opening` entries;
+  - producers and orders in the region file.
+- About 15 places in `src/` read `.food`/`.materials` directly: the depot silos, the forecast sections, ledger and reports. Each must loop over a region's cargos instead.
+- Do this as its own step, after regional conditions work: first generalize `cargoCounts` and those UI loops with no behaviour change (the 89 tests stay green), then add the new cargos.
+
+### 7. Balance (open)
 - **Untouched-valley cash:** about $12k at day 30, then falling (−$9.8k by day 120). Reaching $20k needs reasonable play. Check that the North offer lands around days 40–70 for a decent player, and the Front around days 90–120.
 - **Producer and order numbers** in north.js and front.js are first guesses. Tune them after the regional effects exist.
 
