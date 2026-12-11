@@ -202,17 +202,19 @@ function assignToRoute(id, targetLaneId = laneId) {
 function routeConditions(lane, run) {
   const w = forecast.weather, day = forecast.day, unit = lane.cargo === 'beams' ? 'beams' : 'pallets';
   const notices = networkNotices(state).filter(n => n.start <= day && n.end >= day);
-  const items = [];
+  const items = [], pills = [];
   const add = (glyph, name, effect, kind = 'warn') => items.push(`<li class="${kind}">${icon(glyph)}<b>${name}</b><span>${effect}</span></li>`);
+  // Closures, rain and heat show as pills that explain themselves when tapped.
   if (run.blocked === 'closed') {
     const notice = notices.find(n => DISRUPTIONS[n.kind].lane === lane.id);
-    add('circle-alert', notice ? DISRUPTIONS[notice.kind].name : lane.cargo === 'beams' ? 'Bridge weight limit' : 'Road closed',
-      notice ? 'Closed through day ' + notice.end : 'Closed tomorrow');
+    pills.push(condPill('CLOSED', notice ? `${DISRUPTIONS[notice.kind].name}: closed through day ${notice.end}.`
+      : lane.cargo === 'beams' ? 'Bridge weight limit: no beam runs tomorrow.' : 'Road closed tomorrow.'));
   }
-  if (w === 'rain' && lane.cargo !== 'beams') add('cloud-rain', 'Rain', '−2 plt/truck');
+  if (w === 'rain' && lane.cargo !== 'beams') pills.push(condPill('RAIN', 'Heavy rain: trucks carry 2 fewer pallets per run (−2 plt/truck).'));
   const ice = iceSpaces('standard', lane, w);
   // A long run's ice is marked by the LONG pill beside the distance instead.
-  if (ice && !iceSpaces('standard', lane, 'clear')) add('thermometer', 'Ice, heatwave', `−${ice} plt/truck · not refrigerated`);
+  if (ice && !iceSpaces('standard', lane, 'clear'))
+    pills.push(condPill('HEAT', `Heatwave: standard and flatbed trucks carrying food reserve ${ice} spaces for ice (−${ice} plt/truck).`));
   if (state.loadingDock && lane.from === 'crossroads' && lane.cargo !== 'beams')
     add('warehouse', 'Loading dock', `+${LOADING_DOCK_PALLETS} plt/truck`, 'good');
   if (w === 'fuel-spike') add('fuel', 'Fuel spike', '+35% fuel');
@@ -226,7 +228,28 @@ function routeConditions(lane, run) {
     const d = DISRUPTIONS[n.kind];
     if (d.supplier === lane.from && d.loss) add('circle-alert', d.name, `−${d.loss} ${unit === 'beams' ? 'bm' : 'plt'}/day through day ${n.end}`);
   }
-  return items;
+  return { items, pills };
+}
+// A dark pill naming a condition; tapping it opens a note anchored beneath. The figure in
+// brackets never splits from its unit when the note wraps.
+function condPill(word, note) {
+  const text = note.replace(/ \(/g, '\u00a0(').replace(/ (plt|bm)\//g, '\u00a0$1/');
+  return `<button type="button" class="long-pill cond-pill stock-peek" data-note="${escapeText(text)}" aria-label="${escapeText(note)}">${word}</button>`;
+}
+const pillRow = pills => pills.length ? `<div class="cond-pills">${pills.join('')}</div>` : '';
+// Supplier towns: the heat at Cedar and any crew shortage, strike or stoppage running tomorrow.
+function townPills(id) {
+  const day = forecast.day, pills = [];
+  if (id === 'cedar' && forecast.weather === 'heatwave')
+    pills.push(condPill('HEAT', 'Heatwave: Cedar packs 8 fewer food pallets (−8 plt/day), and food spoils faster in storage.'));
+  for (const n of networkNotices(state).filter(n => n.start <= day && n.end >= day)) {
+    const d = DISRUPTIONS[n.kind];
+    if (d.supplier !== id || !d.loss) continue;
+    if (n.kind === 'harvest') pills.push(condPill('CREW SHORTAGE', `Harvest crew shortage: Cedar packs ${d.loss} fewer food pallets a day (−${d.loss} plt/day) through day ${n.end}.`));
+    else if (n.kind === 'port') pills.push(condPill('STRIKE', `Dock strike: Bayport receives ${d.loss} fewer materials pallets a day (−${d.loss} plt/day) through day ${n.end}.`));
+    else if (n.kind.startsWith('strike-')) pills.push(condPill('LABOR STOPPAGE', `Labor stoppage: ${names[id]} loses up to ${d.loss} pallets a day (−${d.loss} plt/day) through day ${n.end}. ${names[d.relief]} offers ${d.loss} extra materials pallets for pickup.`));
+  }
+  return pills;
 }
 // What the route earns tomorrow, worked out: revenue from the forecast load, the fuel to
 // carry it, and what is left. Supply legs into the Crossroads depot are paid nothing
@@ -261,17 +284,19 @@ function longPill() {
 function roadForecast(lanes) {
   const gap = forecast.shortage.find(g=>gapKey(g)===alertKey);
   const cause = gap && shortageCause(state,forecast,gap);
-  const notices = lanes.map(l=>routeConditions(l,forecast.lanes[l.id]));
+  const conds = lanes.map(l=>routeConditions(l,forecast.lanes[l.id]));
+  const notices = conds.map(c=>c.items), pills = conds.map(c=>c.pills);
   const shared = notices[0].filter(item=>notices.every(list=>list.includes(item)));
+  const sharedPills = pills[0].filter(p=>pills.every(list=>list.includes(p)));
   const list = items => items.length ? '<ul class="route-conditions">'+items.join('')+'</ul>' : '';
   const boxes = lanes.map((l,i)=>{
     const chain = cause?.lane.id===l.id ? `<p class="alert-chain">${alertChain(gap,l)}</p>` : '';
     return routeLoadCargo(l,forecast,{
       focused: l.id===laneId, priority: state.priority===l.id,
-      content: list(notices[i].filter(item=>!shared.includes(item)))+chain,
+      content: pillRow(pills[i].filter(p=>!sharedPills.includes(p)))+list(notices[i].filter(item=>!shared.includes(item)))+chain,
     }) + routeRoster(l);
   }).join('');
-  return forecastBox(forecast.day,list(shared)+boxes,'road-forecast');
+  return forecastBox(forecast.day,pillRow(sharedPills)+list(shared)+boxes,'road-forecast');
 }
 function mapScreen() {
   const notices = networkNotices(state).length;
@@ -710,7 +735,8 @@ function panelContent(kind, key) {
     const notice=forecast.disruptions.map(d=>DISRUPTIONS[d.kind]).find(d=>d.supplier===key);
     const noticeFoot=notice?'<p class="alert-foot notice"><span>'+icon('circle-alert')+notice.name+'</span></p>':'';
     const depot = key==='crossroads';
-    const projection = stationDetails(state,forecast,key)+shortfalls+noticeFoot;
+    const pills = townPills(key);
+    const projection = pillRow(pills)+stationDetails(state,forecast,key)+shortfalls+(pills.length?'':noticeFoot);
     const direction = depot ? '' : forecast.demand[key] ? 'receiving' : 'dispatch';
     return [names[key],banner+confidence+forecastBox(forecast.day,projection,'',direction)+(depot?depotNextDay(state,forecast)+depotOps():'')];
   }
