@@ -53,7 +53,7 @@ import { loadNote } from './docket.js';
 import { routeBanner } from './route-art.js';
 import { mark } from './marks.js';
 import { toggleTrial } from '../rival.js';
-import { SITES, growthProgress } from '../growth.js';
+import { SITES, growthProgress, siteOpen } from '../growth.js';
 import {
   rules,
   dailyForecast, sparkline,
@@ -739,10 +739,10 @@ function panelContent(kind, key) {
             `<article class="log-entry notice-entry"><header><h3>${DISRUPTIONS[n.kind].name}</h3><span class="date-pill">Day ${n.start}–${n.end}</span></header><p>${DISRUPTIONS[n.kind].detail}</p></article>`,
         )
         .join('') || '<p class="empty">No active road notices.</p>') + '</section>' +
-        '<section class="report-sec"><h3 class="kicker">Expansions</h3>' + Object.entries(SITES)
+        '<section class="report-sec"><h3 class="kicker">Expansions</h3>' + Object.entries(SITES).filter(([, site]) => openRegions().some(r => r.id === site.region))
           .map(
             ([id, site]) =>
-              `<div class="site-row"><b>${site.node.name}</b><p>${state.nodes[id] ? '<i class="status-pill">Open for dispatch</i>' : growthProgress(state, id)}</p></div>${state.growth?.offers[id] && !state.nodes[id] ? pick('read', id, 'Review invitation', money(site.cost)) : ''}`,
+              `<div class="site-row"><b>${site.node?.name ?? site.name}</b><p>${siteOpen(state, id) ? '<i class="status-pill">Open for dispatch</i>' : growthProgress(state, id)}</p></div>${state.growth?.offers[id] && !siteOpen(state, id) ? pick('read', id, 'Review invitation', money(site.cost)) : ''}`,
           )
           .join('') + '</section>' +
         '<section class="report-sec"><h3 class="kicker">Construction orders</h3>' +
@@ -1115,7 +1115,7 @@ function take(a, k) {
     order: [s=>buyTruck(s,k),'Purchase '+k+' truck'],
     dock: [buyLoadingDock,'Build loading dock'],
     relief: [buyReliefFood,'Purchase wholesale food'],
-    'open-site': [s=>openSite(s,k,donor,first),'Open '+short[k]],
+    'open-site': [s=>openSite(s,k,donor,first),'Open '+(SITES[k]?.node ? short[SITES[k].node.id] : SITES[k]?.name)],
     sign: [s=>{
       const next=signFairhaven(s,truckLane(s,donor),donor);
       return next===s?s:{...next,...agreement,fairhavenAgreement:{day:s.day,truck:donor}};

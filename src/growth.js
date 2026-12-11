@@ -1,28 +1,39 @@
-const MILL_TARGET = 230;
-const REGIONAL_TARGET = 620;
-const CONFIDENCE_TARGET = 65;
+// Expansions: places and roads that join an open region later, offered by letter once their
+// condition is met. They are defined in each region's map file (`expansions`); this file runs the
+// offers for all of them, plus the valley story's own counters that its expansions read.
+import { EXPANSIONS, REGIONS } from './maps/index.js';
 
-export const SITES = {
-  quarry: {
-    node: { id: 'quarry', name: 'Slate Quarry', kind: 'mill', icon: 'factory', x: 88, y: 74 },
-    lane: { id: 'quarry-lakeside', from: 'quarry', to: 'lakeside', cargo: 'materials', km: 58 },
-    cost: 3400,
-    terms: 'The quarry reserves 12 materials a day for your trucks and stores up to 36. Its direct road to Lakeside bypasses Crossroads. Both routes fill the same Lakeside order.',
-  },
-  westbank: {
-    node: { id: 'westbank', name: 'Westbank', kind: 'market', icon: 'store', x: 14, y: 48 },
-    lane: { id: 'crossroads-westbank-materials', from: 'crossroads', to: 'westbank', cargo: 'materials', km: 76 },
-    cost: 5200,
-    terms: 'Westbank starts with a base order of 14 materials a day. Its trucks load from Crossroads alongside the existing markets and share the depot crew during shortages.',
-  },
+export const SITES = EXPANSIONS;
+export const growthProgress = (state, id) => EXPANSIONS[id]?.offer?.progress?.(state) ?? '';
+
+// An expansion is open once its place (or, for a road-only expansion, its first road) is in the game.
+export const siteOpen = (state, id) => {
+  const site = EXPANSIONS[id];
+  return site.node ? Boolean(state.nodes[site.node.id]) : Boolean(state.lanes[site.lane.id]);
 };
+const regionOpen = (state, regionId) => REGIONS.find(r => r.id === regionId)?.nodes.some(n => state.nodes[n.id]);
+// Roads whose deliveries some expansion's offer counts (see `carried` in src/maps/offers.js).
+const TRACKED = [...new Set(Object.values(EXPANSIONS).flatMap(e => e.offer?.tracks ?? []))];
 
-export function growthProgress(state, id) {
-  const growth = state.growth;
-  if (id === 'quarry') return `${growth?.mill ?? 0}/${MILL_TARGET} pallets collected at Steelworks · ${growth?.lakeService ?? 0}/3 qualifying Lakeside materials days in the last seven`;
-  return `${growth?.regional ?? 0}/${REGIONAL_TARGET} materials delivered to Northmarket and Lakeside · Lakeside confidence ${state.nodes.lakeside.reputation}/${CONFIDENCE_TARGET}`;
+// Makes each expansion's offer the first day its condition holds, while its region is open. An
+// offer stays until it is taken.
+export function reviewExpansions(state) {
+  const growth = state.growth ??= { offers: {} };
+  growth.offers ??= {};
+  if (TRACKED.length) {
+    state.carried ??= {};
+    for (const id of TRACKED) state.carried[id] = (state.carried[id] ?? 0) + (state.report.lanes[id]?.quantity ?? 0);
+  }
+  for (const [id, site] of Object.entries(EXPANSIONS)) {
+    if (growth.offers[id] || siteOpen(state, id) || !regionOpen(state, site.region) || !site.offer?.ready(state)) continue;
+    growth.offers[id] = state.day;
+    const progress = growthProgress(state, id);
+    state.report.events.push({ day: state.day, type: 'contract', title: (site.node?.name ?? site.name) + ' invites a carrier',
+      detail: (progress ? progress + '. ' : '') + 'Review the opening cost and seven-day comparison in Letters.' });
+  }
 }
 
+// The valley story's counters, which its expansion offers read; then the offers themselves.
 export function reviewGrowth(state) {
   // Older saves retain seven days of dispatch receipts. Credit those on first load.
   const past = state.dispatchHistory ?? [];
@@ -38,11 +49,5 @@ export function reviewGrowth(state) {
     const runs = day.day === state.day ? state.report.lanes : past.find(r => r.day === day.day)?.lanes;
     return due > 0 && (runs?.['crossroads-lakeside-materials']?.quantity ?? 0) >= 0.8 * due;
   }).length;
-  const eligible = { quarry: growth.mill >= MILL_TARGET && growth.lakeService >= 3, westbank: growth.regional >= REGIONAL_TARGET && state.nodes.lakeside.reputation >= CONFIDENCE_TARGET };
-  for (const [id, ready] of Object.entries(eligible)) {
-    if (!ready || growth.offers[id]) continue;
-    growth.offers[id] = state.day;
-    state.report.events.push({ day: state.day, type: 'contract', title: SITES[id].node.name + ' invites a carrier',
-      detail: growthProgress(state, id) + '. Review the opening cost and seven-day comparison in Letters.' });
-  }
+  reviewExpansions(state);
 }

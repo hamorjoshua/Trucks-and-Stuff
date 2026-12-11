@@ -65,6 +65,10 @@ export default {
     shelling: { name: 'Shelling', detail: 'The East Dump road to Fort Ash is closed.', icon: 'circle-alert', closes: ['east-garrison-food', 'east-garrison-materials'] },
   },
 
+  // Places and roads that join this region later, by letter, once a condition is met. How many and
+  // what kind are still open: see src/maps/README.md (Expansions) and src/maps/offers.js.
+  expansions: {},
+
   short: {
     'convoy-yard': 'Convoy Yard', 'harlow-rail': 'Harlow Rail', railhead: 'Railhead', 'dump-east': 'East Dump',
     'dump-west': 'West Dump', garrison: 'Fort Ash', 'field-hospital': 'Hospital', millbrook: 'Millbrook',

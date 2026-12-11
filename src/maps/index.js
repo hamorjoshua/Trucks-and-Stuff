@@ -26,7 +26,17 @@ export const REGIONS = WORLD[home.id] ?? [home];
 export const HOME = REGIONS[0];
 
 // Which region a place or road belongs to.
-const regionByNode = Object.fromEntries(REGIONS.flatMap(r => r.nodes.map(n => [n.id, r])));
+// Expansions: places and roads that join an open region later (see README). Each gets its id, its
+// region and `lane` (its first road) filled in. A region may have any number, of any kind.
+const expansionsOf = (r) => Object.entries(r.expansions ?? {}).map(([id, e]) => {
+  const lanes = e.lanes ?? (e.lane ? [e.lane] : []);
+  return { id, region: r.id, ...e, lanes, lane: lanes[0] };
+});
+export const EXPANSIONS = Object.fromEntries(REGIONS.flatMap(expansionsOf).map(e => [e.id, e]));
+const expansionList = Object.values(EXPANSIONS);
+const byExpansionNode = (key) => Object.assign({}, ...expansionList.filter(e => e.node && e[key]).map(e => ({ [e.node.id]: e[key] })));
+
+const regionByNode = Object.fromEntries(REGIONS.flatMap(r => [...r.nodes, ...expansionsOf(r).flatMap(e => e.node ? [e.node] : [])].map(n => [n.id, r])));
 export const regionOf = id => regionByNode[id] ?? HOME;
 export const regionLanes = region => region.lanes;
 
@@ -37,14 +47,16 @@ export const MAP = {
   ...HOME,
   nodes: REGIONS.flatMap(r => r.nodes),
   lanes: REGIONS.flatMap(r => r.lanes),
-  producers: merge('producers'),
+  // An expansion may bring its own supplier, order or depot figures (producer, order, depot).
+  producers: { ...merge('producers'), ...byExpansionNode('producer') },
   // Cargos a region adds beyond the base ones in sim.js (food, materials, beams).
   cargos: merge('cargos'),
-  orders: merge('orders'),
-  depots: merge('depots'),
+  orders: { ...merge('orders'), ...byExpansionNode('order') },
+  depots: { ...merge('depots'), ...byExpansionNode('depot') },
   short: merge('short'),
   roadNames: merge('roadNames'),
-  markets: REGIONS.flatMap(r => r.markets ?? r.nodes.filter(n => n.kind === 'market').map(n => n.id)),
+  markets: [...new Set([...REGIONS.flatMap(r => r.markets ?? r.nodes.filter(n => n.kind === 'market').map(n => n.id)),
+    ...expansionList.filter(e => e.node?.kind === 'market').map(e => e.node.id)])],
   atlas: {
     ...HOME.atlas,
     points: Object.assign({}, ...REGIONS.map(r => r.atlas?.points)),

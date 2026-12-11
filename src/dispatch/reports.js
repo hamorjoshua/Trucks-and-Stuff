@@ -282,7 +282,7 @@ export const rules = {
       'First dispatch replaces the current priority. With the current priority, existing depot market lanes load ahead of this route.',
       'While you wait, Tideway can earn eight daily pallets by delivering three four-pallet samples. Expanded Tideway reserves samples ahead of regular runs.',
       Object.values(SITES)
-        .map((site) => site.node.name + ' · ' + site.terms)
+        .map((site) => (site.node?.name ?? site.name) + ' · ' + site.terms)
         .join('<br>'),
       'A qualifying day means your trucks delivered at least 80% of Lakeside’s total materials order.',
     ],

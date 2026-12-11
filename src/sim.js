@@ -1,5 +1,5 @@
 import { recordWear, wearKm, WEAR_WARNING, REPAIR_COST } from './upkeep.js';
-import { SITES, reviewGrowth } from './growth.js';
+import { SITES, reviewGrowth, reviewExpansions, siteOpen } from './growth.js';
 import { RIVAL_DAY, splitOrders, dispatchRival, reviewShares } from './rival.js';
 import { MAP, HOME, REGIONS, regionOf, DEPOT_IDS, isDepot, depotLimit } from './maps/index.js';
 export { MAP, HOME, REGIONS, regionOf, DEPOT_IDS, isDepot, depotLimit };
@@ -61,11 +61,15 @@ export const FAIRHAVEN = { id: 'fairhaven', name: 'Fairhaven Foods', kind: 'mark
 export const FAIRHAVEN_ROUTE = { id: 'cedar-fairhaven', from: 'cedar', to: 'fairhaven', cargo: 'food', km: 47 };
 export const FAIRHAVEN_COST = 4200;
 export const FAIRHAVEN_DAY = 8;
-// Fairhaven and the expansion sites belong to the valley's story; other maps start without them.
-const STORY_SITES = MAP.story ? Object.values(SITES) : [];
-export const allNodes = [...NODES, ...(MAP.story ? [FAIRHAVEN] : []), ...STORY_SITES.map(s => s.node), ...AWAY_REGIONS.flatMap(r => r.nodes)];
-export const allLanes = [...LANES, ...(MAP.story ? [FAIRHAVEN_ROUTE] : []), ...STORY_SITES.map(s => s.lane), ...AWAY_REGIONS.flatMap(r => r.lanes)];
-export const activeLanes = state => allLanes.filter(l => state.nodes[l.from] && state.nodes[l.to]);
+// Fairhaven belongs to the valley's story. Every region's expansions (src/maps) are places and
+// roads the game knows from the start, though they join a save only when opened.
+const SITE_LIST = Object.values(SITES);
+export const allNodes = [...NODES, ...(MAP.story ? [FAIRHAVEN] : []), ...SITE_LIST.flatMap(s => s.node ? [s.node] : []), ...AWAY_REGIONS.flatMap(r => r.nodes)];
+export const allLanes = [...LANES, ...(MAP.story ? [FAIRHAVEN_ROUTE] : []), ...SITE_LIST.flatMap(s => s.lanes), ...AWAY_REGIONS.flatMap(r => r.lanes)];
+// A road runs once both its ends are in the game. An expansion's road also waits until the
+// expansion opens, since it may join two places that are already there.
+const SITE_LANES = new Set(SITE_LIST.flatMap(s => s.lanes.map(l => l.id)));
+export const activeLanes = state => allLanes.filter(l => state.nodes[l.from] && state.nodes[l.to] && (!SITE_LANES.has(l.id) || state.lanes[l.id]));
 
 const PRODUCERS = MAP.producers;
 
@@ -724,6 +728,7 @@ export function advanceDay(previous, { depotFoodLossFactor = 1, projectedWeather
     event(state, 'contract', 'Fairhaven Foods seeks a carrier', 'A grocer east of Cedar Farms wants daily direct deliveries. Review its route in Letters.');
   }
   if (MAP.story) reviewGrowth(state);
+  else reviewExpansions(state);
   state.dispatchHistory = [...(state.dispatchHistory ?? []).slice(-6), {
     day: state.day, shop: state.report.shop, beams: state.report.beams, lanes: state.report.lanes, disruptions: state.report.disruptions,
   }];
@@ -752,19 +757,27 @@ export function signFairhaven(state, donor, truckId) {
   return { ...state, lanes, nodes, cash: state.cash - FAIRHAVEN_COST, history: [entry, ...state.history].slice(0, 64) };
 }
 
+// Opens an offered expansion: its place (if it has one) joins with its depot opening stock, its
+// roads join, and the nominated truck moves to its first road.
 export function openSite(state, id, truckId, first = false) {
   const site = SITES[id];
-  if (!site || !state.growth?.offers[id] || state.nodes[id] || state.cash < site.cost ||
+  if (!site || !state.growth?.offers[id] || siteOpen(state, id) || state.cash < site.cost ||
       !state.fleet.some(t => t.id === truckId)) return state;
   const lane = site.lane.id;
-  const node = { stock: cargoCounts(), demand: cargoCounts(), reputation: 60 };
-  if (id === 'westbank' && state.growth.tidewayFirst) {
-    node.tideway = { materials: { allotment: 8, misses: 0, full: 0, opening: false } };
+  const lanes = { ...state.lanes };
+  for (const road of site.lanes) lanes[road.id] ??= { trucks: 0, ids: [] };
+  const nodes = { ...state.nodes };
+  if (site.node) {
+    const node = { stock: { ...cargoCounts(), ...MAP.depots[site.node.id]?.opening }, demand: cargoCounts(), reputation: 60 };
+    if (id === 'westbank' && state.growth.tidewayFirst) {
+      node.tideway = { materials: { allotment: 8, misses: 0, full: 0, opening: false } };
+    }
+    nodes[site.node.id] = node;
   }
-  const entry = { day: state.day, type: 'contract', title: site.node.name + ' opens',
-    detail: `Truck #${truckId} starts tomorrow. Opening cost $${site.cost}.`, nodeId: id, laneId: lane };
-  return moveTruck({ ...state, lanes: { ...state.lanes, [lane]: { trucks: 0, ids: [] } },
-    nodes: { ...state.nodes, [id]: node }, cash: state.cash - site.cost,
+  const name = site.node?.name ?? site.name;
+  const entry = { day: state.day, type: 'contract', title: name + ' opens',
+    detail: `Truck #${truckId} starts tomorrow. Opening cost $${site.cost}.`, nodeId: site.node?.id ?? site.lane.to, laneId: lane };
+  return moveTruck({ ...state, lanes, nodes, cash: state.cash - site.cost,
     priority: first ? lane : state.priority, history: [entry, ...state.history].slice(0, 64) }, truckId, lane);
 }
 

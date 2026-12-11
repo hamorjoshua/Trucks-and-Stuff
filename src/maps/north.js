@@ -55,6 +55,10 @@ export default {
     blizzard: { name: 'Blizzard', detail: 'Mountain roads close for the day.', icon: 'snowflake', closes: ['pinecrest-summit', 'ridgemill-hollow'] },
   },
 
+  // Places and roads that join this region later, by letter, once a condition is met. How many and
+  // what kind are still open: see src/maps/README.md (Expansions) and src/maps/offers.js.
+  expansions: {},
+
   short: { pinecrest: 'Pinecrest', ridgemill: 'Ridge Mill', summit: 'Summit', hollow: 'Hollow', frostport: 'Frostport', alderfalls: 'Alder Falls' },
   roadNames: {},
 

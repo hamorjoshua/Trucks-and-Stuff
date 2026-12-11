@@ -48,3 +48,37 @@ cargos: {
 
 Then give it a producer, depot `limit`/`opening` entries, lanes and market `orders`. Stock,
 loading, sales, spoilage, forecasts, labels and colours all follow from the registry.
+
+## Expansions
+
+Any region can list places and roads that join it later, under `expansions`. How many, and what
+kind, is up to each map: a new customer, a supplier, another depot, or just a new road between two
+places already there. Each one is offered by letter the first day its condition holds (while its
+region is open); the player opens it for its cost and nominates a truck for its first road.
+
+```js
+import { all, day, cash, confidence, carried, opened } from './offers.js';
+
+expansions: {
+  'field-hospital-2': {
+    node: { id: 'field-hospital-2', name: 'Second Field Hospital', kind: 'market', x: 60, y: 90, icon: 'store' },
+    lanes: [{ id: 'dump-east-hospital-2-food', from: 'dump-east', to: 'field-hospital-2', cargo: 'food', km: 24 }],
+    order: { food: 8 },                 // a new customer's standing order
+    // producer: { cargo, amount, storage } for a new supplier
+    // depot: { limit, opening } for a new depot
+    cost: 9000,
+    terms: 'The text of the invitation letter.',
+    letter: { sender: 'Army Medical Corps', note: 'Requisition' },  // optional
+    offer: all(confidence('garrison', 70, 'Fort Ash'), carried(['railhead-east-food'], 500, 'food sent forward')),
+  },
+  'river-road': {                       // a road-only expansion: no node, just lanes
+    name: 'River road', lanes: [/* ... */], cost: 2500, terms: '...', offer: day(60),
+  },
+},
+```
+
+`offer` is any `{ ready(state), progress(state) }`; `src/maps/offers.js` has building blocks
+(`day`, `cash`, `confidence`, `carried`, `opened`, `all`), and a map can write its own. Optional art:
+a billboard `src/art/billboards/<id>.webp` for the letter, banners for the new place and road.
+The valley's quarry and Westbank are defined this way in `valley.js` (Fairhaven keeps its own
+introductory letter). The North and the Front have empty `expansions` for now.

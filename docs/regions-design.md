@@ -160,6 +160,10 @@ Every piece of art is optional. Missing art falls back to a placeholder, so a re
 
 One limit remains: a producer makes one cargo. A place that ships two cargos is two producer nodes.
 
+### 6b. Expansions within a region — done (code); content open
+
+Any region can list `expansions`: places and/or roads that join later, offered by letter when a condition holds (`src/maps/README.md` → Expansions, helpers in `src/maps/offers.js`). The engine is generic (`src/growth.js` `reviewExpansions`, `openSite` in sim): new customers, suppliers, depots, or road-only links; any number per region. The valley's quarry and Westbank run on it. **The North and the Front have `expansions: {}` — how many and what kind is deliberately left open.** Ideas: the Front's line moving forward (a new forward dump plus a garrison, offered after so many pallets sent forward); the North's pass road opening in spring (a day-based offer).
+
 ### 7. Balance (open)
 - **Untouched-valley cash:** about $12k at day 30, then falling (−$9.8k by day 120). Reaching $20k needs reasonable play. Check that the North offer lands around days 40–70 for a decent player, and the Front around days 90–120.
 - **Producer and order numbers** in north.js and front.js are first guesses. Tune them after the regional effects exist.

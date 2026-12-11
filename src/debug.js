@@ -8,11 +8,11 @@ const emptyNode = () => ({ stock: cargoCounts(), demand: cargoCounts(), reputati
 // Every region, plus the valley's Fairhaven and expansion sites, joins the network with no trucks.
 export function unlockEverything(state) {
   for (const region of REGIONS) state = openRegion(state, region.id);
-  if (!MAP.story) return { ...state, debug: true };
   const nodes = { ...state.nodes }, lanes = { ...state.lanes };
-  for (const { node, lane } of [{ node: FAIRHAVEN, lane: FAIRHAVEN_ROUTE }, ...Object.values(SITES)]) {
-    nodes[node.id] ??= emptyNode();
-    lanes[lane.id] ??= { trucks: 0, ids: [] };
+  const extras = [...(MAP.story ? [{ node: FAIRHAVEN, lanes: [FAIRHAVEN_ROUTE] }] : []), ...Object.values(SITES)];
+  for (const { node, lanes: roads } of extras) {
+    if (node) nodes[node.id] ??= { ...emptyNode(), stock: { ...cargoCounts(), ...MAP.depots[node.id]?.opening } };
+    for (const lane of roads) lanes[lane.id] ??= { trucks: 0, ids: [] };
   }
   return { ...state, nodes, lanes, debug: true };
 }

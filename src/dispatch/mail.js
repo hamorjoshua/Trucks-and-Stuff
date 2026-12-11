@@ -12,7 +12,7 @@ import {
   RELIEF_PRICE,
   buyReliefFood,
 } from '../sim.js';
-import { SITES } from '../growth.js';
+import { SITES, siteOpen } from '../growth.js';
 import { icon } from '../icons.js';
 import { button, cargoName, money, names, no, short } from './paper.js';
 const billboards = import.meta.glob('../art/billboards/*.webp', { eager: true, import: 'default' });
@@ -49,8 +49,8 @@ export function mail(state) {
       note: state.nodes.fairhaven ? 'Filed agreement' : 'Carrier agreement',
     });
   for (const [id, site] of Object.entries(SITES)) {
-    if (!state.nodes[id] && state.growth?.offers[id])
-      files.push({ id, title: site.node.name, note: 'Route invitation' });
+    if (!siteOpen(state, id) && state.growth?.offers[id])
+      files.push({ id, title: site.letter?.sender ?? site.node?.name ?? site.name, note: site.letter?.note ?? 'Route invitation' });
   }
   if (reliefLot(state)) files.push({ id: 'relief', title: 'Crossroads Wholesale', note: 'Emergency food lot' });
   return [
@@ -121,7 +121,7 @@ function regional(state, file, donor, first) {
   return letter(
     descriptor,
     file.title,
-    from + ' / ' + short[file.id],
+    from + ' / ' + short[fair ? file.id : site.node?.id ?? site.lane.to],
     `<div class="salute"><span>To the carrier</span><span>Day ${signed ? (day ?? '—') : state.day}</span></div><p>${content}</p>`,
     fields,
     foot,

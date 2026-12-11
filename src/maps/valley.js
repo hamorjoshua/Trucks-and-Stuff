@@ -60,6 +60,32 @@ export default {
   // Customers that order steel beams once construction season opens.
   constructionMarkets: ['northmarket', 'lakeside'],
 
+  // Expansions: places and roads that join later, by letter, once their offer condition is met.
+  // (Fairhaven, the first one, keeps its own introductory letter in sim.js.) The counters these
+  // read are kept by the valley story in src/growth.js.
+  expansions: {
+    quarry: {
+      node: { id: 'quarry', name: 'Slate Quarry', kind: 'mill', icon: 'factory', x: 88, y: 74 },
+      lanes: [{ id: 'quarry-lakeside', from: 'quarry', to: 'lakeside', cargo: 'materials', km: 58 }],
+      cost: 3400,
+      terms: 'The quarry reserves 12 materials a day for your trucks and stores up to 36. Its direct road to Lakeside bypasses Crossroads. Both routes fill the same Lakeside order.',
+      offer: {
+        ready: (s) => (s.growth?.mill ?? 0) >= 230 && (s.growth?.lakeService ?? 0) >= 3,
+        progress: (s) => `${s.growth?.mill ?? 0}/230 pallets collected at Steelworks · ${s.growth?.lakeService ?? 0}/3 qualifying Lakeside materials days in the last seven`,
+      },
+    },
+    westbank: {
+      node: { id: 'westbank', name: 'Westbank', kind: 'market', icon: 'store', x: 14, y: 48 },
+      lanes: [{ id: 'crossroads-westbank-materials', from: 'crossroads', to: 'westbank', cargo: 'materials', km: 76 }],
+      cost: 5200,
+      terms: 'Westbank starts with a base order of 14 materials a day. Its trucks load from Crossroads alongside the existing markets and share the depot crew during shortages.',
+      offer: {
+        ready: (s) => (s.growth?.regional ?? 0) >= 620 && s.nodes.lakeside.reputation >= 65,
+        progress: (s) => `${s.growth?.regional ?? 0}/620 materials delivered to Northmarket and Lakeside · Lakeside confidence ${s.nodes.lakeside.reputation}/65`,
+      },
+    },
+  },
+
   // The day's weather: each draw below the threshold picks that condition.
   weather: [[0.60, 'clear'], [0.72, 'rain'], [0.82, 'fuel-spike'], [0.91, 'port-backlog'], [1, 'heatwave']],
   // Pallets a supplier loses in a given weather.
