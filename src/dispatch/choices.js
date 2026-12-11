@@ -1,4 +1,4 @@
-import { advanceDay, allLanes, allNodes, isDepot, MAP, TRUCK_TYPES, moveTruck, truckLane, weatherOf, truckPayload } from '../sim.js';
+import { advanceDay, allLanes, allNodes, isDepot, MAP, TRUCK_TYPES, CARGOS, cargoWord, moveTruck, truckLane, weatherOf, truckPayload } from '../sim.js';
 
 const unmet = (report) => report.shortage.reduce((sum, gap) => sum + gap.quantity, 0);
 
@@ -42,7 +42,7 @@ export const placeName = id => isDepot(id) ? MAP.short?.[id] ?? allNodes.find(n 
 
 export function transferText(from, losses) {
   const lane = allLanes.find(l => l.id === from);
-  const unit = lane.cargo === 'beams' ? 'beams' : lane.cargo + ' pallets';
+  const unit = CARGOS[lane.cargo]?.unit ? CARGOS[lane.cargo].unit.many : cargoWord(lane.cargo) + ' pallets';
   const impact = losses.some(Boolean)
     ? `loses ${losses[0]} ${losses[0] === 1 ? unit.slice(0, -1) : unit} tomorrow and ${losses[1]} the day after`
     : `loses no ${lane.cargo} either day`;

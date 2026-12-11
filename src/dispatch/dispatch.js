@@ -346,7 +346,7 @@ function mapScreen() {
   const notices = networkNotices(state).length;
   const boardLabel = state.stopCard ? 'Clock stopped' : notices ? 'Board · '+notices : 'Board';
   return `<main class="map-page"><header class="atlas-title">
-    <div class="atlas-pill"><small class="atlas-date">Day ${forecast.day} forecast · ${CONDITIONS[weatherOf(forecast, region.nodes[0].id)].name}</small><h1 class="sr-only">Freight atlas</h1></div>
+    <div class="atlas-pill"><small class="atlas-date" aria-label="Day ${forecast.day} forecast: ${CONDITIONS[weatherOf(forecast, region.nodes[0].id)].name}">Day ${forecast.day} · ${CONDITIONS[weatherOf(forecast, region.nodes[0].id)].name}</small><h1 class="sr-only">Freight atlas</h1></div>
     <div class="atlas-tools">${debugMode ? button('debug', 'Debug', '', 'frame-button debug-button') : ''}${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':'')+(notices?' has-notices':''),'aria-label="Dispatch board, '+(state.stopCard?'clock stopped: '+escapeText(state.stopCard)+', ':'')+notices+' road notices"')}
     </div></header>
     ${atlas(state,forecast,laneId,region,region.atlas.image ? atlasArt[`../art/print/${region.atlas.image}`] : null)}${regionArrows(regions, regionIndex)}</main>`;

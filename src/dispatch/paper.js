@@ -1,4 +1,4 @@
-import { allLanes, allNodes, truckLane, TRUCK_TYPES, MAP, CARGOS } from '../sim.js';
+import { allLanes, allNodes, truckLane, TRUCK_TYPES, MAP, CARGOS, cargoWord } from '../sim.js';
 import { condition, wearKm, WEAR_RISK, WEAR_WARNING } from '../upkeep.js';
 import { icon } from '../icons.js';
 import { mark } from './marks.js';
@@ -117,6 +117,7 @@ export {
   cargoName,
   cargoIcon,
   unitShort,
+  cargoWord,
   unitWord,
   laneLabel,
   roadName,

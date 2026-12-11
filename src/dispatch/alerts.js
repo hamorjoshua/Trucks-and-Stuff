@@ -1,6 +1,6 @@
 import { assignmentTrials, placeName, transferText } from './choices.js';
 import { bottleneckText, docketLimit } from './docket.js';
-import { activeLanes, allLanes, isDepot } from '../sim.js';
+import { activeLanes, allLanes, isDepot, cargoWord } from '../sim.js';
 
 export const gapKey = gap => gap && gap.nodeId + '/' + gap.cargo;
 
@@ -19,7 +19,7 @@ export function depotSupply(lanes, forecast, townId, cargo) {
   const scarce = towns.size >= 2 && towns.has(townId)
     && Math.max(...depotRoutes.map(l => forecast.lanes[l.id].stock)) < orders - bypassLoads;
   const depotName = [...sources].map(placeName).join(' and ');
-  const stockReason = `${depotName} won't have enough ${cargo} for ${towns.size === 2 ? 'both towns' : 'all towns'} tomorrow.`;
+  const stockReason = `${depotName} won't have enough ${cargoWord(cargo)} for ${towns.size === 2 ? 'both towns' : 'all towns'} tomorrow.`;
   return { scarce, bypasses, reason: stockReason };
 }
 
@@ -67,7 +67,7 @@ export function shortageCause(state, forecast, gap) {
     if (best.lane.to !== gap.nodeId) {
       connection = isDepot(best.lane.to)
         ? `This run supplies ${placeName(best.lane.to)} for ${placeName(gap.nodeId)} the day after tomorrow.`
-        : `The direct ${placeName(best.lane.to)} run frees depot ${gap.cargo} for ${placeName(gap.nodeId)}.`;
+        : `The direct ${placeName(best.lane.to)} run frees depot ${cargoWord(gap.cargo)} for ${placeName(gap.nodeId)}.`;
     }
     return {
       lane: best.lane, truckId: best.truck.id, connection,
@@ -102,7 +102,7 @@ export function shortageCause(state, forecast, gap) {
           return { lane: feeder, rank: depotShort ? 6 : 4, reason: `${issue} Incoming loads can supply ${placeName(gap.nodeId)} the day after tomorrow.` };
         }
       }
-      return { lane, rank: 3, reason: `There is too little ${gap.cargo} at the loading end to fill the order.` };
+      return { lane, rank: 3, reason: `There is too little ${cargoWord(gap.cargo)} at the loading end to fill the order.` };
     }
     return { lane, rank: r.assigned ? 3 : 2, reason: 'Too few available trucks on this route to fill tomorrow’s order.' };
   });
@@ -112,7 +112,7 @@ export function shortageCause(state, forecast, gap) {
 // One plain line linking an alert to the route it opened, for when that route
 // doesn't itself run to the short town.
 export function alertChain(gap, lane) {
-  const town = placeName(gap.nodeId), cargo = gap.cargo === 'beams' ? 'beams' : gap.cargo;
+  const town = placeName(gap.nodeId), cargo = cargoWord(gap.cargo);
   const depot = allLanes.find(l => l.to === gap.nodeId && l.cargo === gap.cargo && isDepot(l.from))?.from;
   const via = depot ? placeName(depot) : 'the depot';
   const short = `${town} is short ${gap.quantity} ${cargo} tomorrow.`;

@@ -3,7 +3,7 @@ import { daysUntilTransfer } from '../rival.js';
 import { mark } from './marks.js';
 import { activeLanes, allLanes, allNodes, forecastWeek, warehouseCapacity, MAP, isDepot, HOME, regionOf, CARGOS } from '../sim.js';
 import { icon } from '../icons.js';
-import { button, short as townName, roadName, no, cargoName, unitShort, unitWord } from './paper.js';
+import { button, short as townName, roadName, no, cargoName, cargoWord, unitShort, unitWord } from './paper.js';
 
 function marker(id, label, x, y, short, endpoint = '') {
   return `<button type="button" class="place ${endpoint} ${isDepot(id) ? 'hub' : ''}" data-act="town" data-key="${id}" style="left:${x}%;top:${y}%" aria-label="Open ${label}${short ? ', ' + short.quantity + ' ' + short.cargo + ' short tomorrow' : ''}"><i></i><b>${mark(id)}${isDepot(id) ? townName[id] ?? label : label}</b>${short ? `<em>${short.quantity} ${short.cargo}</em>` : ''}</button>`;
@@ -104,7 +104,7 @@ function atlas(state, forecast, selected, region = HOME, art = null) {
     const gaps = forecast.shortage.filter(g => g.nodeId === n.id);
     // One line per short cargo, so a town short of food and materials says both. It is demand
     // still outstanding, so it reads as a plain amount in red, not a minus.
-    const pressure = gaps.map(g => `<strong>${g.quantity} ${g.cargo}<span class="sr-only"> short</span></strong>`).join('');
+    const pressure = gaps.map(g => `<strong>${g.quantity} ${cargoWord(g.cargo)}<span class="sr-only"> short</span></strong>`).join('');
     const cls = ['station', isDepot(n.id) ? 'depot' : '',chosen?.to===n.id?'destination':''].join(' ');
     return button('town',`<b>${mark(n.id)}${townName[n.id]}</b>${pressure}`,n.id,cls,
       `style="left:${x}%;top:${y}%"`);

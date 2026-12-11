@@ -41,6 +41,8 @@ export const listCargos = (counts) => {
   const parts = CARGO_IDS.filter(id => Object.hasOwn(counts ?? {}, id)).map(id => (counts?.[id] ?? 0) + ' ' + CARGOS[id].short.toLowerCase());
   return parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' and ' + parts.at(-1);
 };
+// The cargo as a plain word in a sentence or tag: food, materials, beams, fuel, medicine.
+export const cargoWord = (cargo) => CARGOS[cargo]?.short.toLowerCase() ?? cargo;
 export const sumCargos = (counts) => CARGO_IDS.reduce((n, id) => n + (counts?.[id] ?? 0), 0);
 
 export const CONDITIONS = {
@@ -97,10 +99,11 @@ const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, v
 const nodeName = (id) => allNodes.find((node) => node.id === id).name;
 
 export const TRUCK_TYPES = {
-  tanker: { premium: 950, label: 'Tanker', icon: 'fuel', food: 0, materials: 0, medicine: 0, beams: 0 },
   standard: { premium: 0, label: 'Standard', icon: 'truck', food: 12, materials: 14, beams: 0 },
   refrigerated: { premium: 800, label: 'Refrigerated', icon: 'snowflake', food: 10, materials: 10, beams: 0 },
   flatbed: { premium: 650, label: 'Flatbed', icon: 'flatbed', food: 8, materials: 18, beams: 1 },
+  // The North's fuel body, listed last; it carries only heating fuel (see north.js).
+  tanker: { premium: 950, label: 'Tanker', icon: 'fuel', food: 0, materials: 0, medicine: 0, beams: 0 },
 };
 // Pallets a truck type carries of a cargo: its own figure, else the cargo's per-type figure,
 // else the cargo's standard capacity. A made cargo (beams) carries only where a type says so.
