@@ -868,3 +868,12 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 .station-detail .route-link:active { background: rgba(29, 35, 40, .06); }
 .station-detail .route-row .load-open { margin: 0 -8px; padding: 2px 8px 6px; }
 .station-detail .route-row .load-open .carry { padding-top: 2px; }
+
+/* Route sheet forecast: tighter around the load line. */
+.route-sheet .station-detail .cargo-box { padding-bottom: 6px; }
+.route-sheet .cargo-box .load-open .carry { padding-bottom: 0; margin-bottom: 0; }
+.route-sheet .station-detail .cargo-box > h4 { margin-bottom: 2px; }
+.route-sheet .cargo-box .load-open { padding: 4px 8px 2px; }
+.route-sheet .cargo-box .load-head { padding-top: 0; }
+#assign .assign-pinned .station-detail .cargo-box > h4 { margin-bottom: 2px; }
+#assign .assign-pinned .load-head { padding-top: 4px; }
