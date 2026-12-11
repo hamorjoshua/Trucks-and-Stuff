@@ -490,18 +490,17 @@ const delta = n => (n > 0 ? '+' : '') + number(n);
 function lensRow(before, after) {
   return '<small>' + delta(after.pallets-before.pallets) + ' pallets · ' + money(after.profit-before.profit) + ' profit</small>';
 }
-// The depot's own working parts: who is in the shop and what the crew loads.
-function depotOutlook() {
+// The depot's working parts in one list: who is in the shop, what the crew loads, then the
+// away-work switch and the loading dock.
+function depotOps() {
   const outbound=activeLanes(state).filter(l=>l.from==='crossroads');
   const loaded=outbound.reduce((v,l)=>v+forecast.lanes[l.id].quantity,0);
   const limit=forecast.disruptions.map(d=>DISRUPTIONS[d.kind].limit).find(Boolean);
-  return '<section class="depot-ops"><h3>Depot operations</h3><div class="stat-strip">'+
-    '<div><small>Shop</small><b>'+(forecast.shop.length?forecast.shop.map(t=>'No. '+t.id).join(', '):'None')+'</b></div>'+
-    '<div class="crew-count"><small>Loading crew</small><b>'+loaded+(limit?' of '+limit:'')+' plt'+(state.loadingDock?' · Dock +2':'')+'</b></div></div>'+
-    '</section>';
-}
-function depotSettings() {
-  return '<section class="depot-ops"><h3>Depot settings</h3>'+pick('away','','Away work',state.awayEnabled?'On':'Off')+pick('buy','','Loading dock',state.loadingDock?'Built':money(LOADING_DOCK_COST))+'</section>';
+  const fact=(label,value)=>`<div class="pick fact"><span>${label}</span><b>${value}</b></div>`;
+  return '<section class="depot-ops"><h3>Depot operations</h3>'+
+    fact('Shop',forecast.shop.length?forecast.shop.map(t=>'No. '+t.id).join(', '):'None')+
+    fact('Loading crew',loaded+(limit?' of '+limit:'')+' plt'+(state.loadingDock?' · Dock +2':''))+
+    pick('away','','Away work',state.awayEnabled?'On':'Off')+pick('buy','','Loading dock',state.loadingDock?'Built':money(LOADING_DOCK_COST))+'</section>';
 }
 function routeName(id) {
   const lane = laneById(id);
@@ -713,7 +712,7 @@ function panelContent(kind, key) {
     const depot = key==='crossroads';
     const projection = stationDetails(state,forecast,key)+shortfalls+noticeFoot;
     const direction = depot ? '' : forecast.demand[key] ? 'receiving' : 'dispatch';
-    return [names[key],banner+confidence+forecastBox(forecast.day,projection,'',direction)+(depot?depotSettings()+depotOutlook():'')];
+    return [names[key],banner+confidence+forecastBox(forecast.day,projection,'',direction)+(depot?depotOps():'')];
   }
   if (kind === 'truck') {
     const truck = truckById(key),

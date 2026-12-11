@@ -915,3 +915,7 @@ dialog .route-sheet > .sheet-banner { margin-bottom: 6px; }
 /* Depot legs: a centred band names the direction; routes below read like every other list. */
 .hub-leg { overflow: hidden; }
 .hub-leg-band { margin: -7px -9px 6px; padding: 5px 9px; background: var(--paper-200); text-align: center; font: 700 13px/18px var(--sans); color: var(--ink-900); letter-spacing: .02em; }
+/* Depot operations: read-only facts share the settings rows' look, without the chevron. */
+.depot-ops .pick.fact { cursor: default; }
+.depot-ops .pick.fact::after { content: none; }
+.depot-ops .pick.fact > b { margin-right: 14px; }
