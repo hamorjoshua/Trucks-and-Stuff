@@ -832,7 +832,10 @@ function syncDialogBounds() {
   dialog.style.setProperty('--map-bottom', (innerHeight - stage.bottom) + 'px');
   dialog.style.setProperty('--map-left', stage.left + 'px');
   dialog.style.setProperty('--map-right', (innerWidth - stage.right) + 'px');
-  for (const v of ['--map-top', '--map-bottom', '--map-left', '--map-right']) assignDialog?.style.setProperty(v, dialog.style.getPropertyValue(v));
+  // On the atlas, popups start just below the floating forecast bar; elsewhere at the top of the page.
+  const bar = root.querySelector('.map-page .atlas-title')?.getBoundingClientRect();
+  dialog.style.setProperty('--sheet-top', (bar ? bar.bottom : stage.top) + 'px');
+  for (const v of ['--map-top', '--map-bottom', '--map-left', '--map-right', '--sheet-top']) assignDialog?.style.setProperty(v, dialog.style.getPropertyValue(v));
 }
 function openAssign(id) {
   assignLane = laneId = id;
