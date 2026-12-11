@@ -832,7 +832,9 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 
 /* Route sheet: the load area is one tap target that opens the assignment popup. */
 .load-open { display: block; margin: 0 -8px; padding: 6px 8px 8px; border-radius: 4px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.load-open:active, .load-open:focus-visible { background: rgba(29, 35, 40, .06); outline: none; }
+.load-open:active, .load-open:focus-visible { outline: none; }
+/* Pressing a load shades only its truck boxes (or the empty "No trucks" box), not the heading above. */
+.load-open:active .haul-slots > *, .load-open:focus-visible .haul-slots > * { background-color: rgba(29, 35, 40, .1); }
 
 /* Assignment popup: the commodity forecast pinned on top, the truck chips scroll beneath. */
 #assign[open] { z-index: 2; }
@@ -885,7 +887,7 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
   text-align: left; cursor: pointer; color: var(--ink-900); font: inherit; -webkit-tap-highlight-color: transparent; }
 .station-detail .route-link:active { background: rgba(29, 35, 40, .1); }
 .station-detail .route-row .load-open { margin: 0 0 6px; padding: 0; border-radius: 3px; -webkit-tap-highlight-color: transparent; }
-.station-detail .route-row .load-open:active, .station-detail .route-row .load-open:focus-visible { background: rgba(29, 35, 40, .1); filter: brightness(.93); }
+
 .station-detail .route-row .load-open .carry { padding: 0; margin: 0; }
 .station-detail .route-row:active { background: none; }
 
