@@ -48,6 +48,9 @@ body { font-variant-numeric: tabular-nums; }
 .console .cash { margin-left: auto; height: 28px; min-height: 28px; align-self: center; padding: 0 10px; border: 1px solid #ffffff24; border-radius: 15px; background: #ffffff0d; font: 700 13px var(--sans); color: #fff6e2; }
 .console .cash svg { width: 14px; height: 14px; }
 .console .cash b { font: 700 13px var(--sans); }
+.console .cash .cash-delta { margin-left: 6px; font: 700 11.5px var(--sans); }
+.console .cash .cash-delta.up { color: #8fd39a; }
+.console .cash .cash-delta.down { color: #f2958a; }
 .console .day { min-height: 0; height: 20px; align-self: center; padding: 0 0 0 10px; border: 0; border-left: 1px solid #ffffff33; background: none; display: flex; align-items: baseline; gap: 4px;
   font: 700 11px/20px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: #e9dcc0; }
 .console .day span, .console .day b { font: inherit; color: inherit; }

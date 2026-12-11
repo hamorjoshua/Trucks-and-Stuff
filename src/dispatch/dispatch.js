@@ -427,7 +427,7 @@ function render() {
   const scroll = scroller?.scrollTop ?? 0;
   const oldCash = root.querySelector('.cash b')?.textContent,
     oldDay = root.querySelector('.day b')?.textContent;
-  reconcile(root, `<div class="machine ${state.quietBoard?'quiet-board':''}">${header(state, sound)}${{ map: mapScreen, contract: () => correspondence(state, currentFile(), donorId, firstDispatch), fleet: fleetScreen, ledger, controls: samples }[current]()}${nav(current, state, contracts(state), mail(state))}</div>`);
+  reconcile(root, `<div class="machine ${state.quietBoard?'quiet-board':''}">${header(state, sound, forecast)}${{ map: mapScreen, contract: () => correspondence(state, currentFile(), donorId, firstDispatch), fleet: fleetScreen, ledger, controls: samples }[current]()}${nav(current, state, contracts(state), mail(state))}</div>`);
   for (const [sel, old] of [
     ['.cash b', oldCash],
     ['.day b', oldDay],

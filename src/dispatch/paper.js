@@ -33,9 +33,15 @@ const closeButton = (action = 'close') =>
 function speeds(rate) {
   return `<div class="speeds" role="group" aria-label="Operating speed">${[0, 1, 4, 10].map((s) => button('speed', s ? s + '×' : icon('pause'), s, 'speed', `aria-label="${s ? 'Run at ' + s + '×' : 'Pause'}" aria-pressed="${rate === s}"`)).join('')}${button('step', icon('skip-forward'), '', 'speed', 'aria-label="Advance one day"')}</div>`;
 }
-function header(state, sound) {
+// Tomorrow's forecast profit sits beside the cash: green with + for a gain, red with − for a loss.
+function cashDelta(profit) {
+  if (profit == null) return '';
+  const n = Math.round(profit);
+  return `<small class="cash-delta ${n < 0 ? 'down' : 'up'}">${n < 0 ? '−' : '+'}$${number(Math.abs(n))}</small>`;
+}
+function header(state, sound, forecast) {
   return `<header class="console"><div class="rail"><div class="brand"><img class="brand-emblem" src="${emblem}" alt=""><span>Trucks <i>&amp;</i> Stuff</span></div>
-  ${button('cash', icon('coins') + `<b>${money(state.cash)}</b>`, '', 'cash', 'aria-label="Cash and daily accounts"')}
+  ${button('cash', icon('coins') + `<b>${money(state.cash)}</b>` + cashDelta(forecast?.profit), '', 'cash', `aria-label="Cash ${money(state.cash)}${forecast ? ', tomorrow ' + (forecast.profit < 0 ? 'minus ' : 'plus ') + money(Math.abs(Math.round(forecast.profit))) : ''}. Daily accounts"`)}
   <div class="day" aria-label="Operating day ${state.day}"><span>Day</span><b>${state.day}</b></div></div>
   <div class="clockrow">${speeds(state.speed)}<div class="utilities">${button('rules', icon('notebook-pen') + ' Rules', '', 'rules')}${button('sound', (sound ? volume : mute).replace('<svg', '<svg aria-hidden="true"'), '', 'sound', `aria-label="Sound" aria-pressed="${sound}"`)}</div></div></header>`;
 }
