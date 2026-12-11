@@ -12,13 +12,16 @@
   --paper-100: #f3ede0;
   --paper-200: #e9e1ce;
   --paper-050: #faf7ef;
+  --forecast-tray: #e5ddc9;
+  --forecast-head: #d7ceb8;
+  --inset-card: #faf7ef;
   --ink-900: #1d2328;
   --ink-600: #576067;
   --rule-soft: rgba(29, 35, 40, .14);
   --rule-hard: rgba(29, 35, 40, .32);
-  --cargo-food: #9a742b; --cargo-food-tint: #f5efe0;
-  --cargo-mat: #476275;  --cargo-mat-tint: #e9eff3;
-  --cargo-beam: #8f4a33; --cargo-beam-tint: #f4eae6;
+  --cargo-food: #9a742b; --cargo-food-tint: #f6ebd0; --cargo-food-head: #ecdaae; --cargo-food-ink: #6b4c14;
+  --cargo-mat: #476275;  --cargo-mat-tint: #e8f0f5; --cargo-mat-head: #d6e4ee; --cargo-mat-ink: #2f4758;
+  --cargo-beam: #8f4a33; --cargo-beam-tint: #f5e6e0; --cargo-beam-head: #ebd3c9; --cargo-beam-ink: #6e3420;
   --status-red: #b23a2e; --status-red-tint: #f8e8e6;
   --status-amber: #bd7f1e; --status-amber-tint: #f7f0df;
   --status-green: #3d784b;
@@ -86,7 +89,20 @@ dialog .modal-head h2 { font: 700 17px/22px var(--display); color: #fff; letter-
 dialog .modal-head .close { width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: #f3ead6d9; display: grid; place-items: center; }
 dialog .modal-head .close::before, dialog .modal-head .close::after { content: none !important; }
 dialog .modal-head .close svg { width: 16px; height: 16px; }
-dialog .panel-body { padding: 14px var(--gutter) 20px; background: var(--paper-100); }
+dialog[open] {
+  inset:
+    calc(var(--map-top, 112px) + 8px)
+    calc(var(--map-right, 0px) + 8px)
+    calc(var(--map-bottom, 64px) + 8px)
+    calc(var(--map-left, 0px) + 8px);
+  width: min(420px, calc(100vw - var(--map-left, 0px) - var(--map-right, 0px) - 16px));
+  max-height: calc(100dvh - var(--map-top, 112px) - var(--map-bottom, 64px) - 16px);
+  height: fit-content;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+}
+dialog .panel-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px var(--gutter) 20px; background: var(--paper-100); }
 dialog .panel-body p { font: 400 13.5px/18px var(--sans); }
 dialog .panel-body h3 { font: 700 14px/18px var(--sans); margin: 20px 0 8px; color: var(--ink-900); }
 dialog .panel-body > :first-child { margin-top: 0; }
@@ -108,15 +124,15 @@ dialog .panel-body > :first-child { margin-top: 0; }
 .control { font-family: var(--sans); }
 .pick { font-family: var(--sans); }
 
-/* ---------- Cargo section band (no box: a tinted strip, then rows on the paper) ---------- */
-.cargo-food { --cargo-edge: var(--cargo-food); --cargo-fill: var(--cargo-food); --cargo-fill-alt: #b38d47; --cargo-tint: var(--cargo-food-tint); }
-.cargo-materials { --cargo-edge: var(--cargo-mat); --cargo-fill: var(--cargo-mat); --cargo-fill-alt: #6a8496; --cargo-tint: var(--cargo-mat-tint); }
-.cargo-beams { --cargo-edge: var(--cargo-beam); --cargo-fill: var(--cargo-beam); --cargo-fill-alt: #ad6a52; --cargo-tint: var(--cargo-beam-tint); }
+/* ---------- Commodity colors and ledger rows ---------- */
+.cargo-food { --cargo-edge: var(--cargo-food); --cargo-fill: var(--cargo-food); --cargo-fill-alt: #b38d47; --cargo-tint: var(--cargo-food-tint); --cargo-head: var(--cargo-food-head); --cargo-ink: var(--cargo-food-ink); }
+.cargo-materials { --cargo-edge: var(--cargo-mat); --cargo-fill: var(--cargo-mat); --cargo-fill-alt: #6a8496; --cargo-tint: var(--cargo-mat-tint); --cargo-head: var(--cargo-mat-head); --cargo-ink: var(--cargo-mat-ink); }
+.cargo-beams { --cargo-edge: var(--cargo-beam); --cargo-fill: var(--cargo-beam); --cargo-fill-alt: #ad6a52; --cargo-tint: var(--cargo-beam-tint); --cargo-head: var(--cargo-beam-head); --cargo-ink: var(--cargo-beam-ink); }
 .station-detail { margin: 0; padding: 0; border: 0; background: none; }
 .station-detail > h3, .station-now > h3 { font: 700 15px/20px var(--sans) !important; margin: 20px 0 8px !important; color: var(--ink-900); text-transform: none; letter-spacing: 0; }
 .station-detail .cargo-box { border: 0; background: none; padding: 0; }
 .station-detail .cargo-box + .cargo-box { margin-top: 16px; }
-.station-detail .cargo-box h4, :is(.route-drop, .pinned-away) .cargo-box h4 {
+.station-detail .cargo-box h4 {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; margin: 0; padding: 0 10px 0 9px;
   background: var(--cargo-tint); border-left: 3px solid var(--cargo-edge); color: var(--cargo-edge);
   font: 700 10.5px/14px var(--sans); letter-spacing: .07em; text-transform: uppercase; }
@@ -126,16 +142,18 @@ dialog .panel-body > :first-child { margin-top: 0; }
 .station-detail .cargo-box h4 .pin-forecast svg { width: 15px; height: 15px; }
 .station-detail .cargo-box h4 .pin-forecast[aria-pressed='true'] { color: var(--ink-900); }
 .station-detail .sum { margin: 0; padding: 0; border: 0; }
-.station-detail .sum .formline { border-bottom: 1px solid var(--rule-soft); }
+.station-detail .sum .formline { border-bottom: 0; }
+.station-detail .sum .part { padding: 3px 0; }
+.station-detail .sum .part dt { color: var(--ink-600); }
 .station-detail .sum .total { margin: 0; padding-top: 5px; border-top: 1.5px solid var(--rule-hard); }
-.station-detail .stored-sum { margin: 4px 0 0; padding: 0; border-top: 1px solid var(--rule-soft); }
-.station-detail .stored-sum .stored-box { background: var(--paper-200); padding-inline: 8px; margin-inline: -8px; border-top: 1.5px solid var(--rule-hard); color: var(--ink-900); }
+.station-detail .stored-sum { margin: 6px 0 0; border: 0; }
+.station-detail .stored-sum .stored-box { background: transparent; padding-inline: 0; margin-inline: 0; border-top: 1.5px solid var(--rule-hard); color: var(--ink-900); }
 .station-detail .stored-sum .stored-box :is(dt, dd) { color: var(--ink-900); }
 
 .route-caption { display: flex; justify-content: space-between; padding: 8px 0 0; font: 700 10px/14px var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-600); }
 
 /* ---------- Unified forecast bar: route and figure / bar / one meta line ---------- */
-.station-detail .route-row { padding: 8px 0 8px; border: 0; border-bottom: 1px solid var(--rule-soft); }
+.station-detail .route-row { padding: 4px 0; border: 0; }
 .station-detail .route-caption + .route-row { padding-top: 4px; }
 .station-detail .route-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font: 600 13px/18px var(--sans); color: var(--ink-900); }
 .station-detail .route-head b { font-weight: 600; }
@@ -197,9 +215,37 @@ dialog .panel-body > :first-child { margin-top: 0; }
 .roster-row .wear-track i { top: -2px; width: 2px; height: 8px; background: var(--ink-900); }
 
 /* ---------- Route screen ---------- */
-dialog .panel-art { padding: 0; background: var(--paper-200); border-bottom: 1px solid var(--rule-hard); }
-dialog .panel-art .route-banner { display: block; width: 100%; height: auto; aspect-ratio: 4 / 1; }
-.route-sheet { display: block; }
+dialog .panel-body .sheet-banner {
+  position: relative;
+  margin: -14px calc(-1 * var(--gutter)) 14px;
+  width: calc(100% + 2 * var(--gutter));
+  aspect-ratio: 4 / 1;
+  overflow: hidden;
+  background: var(--paper-200);
+}
+.sheet-banner > img, .sheet-banner > .route-banner {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+dialog .route-sheet > .sheet-banner { margin-top: 0; }
+.sheet-banner.has-stock { min-height: 104px; }
+.sheet-banner.has-stock::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 54%;
+  background: linear-gradient(90deg, transparent, rgba(243,237,224,.82) 32%, rgba(243,237,224,.94));
+  pointer-events: none;
+}
+.banner-stock { position: absolute; inset: 4px 10px 4px auto; z-index: 1; display: grid; align-items: center; }
+.banner-stock .station-now { margin: 0; padding: 0; border: 0; background: none; gap: 2px; }
+.banner-stock .station-now > h3 {
+  margin: 0 !important; font: 700 9.5px/12px var(--sans) !important;
+  letter-spacing: .07em; text-transform: uppercase; text-align: right; color: #3f464c;
+}
+dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
+.route-sheet { display: block; padding-top: 0; }
 .route-sheet > * + * { margin-top: 0; }
 .route-conditions { display: grid; gap: 4px; margin: 0 0 12px; padding: 0; border: 0; background: none; list-style: none; }
 .route-conditions li { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 6px 10px 6px 9px; border-left: 3px solid var(--status-amber);
@@ -228,19 +274,23 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .route-sheet .route-money .negative dd { color: var(--status-red); }
 .route-roster { margin-top: 12px; border: 0; background: none; }
 
-/* ---------- Truck chips: one shelf per route ---------- */
+/* ---------- Truck chips grouped by road and commodity ---------- */
 .truck-chips { display: block; margin-top: 20px; }
 .chips-head { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 6px; border-bottom: 1px solid var(--rule-hard); }
 .chips-head small { font: 400 11px var(--sans); color: var(--ink-600); }
-.chip-shelf { padding: 8px 0 10px; border-bottom: 1px solid var(--rule-soft); }
-.chip-shelf h4 { display: flex; align-items: center; gap: 5px; min-height: 18px; margin: 0; font: 400 11px/18px var(--sans); color: var(--ink-600); }
-.chip-shelf .shelf-road { min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; font: 700 11.5px/18px var(--sans); color: var(--ink-900); text-decoration: none; }
-.chip-shelf .shelf-road::before, .chip-shelf .shelf-road::after { content: none !important; }
-.chip-shelf .shelf-cargo { min-height: 0; padding: 0; border: 0; background: none; font: 600 11px/18px var(--sans); color: var(--cargo-edge, var(--ink-600)); text-decoration: underline dotted; text-underline-offset: 2px; }
-.chip-shelf.reserve { --chip-stripe: #8b8a83; }
-.chip-shelf.reserve .shelf-cargo { text-decoration: none; color: var(--ink-600); }
-.chip-shelf.this-route h4::after { content: 'This route'; margin-left: auto; font: 700 9.5px var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-600); }
-.chip-shelf .chip-tray { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip-grid { display:flex; flex-wrap:wrap; gap:6px; align-items:stretch; margin-top:6px; }
+.truck-chips .chip-road { flex:0 1 auto; display:flex; flex-direction:column; max-width:100%; padding:0; border:1px solid var(--rule-hard); border-radius:4px; background:var(--paper-050); overflow:hidden; }
+.chip-road-head { padding:3px 7px; background:var(--paper-200); border-bottom:1px solid var(--rule-soft); font:700 11px/16px var(--sans); }
+.chip-road-cargos { display:flex; flex-wrap:wrap; }
+.truck-chips .chip-cargo { min-width:0; max-width:100%; padding:4px 6px 6px; display:flex; flex-direction:column; align-items:flex-start; gap:4px; border:0; border-top:2px solid transparent; background:none; }
+.chip-road-cargos .chip-cargo + .chip-cargo { border-left:1px solid var(--rule-soft); }
+.truck-chips .chip-cargo.this-route { background:var(--cargo-tint); border-top-color:var(--cargo-edge); }
+.chip-cargo .cargo-peek,.chip-cargo .cargo-tag { display:inline-flex; align-items:center; gap:4px; padding:1px 4px; border-radius:3px; font:600 10.5px/15px var(--sans); }
+.chip-cargo .cargo-peek { text-decoration:underline dotted; text-underline-offset:2px; }
+.chip-cargo .dot { width:7px; height:7px; background:var(--cargo-edge); border-radius:50%; }
+.chip-cargo .chip-tray { display:flex; flex-wrap:wrap; gap:4px; }
+.truck-chip.chip-ghost { border-top:3px solid var(--cargo-edge,var(--ink-600)); background:var(--paper-050); }
+.truck-chip.cargo-idle,.truck-chips .truck-chip.cargo-idle { border-top:3px dashed var(--ink-600); }
 .truck-chips .truck-chip { display: grid; place-items: center; align-content: center; gap: 1px; width: 62px; height: 50px; padding: 3px 2px 2px;
   border: 1px solid var(--rule-hard); border-top: 3px solid var(--cargo-edge, var(--chip-stripe, #8b8a83)); border-radius: 3px; background: var(--paper-050); color: var(--ink-900); }
 .truck-chips .truck-chip .field-mark { width: 24px; height: 12px; --mark-cut: var(--paper-050); }
@@ -251,22 +301,6 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .truck-chips .truck-chip[aria-disabled=true]:not(.here) { opacity: .45; }
 
 /* ---------- Location hero ---------- */
-.town-hero { display: flex; gap: 14px; align-items: center; padding: 0 0 14px; border-bottom: 1px solid var(--rule-hard); }
-.town-hero > img, .town-hero > .engraving { flex: none; width: 84px; height: 84px; object-fit: contain; }
-.town-hero .station-now { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; background: none; }
-.town-hero .station-now > h3 { margin: 0 0 4px !important; font: 700 10.5px/14px var(--sans) !important; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-600); }
-.town-hero .station-now .terms { margin: 0; border: 0; }
-.town-hero .station-now .formline { min-height: 0; padding: 2px 0; border: 0; }
-.town-hero .station-now .formline dt { color: var(--ink-900); font-weight: 600; }
-.town-hero .station-now .warehouse { padding: 2px 0 6px; }
-.town-hero .station-now .warehouse-bar { height: 8px; border: 0; border-radius: 2px; background: var(--paper-200); }
-.town-hero .station-now .warehouse-bar i { background: var(--cargo-edge); }
-.town-hero .station-now small { font: 400 11px/14px var(--sans); color: var(--ink-600); }
-.town-hero .conf-block { flex: 1; display: grid; gap: 4px; }
-.town-hero .conf-block b { font: 700 22px/26px var(--sans); color: var(--ink-900); }
-.town-hero .conf-block b small { font: 600 13px var(--sans); color: var(--ink-600); }
-.town-hero .conf-bar { height: 6px; border-radius: 3px; background: var(--paper-200); overflow: hidden; }
-.town-hero .conf-bar i { display: block; height: 100%; background: var(--status-green); }
 .thresholds { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 10px; padding: 8px 12px; background: var(--paper-200); border-radius: 3px; }
 .thresholds div { display: grid; gap: 1px; text-align: center; }
 .thresholds div + div { border-left: 1px solid var(--rule-soft); }
@@ -318,7 +352,41 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .map-page .atlas-title .frame-button::before, .map-page .atlas-title .frame-button::after { content: none !important; }
 .map-page .atlas-tools { display: flex; gap: 6px; }
 .map-page .atlas-tools .frame-button.has-notices::before { content: '' !important; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--status-amber); position: static; border: 0; }
-.map-page .atlas { flex: 1; }
+.map-page .atlas { flex: 1; container-type: inline-size; }
+.map-page .survey { max-height: calc(100cqw * 16 / 9); margin-block: auto; }
+/* Base vintage double-lined road: dark charcoal ink edge + crisp warm-white center */
+.roads .road > path,
+.roads .road-hit {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.roads .road,
+.roads .road.reserve,
+.roads .road.running { opacity: 1; }
+.roads .road .casing { stroke: #2a241d; stroke-width: 5.2px; }
+.roads .road .trace  { stroke: #fcf9f2; stroke-width: 3px; stroke-dasharray: none; }
+.roads .road .ruled  { display: none; } /* drop legacy dashed centerline */
+
+/* Preserve the flatbed crossbars on assigned truck tokens. */
+.roads .assigned-tokens path { fill: none; stroke: #5b3f22; }
+
+/* Selected: deeper ink edge + subtle warm brass halo */
+.roads .road.selected { filter: drop-shadow(0 0 2px #c8963e); }
+.roads .road.selected .casing { stroke: #1a1612; stroke-width: 6.4px; }
+.roads .road.selected .trace  { stroke: #ffffff; stroke-width: 3.6px; }
+
+/* Shortage & Closed: vermilion end-cap or dashed crimson closure */
+.roads .road.shortage .short-end { stroke: #b23a2e; stroke-width: 3px; }
+.roads .road.closed .casing { stroke: #8f2d24; stroke-dasharray: 5px 4px; }
+.roads .road.closed .trace  { stroke: #f6dcd9; }
+
+/* Generous invisible tap target on mobile */
+.roads .road-hit { stroke: transparent; stroke-width: 24px; cursor: pointer; }
+.roads .road-hit:focus { outline: none; }
+.roads .road-hit:focus-visible { stroke: #dbab4760; }
+
 .map-page .station { min-width: 0; padding: 4px 7px; border: 1px solid var(--ink-900); border-radius: 2px; background: var(--paper-050); color: var(--ink-900);
   box-shadow: 0 1px 3px #0003; gap: 0; overflow: hidden; }
 .map-page .station b { gap: 4px; font: 700 12.5px/16px var(--display); }
@@ -407,7 +475,7 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .status-pill { padding: 2px 9px; border-radius: 10px; background: #e3eee3; color: var(--status-green); font: 600 11.5px/18px var(--sans); }
 
 /* ---------- Fleet roster ---------- */
-.fleet-page { background: var(--paper-100); }
+.fleet-page { display: block; overflow-y: auto; background: var(--paper-100); }
 .fleet-page .fleet-mast { position: relative; display: block; min-height: 0; padding: 0; background: var(--chrome-900); border: 0; border-bottom: 1px solid var(--rule-hard); }
 .fleet-page .fleet-mast .paper-title { position: absolute; z-index: 1; left: 10px; top: 8px; padding: 3px 8px; border: 0; border-radius: 3px; background: rgba(31, 43, 52, .88); }
 .fleet-page .fleet-mast h1 { font: 700 15px/18px var(--display); color: #fff; }
@@ -425,12 +493,11 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
   font: 700 10px var(--sans); letter-spacing: .07em; text-transform: uppercase; }
 .fleet-page .roster-labels span:nth-child(2) { padding-left: 10px; }
 .fleet-page .roster-labels span:last-child { text-align: right; }
-.fleet-page .roster { padding: 0 var(--gutter) 20px; background: none; }
+.fleet-page .roster { overflow: visible; padding: 0 var(--gutter) 20px; background: none; }
 .fleet-page .roster .group-head { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0 0; padding: 0 0 4px; border: 0; border-bottom: 1px solid var(--rule-hard);
   background: none; font: 700 11px/14px var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-900); }
 .fleet-page .roster .group-head:first-child { margin-top: 4px; }
 .fleet-page .roster .group-head b { font: 600 11px var(--sans); color: var(--ink-600); }
-.fleet-page .roster-row.came-from { box-shadow: inset 3px 0 0 var(--cargo-food); background: var(--cargo-food-tint) !important; }
 .notice-entry { border-top: 0 !important; }
 
 /* ---------- Truck screen ---------- */
@@ -645,6 +712,131 @@ dialog .panel-art .route-banner { display: block; width: 100%; height: auto; asp
 .control.apply-wide::before, .control.apply-wide::after { content: none !important; }
 .control.apply-wide:disabled { background: var(--paper-200) !important; color: var(--ink-600) !important; }
 .tideway-table tbody th { font-size: 12.5px; }
+
+/* Each measure has a separate shape on the dispatch sheets. */
+.silo-row { display:flex; gap:12px; align-items:flex-end; }
+.silo { display:grid; justify-items:center; gap:2px; font:600 12px/15px var(--sans); }
+.silo-tank { display:flex; align-items:flex-end; width:28px; height:48px; border:1px solid var(--rule-hard); border-radius:3px; background:var(--paper-200); overflow:hidden; }
+.silo-fill { width:100%; background:var(--cargo-edge); }
+.haul-manifest { display:grid; gap:4px; padding-block:4px; }
+.share-split > div { display:flex; justify-content:space-between; align-items:baseline; gap:6px; }
+.share-split,.share-pips { font:500 12px/16px var(--sans); }
+.route-target { display:inline-flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:5px; }
+.order-mark { font-weight:800; margin-left:4px; }
+.order-mark.bad,.coverage .short,.share-pips.loss,.compare .neg,.flow-net.neg { color:var(--status-red); }
+.load-chip.partial { color:#754d0f; background:var(--status-amber-tint); }
+.order-mark.ok,.coverage strong,.share-pips.gain,.compare .pos,.flow-net.pos { color:var(--status-green); }
+.haul-slots { display:flex; flex-wrap:wrap; gap:3px; }
+.haul-slot,.haul-gap,.haul-empty { position:relative; min-width:4.2em; padding:3px; text-align:center; border:1px solid var(--cargo-edge); border-radius:3px; font:600 11px/15px var(--sans); }
+.haul-slot { flex-basis:0; background:var(--paper-050); overflow:hidden; }
+.haul-fill { position:absolute; inset:0 auto 0 0; background:color-mix(in srgb,var(--cargo-edge) 30%,transparent); }
+.haul-slot em { position:relative; font-style:normal; white-space:nowrap; }
+.haul-slot.empty { border-style:dotted; }
+.haul-gap,.haul-empty { border:1px dashed var(--rule-hard); color:var(--ink-600); }
+.haul-empty { flex:1; }
+.share-split { padding-top:8px; }
+.share-track { display:flex; height:9px; margin:3px 0; background:var(--paper-200); }
+.share-track i:first-child { background:var(--cargo-edge); }
+.share-track i:last-child { background:repeating-linear-gradient(135deg,#5c6870 0 4px,#89959c 4px 6px); box-shadow:inset 2px 0 var(--paper-050); }
+.share-pips { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }.share-pips > span { letter-spacing:1px; }
+.station-detail .route-row.idle { display:block; min-height:32px; padding:3px 0; font:500 12px var(--sans); }
+.station-detail .route-row.idle small { margin-left:auto; padding:0; }
+.hub-flow,.eq-row { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+.hub-flow { margin:8px 0; }
+.hub-flow div,.eq-row div { display:grid; gap:2px; }
+.hub-flow small,.eq-row small { font:600 11px/13px var(--sans); color:var(--ink-600); }
+.hub-flow b,.eq-row b { font:700 15px/18px var(--sans); }
+.hub-flow i { color:var(--ink-600); font-style:normal; }
+.flow-net { font:700 11px var(--sans); white-space:nowrap; }
+.hub-leg { background:var(--inset-card); border-radius:4px; padding:7px 9px; }
+.hub-leg + .hub-leg { margin-top:8px; }
+.hub-leg-head,.coverage { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:2px 6px; }
+.hub-leg-head { font:700 13px/18px var(--sans); }
+.hub-leg-head small,.coverage { font:500 12px/16px var(--sans); color:var(--ink-600); }
+.coverage { margin-top:5px; }
+.coverage strong { white-space:nowrap; }
+.eq-row { padding:4px 0; }
+.eq-net.negative { color:var(--status-red); }
+.eq-work { font:500 12px/16px var(--sans); }
+.eq-work summary { cursor:pointer; }
+.fleet-page .roster :is(.group-attention,.group-mismatched,.group-spare),.panel-body .group-attention { padding-left:7px; border-left:3px solid var(--status-amber); }
+.fleet-page .roster .group-attention,.panel-body .group-attention { border-left-color:var(--status-red); }
+.group-attention b,.group-mismatched b,.group-spare b { padding:1px 6px; border-radius:8px; background:var(--status-amber-tint); }
+.group-attention b { background:var(--status-red-tint); }
+.load-chip { padding:1px 5px; border:1px solid var(--rule-soft); border-radius:3px; font:600 11px/15px var(--sans); }
+.shop-sound summary { padding:8px 0; font-weight:600; cursor:pointer; }
+.lr-days .zero { background:var(--status-red-tint); color:var(--status-red); }
+.lr-days .peak { font-weight:700; color:var(--ink-900); }
+.history-day { display:grid; grid-template-columns:1fr; gap:3px; }
+.hd-top { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 8px; }
+.hd-confidence { margin-left:auto; font:600 11px var(--sans); }
+.hd-top .tag { font-style:normal; }.hd-top .stop { color:var(--status-red); }.hd-top .ok { color:var(--status-green); }
+.compare th + th,.compare td + td { width:19%; }
+
+
+/* Frame the forecast separately from the location and the assignment controls. */
+.forecast-box.station-detail {
+  margin-block:10px; padding:10px; border:0;
+  border-radius:6px; background:var(--forecast-tray); overflow:hidden;
+}
+.forecast-box.station-detail > h3 {
+  margin:-10px -10px 8px !important; padding:6px 10px; background:var(--forecast-head); border:0;
+}
+.forecast-box .cargo-box {
+  --ink-600:#3f464c; background:var(--cargo-tint); border:0; overflow:hidden;
+  border-radius:5px; padding:0 10px 8px;
+}
+.forecast-box .cargo-box > h4:first-child {
+  margin:0 -10px 6px; padding:4px 10px; gap:5px; border-left:0;
+  background:var(--cargo-head); color:var(--cargo-ink);
+}
+.forecast-box .cargo-box + .cargo-box { margin-top:8px; }
+.forecast-box .route-roster { margin-top:4px; padding:0; }
+.forecast-box .band-focus {
+  flex:1; min-height:28px; padding:0; text-align:left; font:inherit;
+  color:inherit; background:none; text-transform:inherit;
+}
+.band-focus[aria-pressed=true] { text-decoration:underline; text-underline-offset:3px; }
+.forecast-box .priority-link { padding:2px 6px; min-height:24px; font-size:11px; }
+.road-forecast + .truck-chips { margin-top:8px; }
+.route-kicker small { font:600 13px var(--sans); white-space:nowrap; }
+.forecast-box .route-drop.drop-ready { outline:3px solid var(--status-amber); outline-offset:-3px; }
+.chip-road-cargos { gap:5px; padding:3px; }
+.truck-chips .chip-cargo { border:1px solid var(--cargo-edge,var(--rule-hard)); border-radius:3px; background:var(--cargo-tint,var(--paper-050)); }
+.truck-chips .chip-cargo.this-route { box-shadow:inset 0 2px var(--cargo-edge); }
+.road-earnings { margin-top:14px !important; padding-top:10px; border-top:1px solid var(--rule-soft); font:500 12px/17px var(--sans); color:var(--ink-600); }
+.road-earnings .negative { color:var(--status-red); }
+.conf-card { margin:4px 0 12px; }
+.conf-head { display:flex; align-items:baseline; justify-content:space-between; }
+.conf-score { font:600 13px var(--sans); }.conf-score b { font-size:20px; }
+.conf-card .conf-bar { height:6px; margin:3px 0; overflow:hidden; background:var(--paper-200); border-radius:3px; }
+.conf-card .conf-bar i { display:block; height:100%; background:var(--status-green); }
+.conf-card .thresholds { margin-top:4px; }
+
+.route-endpoints { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.town-link {
+  appearance: none; background: none; border: 0;
+  padding: 6px 2px; margin: -6px -2px; /* generous mobile tap target without shifting layout */
+  font: inherit; color: inherit; cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: rgba(29, 34, 38, .28);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+.town-link:hover, .town-link:focus-visible { text-decoration-color: currentColor; }
+/* Keep the road cards in the sheet's scroll context, including the truck shelves below. */
+.route-sheet .road-forecast { display: contents; }
+.route-sheet .road-forecast > h3 { margin: 10px 0 0 !important; border-radius: 6px 6px 0 0; }
+.route-sheet .road-forecast > .cargo-box {
+  margin: 8px 8px 10px;
+  box-shadow: 0 0 0 8px var(--forecast-tray);
+}
+.route-sheet .cargo-box.is-pinned {
+  position: sticky;
+  top: var(--pin-top);
+  z-index: 4;
+  box-shadow: 0 6px 14px -4px rgba(29, 34, 38, .22);
+}
 
 /* Pinch zoom: the map scales, the town tags keep their reading size. */
 .survey .station { transform: translate(-50%, -50%) scale(calc(1 / var(--zs, 1))); }

@@ -177,9 +177,15 @@ function marketHistory(state) {
                 return lanes.map(([lane, run]) => laneName(lane) + ' · ' + laneResult(lane, run));
               })
             : [];
-          return `<div class="history-day"><b>Day ${d.day}</b><div><p>${cargos.map((c) => d.demand[c] + ' ' + c).join(', ')} ordered · ${d.missed} unfilled · ${d.terms} order.${d.withheld ? ' Outside your allocation · ' + d.withheld + ' pallets.' : ''}${d.pausedThrough >= d.day ? ' Regular orders resume day ' + (d.pausedThrough + 1) + '.' : ''}</p>
-        ${d.rival?.length ? `<p>${d.rival.map((r) => `${r.cargo} split · you ${r.player}, Tideway ${r.booked} (${r.delivered} delivered${r.reason ? ', ' + r.reason : ''}).`).join(' ')}</p>` : ''}
-        <p>Confidence ${d.before} → ${d.after} (service ${d.serviceChange >= 0 ? '+' : ''}${d.serviceChange}${contract ? ', bookings and rival bids ' + contract : ''}).</p>${shortLanes.length ? '<p class="short-lanes">' + shortLanes.join('<br>') + '</p>' : ''}</div></div>`;
+          const diff = d.after - d.before;
+          const signed = n => (n >= 0 ? '+' : '') + n;
+          const terms = [d.terms !== 'regular' && d.terms, d.withheld && d.withheld+' plt outside allocation',d.pausedThrough>=d.day && 'Resumes day '+(d.pausedThrough+1)].filter(Boolean);
+          const rivals = (d.rival ?? []).filter(r=>r.booked || r.reason || r.trial);
+          return `<div class="history-day"><div class="hd-top"><b>Day ${d.day}</b><span>${cargos.map(c=>d.demand[c]+' '+c).join(', ')} ordered</span><em class="tag ${d.missed?'stop':'ok'}">${d.missed?'−'+d.missed+' short':'Filled'}</em><b class="hd-confidence" title="Service ${signed(d.serviceChange)}, bookings and rival bids ${signed(contract)}">Confidence ${d.before} → ${d.after} (${signed(diff)})</b></div>
+            ${terms.length?'<small>'+terms.join(' · ')+'</small>':''}
+            ${rivals.map(r=>`<small>${r.cargo} · You ${r.player} · Tideway ${r.delivered}/${r.booked}${r.reason?' · '+r.reason:''}</small>`).join('')}
+            ${shortLanes.length?'<small class="short-lanes">'+shortLanes.join('<br>')+'</small>':''}</div>`;
+
         })
         .join('');
       const charts=cargos.map(c=>{

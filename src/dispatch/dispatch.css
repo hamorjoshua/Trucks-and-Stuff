@@ -309,51 +309,8 @@ img {
   height: 100%;
   overflow: visible;
 }
-.road path {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-.road .casing {
-  stroke: #f4e9ce;
-  stroke-width: 4.8;
-}
-.road .trace {
-  stroke: #36494a;
-  stroke-width: 1.9;
-}
-.road.reserve .trace {
-  stroke: #6d6959;
-  stroke-dasharray: 4 4;
-}
-.road.selected .casing {
-  stroke: #fff2d8;
-  stroke-width: 7;
-}
-.road.selected .trace {
-  stroke: var(--navy);
-  stroke-width: 3.4;
-  stroke-dasharray: 7 3;
-}
-.road.selected.shortage .trace {
-  stroke: var(--red);
-}
-.road.closed .trace {
-  stroke: var(--red);
-  stroke-dasharray: 2 3;
-  stroke-width: 2.4px;
-}
 .map-key .closed-key i {
   border-top: 3px dotted var(--red);
-}
-.road-hit {
-  fill: none;
-  stroke: transparent;
-  stroke-width: 44px;
-  vector-effect: non-scaling-stroke;
-  cursor: pointer;
-  touch-action: manipulation;
 }
 .moving-lorry {
   fill: #10232e;
@@ -1214,12 +1171,6 @@ body { background: var(--hatch), #101f29; }
 
 .survey { background-size: cover; }
 .survey::after { border: 1px solid #594f3a70; }
-.road.selected .casing { stroke: #fff2d4; stroke-width: 8; }
-.road.selected .trace { stroke: #1d3d4a; stroke-width: 4; stroke-dasharray: none; }
-.road.selected.reserve .trace { stroke-dasharray: 7 3; }
-.road.selected.shortage .trace, .road.selected.closed .trace { stroke: var(--red); }
-.road.selected.closed .trace { stroke-dasharray: 2 4; }
-.road-hit:focus-visible { outline: none; stroke: #dbab4760; }
 .place { padding: 0; }
 .place i { background: #283c43; border: 2px solid #fff2d5; }
 .place b {
@@ -1533,9 +1484,6 @@ dialog[open] { bottom: max(7px, env(safe-area-inset-bottom)); }
 .station.depot { background:#253c41;color:#fff1cd; }
 .station.depot i {color:#f4c68f;font-style:normal}
 .station.destination { outline:2px solid #a17638; }
-.road .trace {stroke-width:var(--load)}
-.road .ruled {stroke:#f4e6c9;stroke-width:.9px}
-.road.beams .trace {stroke-dasharray:7 1}
 .future-road {stroke:#736855;stroke-width:1.4px;stroke-dasharray:4 5;fill:none;vector-effect:non-scaling-stroke}
 .gap-strip,.commitments {display:flex;overflow:auto;gap:5px;scrollbar-width:thin;}
 .gap-strip {position:absolute;top:4px;left:4px;right:4px;pointer-events:none}
@@ -1562,14 +1510,12 @@ dialog[open] { bottom: max(7px, env(safe-area-inset-bottom)); }
 .spark {width:75px;height:22px;vertical-align:middle;color:#436b61}
 .season-dial,.confidence {width:11px;height:11px;display:inline-block;flex-shrink:0;border-radius:100%;background:conic-gradient(#3b635d var(--fill),#d5c6a5 0);border:1px solid #655e47}
 .season-dial {background:conic-gradient(from var(--turn),#ae6438 0 16.66%,#eadfbf 0)}
-.road .short-end {stroke:#992f28;stroke-width:3px}.streak {letter-spacing:-1px;font-size:9px}
+.streak {letter-spacing:-1px;font-size:9px}
 .report-table small {display:block}.service-charts {display:flex;gap:12px;flex-wrap:wrap}
 .quiet-board .confidence {display:none}
-/* The painted atlas keeps its own shape (1145 × 1374) and covers the survey; roads and tags are placed on it. */
+/* The painting, route traces and station anchors share the same 9:16 canvas. */
 .survey {container-type:size}
-.map-surface {position:absolute;left:50%;top:50%;width:max(100cqw,100cqh*1145/1374);aspect-ratio:1145/1374;transform:translate(-50%,-50%) translate(var(--zx,0px),var(--zy,0px)) scale(var(--zs,1));transform-origin:50% 50%;background:#d4cfab url('../art/print/atlas.webp') center/100% 100% no-repeat}
-
-
+.map-surface {position:absolute;left:50%;top:50%;width:max(100cqw,100cqh*9/16);aspect-ratio:9/16;transform:translate(-50%,-50%) translate(var(--zx,0px),var(--zy,0px)) scale(var(--zs,1));transform-origin:50% 50%;background:#d4cfab url('../art/print/atlas.webp') center/100% 100% no-repeat}
 .assigned-tokens {fill:#273b43;pointer-events:none}.assigned-tokens path {stroke:none;fill:currentColor}
 .quiet-board .assigned-tokens {display:none}.arrival-tally {position:absolute;left:0;bottom:100%;background:#31584b;color:white;white-space:nowrap;padding:3px 5px;font-size:11px;animation:arrive 2.2s both}
 @keyframes arrive {0% {transform:translateY(5px);opacity:0} 20%,85% {opacity:1} 100% {transform:translateY(-4px);opacity:0}}
@@ -1777,8 +1723,6 @@ dialog[open] {
 .route-sheet .fuel-sum { display:grid; gap:2px; padding-block:6px; border-block:1px solid var(--rule); }
 .route-sheet .fuel-sum .formline { min-height:0; }
 .route-sheet .fuel-sum small { font:600 13px var(--label); color:#3b4a4f; }
-.panel-art { flex:none; padding:6px 12px 0; background:var(--ivory); }
-:is(.route-sheet, .panel-art) .route-banner { display:block; width:100%; height:auto; aspect-ratio:4 / 1; }
 
 /* Truck chips under the route forecast: drag one onto the forecast to assign it. */
 .truck-chips h3 { margin:4px 0 6px; font:700 15px var(--label); }
@@ -1801,11 +1745,6 @@ dialog[open] {
 .truck-chips .chip-cargo h5 { margin:0 0 4px; font:700 10px var(--label); letter-spacing:.06em; text-transform:uppercase; color:var(--cargo-edge); }
 .chip-none { margin:0; font:500 13px var(--label); opacity:.7; }
 .truck-chips .road-link { display:inline; min-height:0; padding:0; text-align:left; line-height:1.15; border:0; background:none; font:inherit; color:inherit; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; cursor:pointer; }
-/* The pinned forecast: a fixed strip between the title and the scrolling body. */
-.pin-anchor { flex:none; height:0; position:relative; z-index:3; }
-.panel-pin.station-detail { position:absolute; inset:0 0 auto; padding:6px 12px 8px; border-top:0; box-shadow:0 3px 6px -3px #0004; z-index:1; font:600 14px var(--label); }
-.panel-pin.drop-ready .cargo-box { outline:3px solid #ad702c; outline-offset:-3px; }
-:is(.route-drop, .pinned-away) .cargo-box h4 { display:flex; justify-content:space-between; align-items:center; }
 .pin-forecast { display:grid; place-items:center; min-height:0; width:40px; height:30px; margin:-6px -10px -6px 0; color:inherit; opacity:.6; }
 .pin-forecast svg { width:15px; height:15px; }
 .pin-forecast[aria-pressed=true] { opacity:1; }
@@ -1814,10 +1753,7 @@ dialog[open] {
 .cargo-peek { min-height:0; padding:0; font:inherit; color:inherit; letter-spacing:inherit; text-transform:inherit; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:2px; }
 .cargo-pop { position:fixed; z-index:50; padding:6px 10px; white-space:nowrap; background:#fbf5e6; border:1.5px solid var(--cargo-edge); box-shadow:0 4px 10px #0003; font:700 14px var(--label); color:#2c3a3f; }
 .cargo-pop::before { content:''; position:absolute; top:-6px; left:var(--arrow, calc(50% - 5px)); width:8px; height:8px; background:inherit; border:inherit; border-right:0; border-bottom:0; transform:rotate(45deg); }
-.pinned-away { opacity:.35; filter:grayscale(1); pointer-events:none; }
 .route-roster { flex:none; overflow:visible; border-top:1px solid #b9af98; background:#fbf5e6; }
-.roster-row.came-from { background:#f3e4bd; box-shadow:inset 4px 0 0 #ad702c; animation:came-from 1.2s ease-out; }
-@keyframes came-from { from { background:#e8c77a; } }
 
 /* Route conditions: a bar at the top of the route screen, one line per condition. */
 .route-conditions { list-style:none; margin:0; padding:6px 10px; display:grid; gap:4px; background:#e3e6e1; border-left:4px solid #4f6672; }
