@@ -1304,11 +1304,21 @@ document.addEventListener('pointercancel', endChipDrag);
 // route's trucks have over its order (or what is on hand, if less).
 function closeCargoPeek() { document.querySelector('.cargo-pop')?.remove(); }
 document.addEventListener('click', e => {
-  const label = e.target.closest?.('.cargo-peek');
+  const label = e.target.closest?.('.cargo-peek, .stock-peek');
   const open = document.querySelector('.cargo-pop');
-  if (open && (!label || open.dataset.lane === label.dataset.lane)) { closeCargoPeek(); if (label) return; }
+  const peekKey = el => el.dataset.lane ?? el.dataset.note;
+  if (open && (!label || open.dataset.lane === peekKey(label))) { closeCargoPeek(); if (label) return; }
   if (!label) return;
   closeCargoPeek();
+  if (label.matches('.stock-peek')) {
+    const pop = document.createElement('div');
+    pop.className = 'cargo-pop stock-note ' + [...label.classList].find(c => c.startsWith('cargo-'));
+    pop.dataset.lane = label.dataset.note;
+    pop.setAttribute('role', 'status');
+    pop.textContent = label.dataset.note;
+    anchorPeek(pop, label);
+    return;
+  }
   const l = laneById(label.dataset.lane), run = forecast.lanes[l.id];
   const [word, n] = ['Ordered & On-hand', Math.min(run.stock, run.remaining)];
   const pop = document.createElement('div');
@@ -1317,13 +1327,17 @@ document.addEventListener('click', e => {
   pop.setAttribute('role', 'status');
   pop.setAttribute('aria-label', `Truck capacity ${run.truckCapacity}, ${word.toLowerCase()} ${n}`);
   pop.textContent = `${run.truckCapacity}/${n}`;
+  anchorPeek(pop, label);
+});
+function anchorPeek(pop, label) {
   (label.closest('dialog') ?? document.body).append(pop);
   const box = label.getBoundingClientRect(), w = pop.offsetWidth;
-  const left = Math.max(8, Math.min(innerWidth - w - 8, box.left + box.width / 2 - w / 2));
+  const frame = label.closest('dialog')?.getBoundingClientRect() ?? { left: 0, right: innerWidth };
+  const left = Math.max(frame.left + 8, Math.min(frame.right - w - 8, box.left + box.width / 2 - w / 2));
   pop.style.left = left + 'px';
   pop.style.setProperty('--arrow', box.left + box.width / 2 - left - 5 + 'px');
   pop.style.top = box.bottom + 6 + 'px';
-});
+}
 document.addEventListener('scroll', closeCargoPeek, true);
 dialog.addEventListener('close', closeCargoPeek);
 // Without a pointer, Enter or Space on a chip assigns it.

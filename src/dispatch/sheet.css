@@ -896,3 +896,8 @@ dialog[open] { top: calc(var(--sheet-top, var(--map-top, 112px)) + 8px); bottom:
 /* Route forecast: the truck rows sit closer under their commodity. */
 .forecast-box .route-roster { margin-top: 0; }
 .forecast-box .route-roster > .roster-item:first-child .roster-row { padding-top: 4px !important; }
+/* Banner stock: graphs only, tight together; each opens a small note. */
+.silo-row { gap: 6px; }
+.silo.stock-peek { appearance: none; margin: 0; padding: 2px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.silo.stock-peek:active { background: rgba(59,48,41,.1); }
+.cargo-pop.stock-note { font: 600 13px/16px var(--sans); }

@@ -187,10 +187,10 @@ function tidewayShare(state, forecast, id, cargo, ordered) {
 export function stationNow(state, forecast, id) {
   const cargos = id === 'crossroads' ? Object.keys(DEPOT_LIMIT) : !forecast.demand[id] ? [id === 'cedar' ? 'food' : 'materials'] : [];
   if (!cargos.length) return '';
-  return `<section class="station-now"><h3>Current stock</h3><div class="silo-row" aria-label="Warehouse stock">${cargos.map(c => {
+  return `<section class="station-now"><h3 class="sr-only">Current stock</h3><div class="silo-row" aria-label="Warehouse stock">${cargos.map(c => {
     const stock = state.nodes[id].stock[c], cap = warehouseCapacity(id,c);
     const label = `${bandName[c]}: ${stock} of ${cap} pallets`;
-    return `<div class="silo cargo-${c}" title="${label}" role="img" aria-label="${label}"><div class="silo-tank" aria-hidden="true"><i class="silo-fill" style="height:${cap ? 100*Math.min(stock,cap)/cap : 0}%"></i></div><b>${stock}<small>/${cap}</small></b><span>${shortCargo[c]}</span></div>`;
+    return `<button type="button" class="silo stock-peek cargo-${c}" data-note="Current stock of ${c === 'food' ? 'food' : c === 'materials' ? 'material' : bandName[c].toLowerCase()} pallets" aria-label="${label}"><span class="silo-tank" aria-hidden="true"><i class="silo-fill" style="height:${cap ? 100*Math.min(stock,cap)/cap : 0}%"></i></span><b aria-hidden="true">${stock}<small>/${cap}</small></b></button>`;
   }).join('')}</div></section>`;
 }
 
