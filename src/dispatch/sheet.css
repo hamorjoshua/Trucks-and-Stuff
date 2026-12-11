@@ -859,3 +859,6 @@ dialog .panel-body:has(> .route-sheet) { padding-top: 0; }
 .station-detail .expected-sum > summary b { font: 700 14px/18px var(--sans); color: var(--ink-900); white-space: nowrap; }
 .station-detail .expected-sum .sum-parts { margin: 0 0 6px; padding: 0; }
 .station-detail .expected-sum .part { padding: 2px 0; min-height: 0; }
+
+/* Route forecast load line: label and amount read together on the right. */
+.station-detail .load-head { display: flex; justify-content: flex-end; align-items: baseline; gap: 6px; }

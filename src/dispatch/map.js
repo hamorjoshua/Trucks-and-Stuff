@@ -210,7 +210,7 @@ export function routeLoadCargo(lane, forecast, { focused, priority, content = ''
   const run = forecast.lanes[lane.id];
   const focus = sheet ? button('focus-cargo',bandName[lane.cargo],lane.id,'band-focus',`aria-pressed="${focused}"`) : `<span class="band-name">${bandName[lane.cargo]}</span>`;
   const first = sheet ? button('dispatch-order',priority?'First dispatch':'Priority',lane.id,'priority-link'+(priority?' on':'')) : '';
-  const load = `<div class="route-head load-head"><b>Ordered &amp; On-hand</b>${routeTarget(lane, run)}</div>${carryBar(run,lane)}`;
+  const load = `<div class="route-head load-head"><b>Ordered &amp; On-hand:</b>${routeTarget(lane, run)}</div>${carryBar(run,lane)}`;
   const body = sheet
     ? `<div class="load-open" data-act="assign" data-key="${lane.id}" role="button" tabindex="0" aria-label="Assign trucks to ${bandName[lane.cargo]}">${load}<span class="load-open-hint">Assign trucks ›</span></div>`
     : load;
