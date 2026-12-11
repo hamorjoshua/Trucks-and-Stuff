@@ -167,7 +167,7 @@ function truckChips(lane) {
     const blocks = lanes.map(l => `<div class="chip-cargo cargo-${l.cargo}${l.id===lane.id?' this-route':''}"><button type="button" class="cargo-peek" data-lane="${l.id}" aria-haspopup="dialog"><i class="dot"></i>${{food:'Food',materials:'Materials',beams:'Beams'}[l.cargo]}</button>${tray(byLane.get(l.id))}</div>`).join('');
     return `<div class="chip-road"><div class="chip-road-head">${button('route',roadName(first),first.id,'road-link shelf-road')}</div><div class="chip-road-cargos">${blocks}</div></div>`;
   });
-  return `<section class="truck-chips"><div class="chips-head"><span class="kicker">Fleet assignment</span><small>Tap or drag a truck onto the forecast · tap again to reserve</small></div><div class="chip-grid">${reserveClump}${clumps.join('')}</div></section>`;
+  return `<section class="truck-chips"><div class="chips-head"><span class="kicker">Fleet assignment</span><small>Tap or drag onto the forecast</small></div><div class="chip-grid">${reserveClump}${clumps.join('')}</div></section>`;
 }
 function routeRoster(lane) {
   const trucks = state.fleet.filter(t => truckLane(state, t.id) === lane.id);
@@ -927,6 +927,8 @@ function take(a, k) {
     if (a==='focus-cargo') { refreshPanel(); return; }
   }
   if (a === 'assign' && details?.kind === 'route') { openAssign(k); return; }
+  // From a town's route list: the route screen, with truck assignment open over it.
+  if (a === 'assign-lane') { showRoute(k); openAssign(k); return; }
   if (a === 'close-assign') { closeAssign(); return; }
   const pending = details;
   if (a === 'unassign-truck' && pending?.kind === 'route') {

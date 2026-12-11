@@ -205,7 +205,8 @@ function routeRow(lane, forecast, outbound) {
   if (idleRun(run)) {
     return button('route', `<span class="route-head"><b>${label}</b><small>Idle</small></span>`, lane.id, 'route-row idle');
   }
-  return button('route', `<span class="route-head"><b>${label}</b><span class="sr-only">Ordered &amp; On-hand</span>${routeTarget(lane, run)}</span>${carryBar(run,lane)}`, lane.id, 'route-row');
+  // The name opens the route; the trucks line opens truck assignment over that route.
+  return `<div class="route-row">${button('route', `<b>${label}</b><span class="sr-only">Ordered &amp; On-hand</span>${routeTarget(lane, run)}`, lane.id, 'route-head route-link')}<div class="load-open" data-act="assign-lane" data-key="${lane.id}" role="button" tabindex="0" aria-label="Assign trucks to ${label}, ${bandName[lane.cargo]}">${carryBar(run,lane)}</div></div>`;
 }
 
 // Each commodity card addresses its own simulation lane.
@@ -217,7 +218,7 @@ export function routeLoadCargo(lane, forecast, { focused, priority, content = ''
   const first = sheet ? button('dispatch-order',priority?'First dispatch':'Priority',lane.id,'priority-link'+(priority?' on':'')) : '';
   const load = `<div class="route-head load-head"><b>Ordered &amp; On-hand:</b>${routeTarget(lane, run)}</div>${carryBar(run,lane)}`;
   const body = sheet
-    ? `<div class="load-open" data-act="assign" data-key="${lane.id}" role="button" tabindex="0" aria-label="Assign trucks to ${bandName[lane.cargo]}">${load}<span class="load-open-hint">Assign trucks ›</span></div>`
+    ? `<div class="load-open" data-act="assign" data-key="${lane.id}" role="button" tabindex="0" aria-label="Assign trucks to ${bandName[lane.cargo]}">${load}</div>`
     : load;
   return `<section class="cargo-box cargo-${lane.cargo}${sheet ? '' : ' route-drop'}${focused?' focused':''}" data-lane="${lane.id}"><h4>${focus}${first}</h4>${content}${body}</section>`;
 }
