@@ -1,7 +1,7 @@
 import { laneTarget } from './docket.js';
 import { daysUntilTransfer } from '../rival.js';
 import { mark } from './marks.js';
-import { activeLanes, allLanes, allNodes, forecastWeek, warehouseCapacity, MAP, isDepot } from '../sim.js';
+import { activeLanes, allLanes, allNodes, forecastWeek, warehouseCapacity, MAP, isDepot, HOME, regionOf } from '../sim.js';
 import { icon } from '../icons.js';
 import { button, short as townName, roadName, no } from './paper.js';
 
@@ -53,8 +53,11 @@ function tokenAnchor(lane) {
   }
   return p.at(-1).join(' ');
 }
-function atlas(state, forecast, selected) {
-  const lanes = activeLanes(state);
+// The atlas shows one region: its places, its roads and its painting (a snowfield or plain paper
+// stands in until a region is painted). art is the painting's built URL, if it has one.
+function atlas(state, forecast, selected, region = HOME, art = null) {
+  const here = id => regionOf(id).id === region.id;
+  const lanes = activeLanes(state).filter(l => here(l.from) && here(l.to));
   const chosen = lanes.find(l=>l.id===selected);
   const corridors = new Map();
   for (const lane of lanes) {
@@ -96,7 +99,7 @@ function atlas(state, forecast, selected) {
       <g class="lorry-size"><g>
         <animateTransform attributeName="transform" type="rotate" values="0;180" keyTimes="0;.53" calcMode="discrete" dur="18s" begin="-${2 + i * 1.7 + j * 1.8}s" repeatCount="indefinite"/>
         ${lorry}</g></g></g>`)).join('');
-  const nodes = allNodes.filter(n=>state.nodes[n.id]).map(n => {
+  const nodes = allNodes.filter(n=>state.nodes[n.id] && here(n.id)).map(n => {
     const [x,y] = points[n.id] ?? place(n.id);
     const gaps = forecast.shortage.filter(g => g.nodeId === n.id);
     // One line per short cargo, so a town short of food and materials says both. It is demand
@@ -106,7 +109,9 @@ function atlas(state, forecast, selected) {
     return button('town',`<b>${mark(n.id)}${townName[n.id]}</b>${pressure}`,n.id,cls,
       `style="left:${x}%;top:${y}%"`);
   }).join('');
-  return `<div class="atlas"><div class="survey"><div class="map-surface">
+  const surface = art ? `style="--atlas-art:url('${art}')"` : '';
+  const unpainted = art ? '' : region.snow ? ' snowfield' : ' unpainted';
+  return `<div class="atlas region-${region.id}"><div class="survey"><div class="map-surface${unpainted}" ${surface}>
     <svg class="roads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Freight routes">${roads}</svg>
     <svg class="roads lorries" viewBox="0 0 900 1600" aria-hidden="true">${trucks}</svg>
     <svg class="roads road-keys" viewBox="0 0 100 100" preserveAspectRatio="none">${keys}</svg>${nodes}</div>

@@ -1,6 +1,12 @@
-# Maps
+# Maps (regions)
 
-Each map is one file here that describes the whole playing field. `valley.js` is map 1.
+Each map is one region of the same game: one company, one cash balance, one day and one fleet.
+The atlas shows one region at a time; the arrows on its edges flip between the regions the
+company has opened. `valley.js` is the home region; `north.js` is a placeholder second region.
+
+The order regions sit in is `WORLD` in `index.js`. A region joins a game through
+`openRegion(state, id)` in `sim.js`. Nothing opens one in normal play yet; add `?regions=all`
+to the address to preview every region.
 
 ## Adding a map
 
@@ -8,9 +14,9 @@ Each map is one file here that describes the whole playing field. `valley.js` is
 2. Fill in its `nodes` (places), `lanes` (roads, one per cargo), `producers`, `orders`, `depots`
    (as many as you like, each with its own `limit` and day-one `opening` stock), `weather` and names.
    A lane between two depots is a shuttle: it draws from one depot and fills the other.
-3. Register it in `index.js`: `export const MAPS = { valley, north };`.
-4. Start it with `restart(sound, 'north')` (see `src/app.js`). The new game is saved first, then the
-   page reloads so the whole game loads with that map.
+3. Register it in `index.js` (`MAPS`) and place it in `WORLD` after the valley.
+4. Open it in a game with `openRegion(state, 'id')`. (A map can also be the home region of a
+   separate game via `restart(sound, 'id')`.)
 
 Set `story: false` unless the map has its own scripted campaign. The valley's story (Fairhaven,
 the expansion sites, Tideway, its incidents and customer bookings) only runs on the valley.

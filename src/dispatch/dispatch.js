@@ -39,6 +39,8 @@ import {
   isDepot,
   DEPOT_IDS,
   MAP,
+  REGIONS,
+  openRegion,
 } from '../sim.js';
 import { condition, overhaulTruck, wearKm, OVERHAUL_COST } from '../upkeep.js';
 import { icon } from '../icons.js';
@@ -306,14 +308,26 @@ function roadForecast(lanes) {
   }).join('');
   return forecastBox(forecast.day,pillRow(sharedPills)+list(shared)+boxes,'road-forecast');
 }
+// The regions this company has opened, left to right, and the one the atlas is showing.
+let regionIndex = 0;
+const openRegions = () => REGIONS.filter(r => r.nodes.some(n => state.nodes[n.id]));
+function regionArrows(list, i) {
+  if (list.length < 2) return '';
+  const arrow = (dir, to, glyph) => to ? button('flip-region', `<span aria-hidden="true">${glyph}</span><small>${to.name}</small>`, String(i + dir),
+    'region-arrow ' + (dir < 0 ? 'prev' : 'next'), `aria-label="Show ${to.name}"`) : '';
+  return arrow(-1, list[i - 1], '‹') + arrow(1, list[i + 1], '›');
+}
 function mapScreen() {
+  const regions = openRegions();
+  regionIndex = Math.min(regionIndex, regions.length - 1);
+  const region = regions[regionIndex];
   const notices = networkNotices(state).length;
   const boardLabel = state.stopCard ? 'Clock stopped' : notices ? 'Board · '+notices : 'Board';
   return `<main class="map-page"><header class="atlas-title">
     <div class="atlas-pill"><small class="atlas-date">Day ${forecast.day} forecast · ${CONDITIONS[forecast.weather].name}</small><h1 class="sr-only">Freight atlas</h1></div>
     <div class="atlas-tools">${button('board',boardLabel,'','frame-button'+(state.stopCard?' caution':'')+(notices?' has-notices':''),'aria-label="Dispatch board, '+(state.stopCard?'clock stopped: '+escapeText(state.stopCard)+', ':'')+notices+' road notices"')}
     </div></header>
-    ${atlas(state,forecast,laneId)}</main>`;
+    ${atlas(state,forecast,laneId,region,region.atlas.image ? atlasArt[`../art/print/${region.atlas.image}`] : null)}${regionArrows(regions, regionIndex)}</main>`;
 }
 function fleetScreen() {
   const idle = roster(state, 'idle').length;
@@ -1007,6 +1021,7 @@ function take(a, k) {
     directFeedback(quote.action,quote.label,quote.cost);
     return;
   }
+  if (a === 'flip-region') { regionIndex = Number(k); Object.assign(mapView, { s: 1, x: 0, y: 0 }); close(); render(); return; }
   if (a === 'board') { openPanel(a); return; }
   const stale = pending && pending.day < state.day;
   if (stale && a === 'move') {
@@ -1495,6 +1510,8 @@ export function startDispatch(initial, options = {}) {
   const atlasUrl = atlasArt[`../art/print/${MAP.atlas.image}`];
   if (atlasUrl) document.documentElement.style.setProperty('--atlas-art', `url("${atlasUrl}")`);
   state = { ...initial, speed: initial.dispatchEdition === 3 && !options.away?.blocks ? initial.speed : 0, dispatchEdition: 3 };
+  // Preview: ?regions=all opens every region in this game (normal play opens them later).
+  if (new URLSearchParams(location.search).get('regions') === 'all') for (const r of REGIONS) state = openRegion(state, r.id);
   sound = state.dispatchSound ?? true;
   forecast = forecastDay(state);
   current = allowedView(location.hash.slice(1)) ? location.hash.slice(1) : 'map';

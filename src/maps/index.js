@@ -1,12 +1,15 @@
-// The maps the game knows, and the one this session plays. The active map is settled once, when
-// the game loads and before any other module reads it: it is the map named in the save (a new
-// game on another map is saved first, then the page reloads). Tests may hand in a map of their
-// own through globalThis.__TRUCKS_MAP__ before importing the game.
+// The regions of the game. One company runs them all: cash, day and fleet are shared, and the
+// atlas shows one region at a time. The home region (the first) is open from day one; the others
+// join a game when opened (openRegion in sim.js). A save names its home region in mapId.
+// Tests may hand in a home region of their own through globalThis.__TRUCKS_MAP__ before importing.
 import valley from './valley.js';
+import north from './north.js';
 
-export const MAPS = { valley };
+export const MAPS = { valley, north };
 export const DEFAULT_MAP = 'valley';
 export const SAVE_KEY = 'trucks-and-stuff-v1';
+// The order regions sit in, left to right, when flipping the atlas.
+const WORLD = { valley: [valley, north] };
 
 function savedMapId() {
   try {
@@ -16,9 +19,37 @@ function savedMapId() {
   }
 }
 
-export const MAP = globalThis.__TRUCKS_MAP__ ?? MAPS[savedMapId()] ?? MAPS[DEFAULT_MAP];
+const home = globalThis.__TRUCKS_MAP__ ?? MAPS[savedMapId()] ?? MAPS[DEFAULT_MAP];
+export const REGIONS = WORLD[home.id] ?? [home];
+export const HOME = REGIONS[0];
 
-// Depots: the stops that receive supply and send it on. A map may have one or several.
+// Which region a place or road belongs to.
+const regionByNode = Object.fromEntries(REGIONS.flatMap(r => r.nodes.map(n => [n.id, r])));
+export const regionOf = id => regionByNode[id] ?? HOME;
+export const regionLanes = region => region.lanes;
+
+// The whole network as one map: every region's places, roads, suppliers, customers and depots.
+// The home region sets the weather and whether the valley story runs.
+const merge = key => Object.assign({}, ...REGIONS.map(r => r[key] ?? {}));
+export const MAP = {
+  ...HOME,
+  nodes: REGIONS.flatMap(r => r.nodes),
+  lanes: REGIONS.flatMap(r => r.lanes),
+  producers: merge('producers'),
+  orders: merge('orders'),
+  depots: merge('depots'),
+  short: merge('short'),
+  roadNames: merge('roadNames'),
+  markets: REGIONS.flatMap(r => r.markets ?? r.nodes.filter(n => n.kind === 'market').map(n => n.id)),
+  atlas: {
+    ...HOME.atlas,
+    points: Object.assign({}, ...REGIONS.map(r => r.atlas?.points)),
+    hubs: Object.assign({}, ...REGIONS.map(r => r.atlas?.hubs)),
+    tracks: Object.assign({}, ...REGIONS.map(r => r.atlas?.tracks)),
+  },
+};
+
+// Depots: the stops that receive supply and send it on. A region may have one or several.
 export const DEPOT_IDS = Object.keys(MAP.depots);
 export const isDepot = id => Object.hasOwn(MAP.depots, id);
 export const depotLimit = (id, cargo) => MAP.depots[id]?.limit[cargo];

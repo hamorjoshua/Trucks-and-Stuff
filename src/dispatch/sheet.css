@@ -935,3 +935,16 @@ dialog .route-sheet > .sheet-banner { margin-bottom: 6px; }
 .cargo-box > .cond-pills { margin-top: 10px; margin-bottom: 0; }
 /* Placeholder banner for a place whose art is not painted yet. */
 .sheet-banner > .banner-blank { display: block; width: 100%; aspect-ratio: 4 / 1; background: linear-gradient(180deg, #e9dfc6, #d8caa7); }
+/* Region arrows: a tab on each edge of the atlas flips to the neighbouring region. */
+.map-page { position: relative; }
+.region-arrow { position: absolute; top: 50%; z-index: 6; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-width: 0; min-height: 0; width: 46px; padding: 12px 4px; border: 0; background: rgba(27, 36, 42, .88); color: #f3ede0; box-shadow: 0 4px 12px #0004;
+  font: 700 9.5px/11px var(--sans); letter-spacing: .04em; text-transform: uppercase; text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.region-arrow > span { font: 400 30px/26px var(--sans); }
+.region-arrow > small { font: inherit; }
+.region-arrow.next { right: 0; border-radius: 12px 0 0 12px; }
+.region-arrow.prev { left: 0; border-radius: 0 12px 12px 0; }
+.region-arrow:active { background: rgba(27, 36, 42, 1); }
+/* Regions not painted yet: a snowfield for the north, plain paper otherwise. */
+.map-surface.snowfield { background: radial-gradient(ellipse at 30% 20%, #ffffff, transparent 55%), radial-gradient(ellipse at 75% 70%, #f6f9fb, transparent 60%), linear-gradient(180deg, #e8eef1, #d9e2e6); }
+.map-surface.unpainted { background: linear-gradient(180deg, #ece3cc, #ddd0b0); }

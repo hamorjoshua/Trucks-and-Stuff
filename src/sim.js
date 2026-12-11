@@ -1,8 +1,8 @@
 import { recordWear, wearKm, WEAR_WARNING, REPAIR_COST } from './upkeep.js';
 import { SITES, reviewGrowth } from './growth.js';
 import { RIVAL_DAY, splitOrders, dispatchRival, reviewShares } from './rival.js';
-import { MAP, DEPOT_IDS, isDepot, depotLimit } from './maps/index.js';
-export { MAP, DEPOT_IDS, isDepot, depotLimit };
+import { MAP, HOME, REGIONS, regionOf, DEPOT_IDS, isDepot, depotLimit } from './maps/index.js';
+export { MAP, HOME, REGIONS, regionOf, DEPOT_IDS, isDepot, depotLimit };
 export const DAY_MS = 18_000;
 export const LIVE_RATES = [1, 4, 10];
 export const AWAY_BLOCK_MS = 5 * 60 * 1000;
@@ -24,9 +24,11 @@ export const CONDITIONS = {
   heatwave: { name: 'Heatwave', detail: 'Cedar Farms packs 8 fewer pallets and fresh food spoils faster in storage. Uncooled food trucks need ice even on short lanes.', icon: 'thermometer' },
 };
 
-// The places and roads of the map being played (see src/maps).
-export const NODES = MAP.nodes;
-export const LANES = MAP.lanes;
+// The home region's places and roads, open from day one (see src/maps). Other regions' places
+// and roads join a game when the region opens.
+export const NODES = HOME.nodes;
+export const LANES = HOME.lanes;
+const AWAY_REGIONS = REGIONS.slice(1);
 
 export const FAIRHAVEN = { id: 'fairhaven', name: 'Fairhaven Foods', kind: 'market', x: 44, y: 15, icon: 'store' };
 export const FAIRHAVEN_ROUTE = { id: 'cedar-fairhaven', from: 'cedar', to: 'fairhaven', cargo: 'food', km: 47 };
@@ -34,8 +36,8 @@ export const FAIRHAVEN_COST = 4200;
 export const FAIRHAVEN_DAY = 8;
 // Fairhaven and the expansion sites belong to the valley's story; other maps start without them.
 const STORY_SITES = MAP.story ? Object.values(SITES) : [];
-export const allNodes = [...NODES, ...(MAP.story ? [FAIRHAVEN] : []), ...STORY_SITES.map(s => s.node)];
-export const allLanes = [...LANES, ...(MAP.story ? [FAIRHAVEN_ROUTE] : []), ...STORY_SITES.map(s => s.lane)];
+export const allNodes = [...NODES, ...(MAP.story ? [FAIRHAVEN] : []), ...STORY_SITES.map(s => s.node), ...AWAY_REGIONS.flatMap(r => r.nodes)];
+export const allLanes = [...LANES, ...(MAP.story ? [FAIRHAVEN_ROUTE] : []), ...STORY_SITES.map(s => s.lane), ...AWAY_REGIONS.flatMap(r => r.lanes)];
 export const activeLanes = state => allLanes.filter(l => state.nodes[l.from] && state.nodes[l.to]);
 
 const PRODUCERS = MAP.producers;
@@ -56,7 +58,7 @@ const SHOP_VISIT = 145;
 const CARGO_IDS = ['food', 'materials'];
 const MARKETS = MAP.markets ?? allNodes.filter(n => n.kind === 'market').map(n => n.id);
 const marketsFor = (state) => MARKETS.filter(id => state.nodes[id]);
-const AWAY_LANES = LANES.filter(({ to }) => isDepot(to));
+const AWAY_LANES = allLanes.filter(({ to }) => isDepot(to));
 const AWAY_PALLETS_PER_TRUCK = 2;
 
 const cargoCounts = () => ({ food: 0, materials: 0 });
@@ -470,7 +472,7 @@ function dispatch(state, order, disruptions, breakdownRoll) {
     }
   }
 
-  for (const id of DEPOT_IDS) for (const cargo of CARGO_IDS) state.nodes[id].stock[cargo] += inbound[id][cargo];
+  for (const id of DEPOT_IDS) if (state.nodes[id]) for (const cargo of CARGO_IDS) state.nodes[id].stock[cargo] += inbound[id][cargo];
   state.odometer += distance;
   state.serviceDue = Math.min(state.trucks, Math.floor(state.odometer / SHOP_INTERVAL));
   state.odometer %= SHOP_INTERVAL;
@@ -728,6 +730,20 @@ export function openSite(state, id, truckId, first = false) {
     priority: first ? lane : state.priority, history: [entry, ...state.history].slice(0, 64) }, truckId, lane);
 }
 
+// Opens another region to the company: its places and roads join the network with depots at their
+// opening stock and no trucks yet. Trucks move there from the shared fleet.
+export function openRegion(state, id) {
+  const region = REGIONS.find(r => r.id === id);
+  if (!region || region.nodes.every(n => state.nodes[n.id])) return state;
+  const nodes = { ...state.nodes }, lanes = { ...state.lanes };
+  for (const node of region.nodes) {
+    nodes[node.id] ??= { stock: { ...cargoCounts(), ...region.depots?.[node.id]?.opening },
+      demand: region.orders?.[node.id] ? { ...region.orders[node.id] } : cargoCounts(), reputation: 60 };
+  }
+  for (const lane of region.lanes) lanes[lane.id] ??= { trucks: 0, ids: [] };
+  return { ...state, nodes, lanes };
+}
+
 export const RELIEF_PRICE = 32;
 
 export function reliefLot(state) {
@@ -897,7 +913,7 @@ export function catchUp(previous, now) {
   if (blocks) {
     state.nodes = structuredClone(previous.nodes);
     for (let block = 0; block < blocks; block++) {
-      for (const { id, from, to, cargo } of AWAY_LANES) {
+      for (const { id, from, to, cargo } of AWAY_LANES.filter(l => state.lanes[l.id])) {
         const stock = state.nodes[from].stock, depot = state.nodes[to].stock, limit = depotLimit(to, cargo);
         const capacity = roster(state, id).reduce((n, t) => n + (t.type !== 'flatbed' ? AWAY_PALLETS_PER_TRUCK
           : cargo === 'food' ? 1 : 3), 0);
@@ -911,7 +927,8 @@ export function catchUp(previous, now) {
   }
   if(blocks) {
     state.awayUnread=true;
-    const depotWord = DEPOT_IDS.length === 1 ? MAP.short?.[DEPOT_IDS[0]] ?? nodeName(DEPOT_IDS[0]) : 'the depots';
+    const open = DEPOT_IDS.filter(id => state.nodes[id]);
+    const depotWord = open.length === 1 ? MAP.short?.[open[0]] ?? nodeName(open[0]) : 'the depots';
     state.awayEntry={day:state.day,type:'depot',title:'Away work reached '+depotWord,detail:moved.food+' food and '+moved.materials+' materials in '+blocks+' batches.'};
   }
   return { state, away: { blocks, duration:gap, limits, capped: awayEnabled && gap > OFFLINE_LIMIT, moved } };
