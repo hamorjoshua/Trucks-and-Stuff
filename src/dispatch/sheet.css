@@ -959,10 +959,9 @@ dialog .route-sheet > .sheet-banner { margin-bottom: 6px; }
 /* Region arrows: a tab on each edge of the atlas flips to the neighbouring region. */
 .map-page { position: relative; }
 .region-arrow { position: absolute; top: 50%; z-index: 6; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px;
-  min-width: 0; min-height: 0; width: 46px; padding: 12px 4px; border: 0; background: rgba(27, 36, 42, .88); color: #f3ede0; box-shadow: 0 4px 12px #0004;
+  min-width: 0; min-height: 0; width: 34px; padding: 18px 0; border: 0; background: rgba(27, 36, 42, .88); color: #f3ede0; box-shadow: 0 4px 12px #0004;
   font: 700 9.5px/11px var(--sans); letter-spacing: .04em; text-transform: uppercase; text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .region-arrow > span { font: 400 30px/26px var(--sans); }
-.region-arrow > small { font: inherit; }
 .region-arrow.next { right: 0; border-radius: 12px 0 0 12px; }
 .region-arrow.prev { left: 0; border-radius: 0 12px 12px 0; }
 .region-arrow:active { background: rgba(27, 36, 42, 1); }
