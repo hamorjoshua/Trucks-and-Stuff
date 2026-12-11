@@ -194,10 +194,15 @@ export function stationNow(state, forecast, id) {
   }).join('')}</div></section>`;
 }
 
+const idleRun = run => !run.quantity && !run.assigned && !run.remaining && (!run.blocked || run.blocked === 'unassigned');
+// Route rows in a list, idle routes always last (otherwise in their usual order).
+const routeRows = (routes, forecast, outbound) => [...routes]
+  .sort((a, b) => Number(idleRun(forecast.lanes[a.id])) - Number(idleRun(forecast.lanes[b.id])))
+  .map(l => routeRow(l, forecast, outbound)).join('');
 function routeRow(lane, forecast, outbound) {
   const run = forecast.lanes[lane.id];
   const label = outbound ? 'To ' + townName[lane.to] : 'From ' + townName[lane.from];
-  if (!run.quantity && !run.assigned && !run.remaining && (!run.blocked || run.blocked === 'unassigned')) {
+  if (idleRun(run)) {
     return button('route', `<span class="route-head"><b>${label}</b><small>Idle</small></span>`, lane.id, 'route-row idle');
   }
   return button('route', `<span class="route-head"><b>${label}</b><span class="sr-only">Ordered &amp; On-hand</span>${routeTarget(lane, run)}</span>${carryBar(run,lane)}`, lane.id, 'route-row');
@@ -253,7 +258,7 @@ function storedSum(forecast, id, cargo, received, shipped) {
 function hubLeg(routes, forecast, outbound, footer = '') {
   const heading = outbound ? '↑ Outbound' : '↓ Inbound';
   return `<div class="hub-leg ${outbound ? 'out' : 'in'}"><div class="hub-leg-head"><b>${heading} · Day ${forecast.day}</b><small>Ordered &amp; On-hand</small></div>
-    ${routes.map(l => routeRow(l, forecast, outbound)).join('')}${footer}</div>`;
+    ${routeRows(routes, forecast, outbound)}${footer}</div>`;
 }
 
 function coverage(day, demand, stored) {
@@ -273,7 +278,7 @@ function marketCargo(cargo, ordered, inbound, forecast, extra = '') {
     : '<span class="order-mark ok" role="img" aria-label="Order met">✓</span>';
   const amount = cargoAmount(cargo, ordered);
   const order = `<span class="band-figure"><small>Ordered</small> ${amount} ${status}</span>`;
-  return cargoBox(cargo, routeCaption(routes.map(l => routeRow(l, forecast, false)).join('')) + extra, order);
+  return cargoBox(cargo, routeCaption(routeRows(routes, forecast, false)) + extra, order);
 }
 
 export function stationDetails(state,forecast,id) {
@@ -303,7 +308,7 @@ export function stationDetails(state,forecast,id) {
     const cargo = id === 'cedar' ? 'food' : 'materials';
     const routes = outbound.filter(l => l.cargo === cargo || (l.cargo === 'beams' && cargo === 'materials'));
     return cargoBox(cargo, expectedSum(id, node.stock[cargo], ready(cargo)) +
-      routeCaption(routes.map(l => routeRow(l, forecast, true)).join('')));
+      routeCaption(routeRows(routes, forecast, true)));
   }
 
   const receivingBoxes = Object.entries(forecast.demand[id]).filter(([, v]) => v).map(([c, v]) =>
