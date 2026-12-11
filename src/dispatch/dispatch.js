@@ -490,20 +490,14 @@ const delta = n => (n > 0 ? '+' : '') + number(n);
 function lensRow(before, after) {
   return '<small>' + delta(after.pallets-before.pallets) + ' pallets · ' + money(after.profit-before.profit) + ' profit</small>';
 }
-// The depot's own working parts: who is in the shop, what the crew loads, what eight hours away
-// would move and what would stop it, then the away-work switch and the loading dock.
+// The depot's own working parts: who is in the shop and what the crew loads.
 function depotOutlook() {
-  const away=catchUp({...state,awayEnabled:true,awayElapsed:0},state.savedAt+8*3600000).away;
   const outbound=activeLanes(state).filter(l=>l.from==='crossroads');
   const loaded=outbound.reduce((v,l)=>v+forecast.lanes[l.id].quantity,0);
   const limit=forecast.disruptions.map(d=>DISRUPTIONS[d.kind].limit).find(Boolean);
-  const laneWords=id=>{const l=laneById(id);return l?short[l.from]+' → '+short[l.to]:id;};
-  const cap=w=>w[0].toUpperCase()+w.slice(1);
   return '<section class="depot-ops"><h3>Depot operations</h3><div class="stat-strip">'+
     '<div><small>Shop</small><b>'+(forecast.shop.length?forecast.shop.map(t=>'No. '+t.id).join(', '):'None')+'</b></div>'+
     '<div class="crew-count"><small>Loading crew</small><b>'+loaded+(limit?' of '+limit:'')+' plt'+(state.loadingDock?' · Dock +2':'')+'</b></div></div>'+
-    '<h4 class="kicker">Eight hours away</h4><dl class="terms">'+Object.entries(away.moved).map(([c,v])=>line(cap(c),v+' inbound')).join('')+
-    Object.entries(away.limits??{}).map(([l,v])=>line(laneWords(l),v)).join('')+'</dl>'+
     '</section>';
 }
 function depotSettings() {
